@@ -55,7 +55,12 @@ pub fn sanitize_filename(name: &str, fallback: &str) -> String {
     if cleaned.is_empty() {
         return fallback.to_string();
     }
-    let stem = cleaned.split('.').next().unwrap_or("").trim().to_uppercase();
+    let stem = cleaned
+        .split('.')
+        .next()
+        .unwrap_or("")
+        .trim()
+        .to_uppercase();
     if RESERVED.contains(&stem.as_str()) {
         cleaned = format!("_{cleaned}");
     }
@@ -93,7 +98,12 @@ pub fn extension_from_url(url: &str) -> Option<String> {
 /// File extension for a media file given its URL and/or a Content-Type header value.
 pub fn media_extension(url: Option<&str>, content_type: Option<&str>) -> String {
     if let Some(ct) = content_type {
-        let ct = ct.split(';').next().unwrap_or(ct).trim().to_ascii_lowercase();
+        let ct = ct
+            .split(';')
+            .next()
+            .unwrap_or(ct)
+            .trim()
+            .to_ascii_lowercase();
         let mapped = match ct.as_str() {
             "image/jpeg" | "image/jpg" => Some("jpg"),
             "image/png" => Some("png"),
@@ -122,7 +132,11 @@ pub fn media_extension(url: Option<&str>, content_type: Option<&str>) -> String 
     }
     if let Some(ct) = content_type {
         let sub = ct.rsplit('/').next().unwrap_or("").trim();
-        if !sub.is_empty() && sub.chars().all(|c| c.is_ascii_alphanumeric() || c == '+' || c == '-' || c == '.') {
+        if !sub.is_empty()
+            && sub
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '+' || c == '-' || c == '.')
+        {
             return sub.replace('+', ".");
         }
     }
@@ -203,7 +217,10 @@ mod tests {
 
     #[test]
     fn sanitize_strips_forbidden_and_reserved() {
-        assert_eq!(sanitize_filename("a/b\\c:d*e?f\"g<h>i|j", "x"), "abcdefghij");
+        assert_eq!(
+            sanitize_filename("a/b\\c:d*e?f\"g<h>i|j", "x"),
+            "abcdefghij"
+        );
         assert_eq!(sanitize_filename("  con  ", "x"), "_con");
         assert_eq!(sanitize_filename("CON.txt", "x"), "_CON.txt");
         assert_eq!(sanitize_filename("....", "fallback"), "fallback");
@@ -220,12 +237,18 @@ mod tests {
 
     #[test]
     fn extensions() {
-        assert_eq!(extension_from_url("http://h/a/b.JPG?x=1"), Some("jpg".into()));
+        assert_eq!(
+            extension_from_url("http://h/a/b.JPG?x=1"),
+            Some("jpg".into())
+        );
         assert_eq!(extension_from_url("http://h/a/b"), None);
         assert_eq!(media_extension(Some("http://h/a/b.webp"), None), "webp");
         assert_eq!(media_extension(None, Some("image/jpeg; charset=x")), "jpg");
         assert_eq!(media_extension(Some("http://h/x"), None), "bin");
-        assert_eq!(media_extension(Some("http://h/x.png"), Some("application/octet-stream")), "png");
+        assert_eq!(
+            media_extension(Some("http://h/x.png"), Some("application/octet-stream")),
+            "png"
+        );
     }
 
     #[test]

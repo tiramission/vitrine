@@ -9,20 +9,20 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
-use crate::allowlist::{validate_request_url, Allowlist};
+use crate::allowlist::{Allowlist, validate_request_url};
 use crate::downloads::DownloadManager;
-use crate::http_engine::{header_value, HttpEngine, ProxySettings};
+use crate::http_engine::{HttpEngine, ProxySettings, header_value};
 use crate::kv::KvStore;
 use crate::media_cache::{CacheStats, MediaCache};
 use crate::model::{
-    error_code_str, CategoryJson, DownloadInfoJson, FeaturesJson, MediaItemJson, PageJson,
-    PostDetailJson, PostSummaryJson, SiteErrorJson,
+    CategoryJson, DownloadInfoJson, FeaturesJson, MediaItemJson, PageJson, PostDetailJson,
+    PostSummaryJson, SiteErrorJson, error_code_str,
 };
 use crate::settings::Settings;
 use crate::util::{atomic_write, extension_from_url, media_extension, now_ms, sha256_hex};
 use crate::wasm_host::{
-    validate_manifest, wit, CallError, HostState, LoadError, LogEntry, PluginInstance,
-    ValidatedManifest, CALL_TIMEOUT_MS,
+    CALL_TIMEOUT_MS, CallError, HostState, LoadError, LogEntry, PluginInstance, ValidatedManifest,
+    validate_manifest, wit,
 };
 
 /// Maximum accepted size of a plugin `.wasm` file.
@@ -52,7 +52,13 @@ pub struct PluginMeta {
 }
 
 impl PluginMeta {
-    fn from_validated(v: &ValidatedManifest, enabled: bool, now: u64, size: u64, sha: String) -> Self {
+    fn from_validated(
+        v: &ValidatedManifest,
+        enabled: bool,
+        now: u64,
+        size: u64,
+        sha: String,
+    ) -> Self {
         Self {
             id: v.raw.id.clone(),
             name: v.raw.name.trim().to_string(),
@@ -135,7 +141,15 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 }
 
 /// Default app-data directory: the NSH app data dir, falling back to the user data dir.
+/// `VITRINE_DATA_DIR` overrides it (portable runs, screenshot seeding, tests).
+/// Windows note: the override is read from the process environment on first host use.
 pub fn default_root() -> PathBuf {
+    if let Ok(dir) = std::env::var("VITRINE_DATA_DIR") {
+        let dir = dir.trim();
+        if !dir.is_empty() {
+            return PathBuf::from(dir);
+        }
+    }
     if let Some(dir) = nsh_core::data_dir() {
         return dir;
     }
@@ -221,7 +235,10 @@ impl HostCore {
     // ------------------------------------------------------------------ settings / cache
 
     pub fn settings(&self) -> Settings {
-        self.settings.read().unwrap_or_else(|p| p.into_inner()).clone()
+        self.settings
+            .read()
+            .unwrap_or_else(|p| p.into_inner())
+            .clone()
     }
 
     /// Saves new settings, applying cache limit changes immediately.
@@ -300,7 +317,14 @@ impl HostCore {
     pub fn plugin_logs_text(&self, plugin_id: &str) -> String {
         self.plugin_logs(plugin_id)
             .into_iter()
-            .map(|e| format!("[{}] {} {}", format_ts(e.ts_ms), e.level.to_uppercase(), e.message))
+            .map(|e| {
+                format!(
+                    "[{}] {} {}",
+                    format_ts(e.ts_ms),
+                    e.level.to_uppercase(),
+                    e.message
+                )
+            })
             .collect::<Vec<_>>()
             .join("\n")
     }
@@ -355,15 +379,25 @@ impl HostCore {
                 }
                 Ordering::Less => {
                     downgrade = true;
-                    changes.push(format!("降级安装：已安装 {}，新版本 {}", old.version, raw.version));
+                    changes.push(format!(
+                        "降级安装：已安装 {}，新版本 {}",
+                        old.version, raw.version
+                    ));
                 }
                 Ordering::Greater => {
                     changes.push(format!("版本更新：{} → {}", old.version, raw.version));
                 }
             }
             let new_fetch = &validated.fetch_hosts;
-            let added: Vec<&String> = new_fetch.iter().filter(|h| !old.fetch_hosts.contains(h)).collect();
-            let removed: Vec<&String> = old.fetch_hosts.iter().filter(|h| !new_fetch.contains(h)).collect();
+            let added: Vec<&String> = new_fetch
+                .iter()
+                .filter(|h| !old.fetch_hosts.contains(h))
+                .collect();
+            let removed: Vec<&String> = old
+                .fetch_hosts
+                .iter()
+                .filter(|h| !new_fetch.contains(h))
+                .collect();
             if !added.is_empty() {
                 changes.push(format!("新增网络访问：{}", join_strings(&added)));
             }
@@ -579,12 +613,11 @@ impl HostCore {
     fn deactivate_plugin(&self, id: &str, call_on_disable: bool) {
         let mut rt = lock(&self.runtime);
         rt.ticks.remove(id);
-        if let Some(mut inst) = rt.instances.remove(id) {
-            if call_on_disable {
-                if let Err(e) = inst.on_disable() {
-                    self.push_internal_log(id, "warn", &format!("on-disable 失败：{}", e.message()));
-                }
-            }
+        if let Some(mut inst) = rt.instances.remove(id)
+            && call_on_disable
+            && let Err(e) = inst.on_disable()
+        {
+            self.push_internal_log(id, "warn", &format!("on-disable 失败：{}", e.message()));
         }
     }
 
@@ -612,11 +645,7 @@ impl HostCore {
     }
 
     /// Loads the plugin instance if it is not in memory yet.
-    fn ensure_instance(
-        &self,
-        rt: &mut RuntimeState,
-        id: &str,
-    ) -> Result<(), SiteErrorJson> {
+    fn ensure_instance(&self, rt: &mut RuntimeState, id: &str) -> Result<(), SiteErrorJson> {
         if rt.instances.contains_key(id) {
             return Ok(());
         }
@@ -651,12 +680,14 @@ impl HostCore {
                 log_sink.clone(),
             )
         })
-        .map_err(|e: LoadError| SiteErrorJson::new("internal", format!("加载插件失败：{}", e.message())))?;
+        .map_err(|e: LoadError| {
+            SiteErrorJson::new("internal", format!("加载插件失败：{}", e.message()))
+        })?;
         // Keep the cached metadata in sync with the manifest tick interval.
-        if let Some(rec) = rt.records.iter_mut().find(|r| r.id == id) {
-            if rec.tick_interval_ms.is_none() {
-                rec.tick_interval_ms = manifest.tick_interval_ms;
-            }
+        if let Some(rec) = rt.records.iter_mut().find(|r| r.id == id)
+            && rec.tick_interval_ms.is_none()
+        {
+            rec.tick_interval_ms = manifest.tick_interval_ms;
         }
         rt.instances.insert(id.to_string(), instance);
         Ok(())
@@ -685,7 +716,11 @@ impl HostCore {
                 self.push_internal_log(plugin_id, "error", &format!("插件调用异常：{message}"));
                 // Re-instantiate right away so the next call starts from a clean instance.
                 if let Err(e) = self.ensure_instance(&mut rt, plugin_id) {
-                    self.push_internal_log(plugin_id, "error", &format!("重新实例化失败：{}", e.message));
+                    self.push_internal_log(
+                        plugin_id,
+                        "error",
+                        &format!("重新实例化失败：{}", e.message),
+                    );
                 }
                 Err(SiteErrorJson {
                     code,
@@ -716,7 +751,9 @@ impl HostCore {
         seen_cursors: Vec<String>,
     ) -> Result<PageJson, SiteErrorJson> {
         let cursor = cursor.filter(|c| !c.is_empty());
-        let query = query.map(|q| q.trim().to_string()).filter(|q| !q.is_empty());
+        let query = query
+            .map(|q| q.trim().to_string())
+            .filter(|q| !q.is_empty());
         let category = category.filter(|c| !c.is_empty());
         let req = wit::PageRequest {
             cursor: cursor.clone(),
@@ -766,8 +803,9 @@ impl HostCore {
         let info = DownloadInfoJson::from(&info);
         let allow = Allowlist::parse(&meta.media_hosts)
             .map_err(|e| SiteErrorJson::new("internal", format!("插件媒体白名单无效：{e}")))?;
-        validate_request_url(&info.url)
-            .map_err(|e| SiteErrorJson::new("forbidden", format!("resolve-download 返回的地址无效：{e}")))?;
+        validate_request_url(&info.url).map_err(|e| {
+            SiteErrorJson::new("forbidden", format!("resolve-download 返回的地址无效：{e}"))
+        })?;
         if !allow.allows_url(&info.url) {
             return Err(SiteErrorJson::new(
                 "forbidden",
@@ -845,7 +883,11 @@ impl HostCore {
             })?;
         if !(200..=299).contains(&outcome.status) {
             let _ = std::fs::remove_file(&dest);
-            let code = if outcome.status == 404 { "not-found" } else { "network" };
+            let code = if outcome.status == 404 {
+                "not-found"
+            } else {
+                "network"
+            };
             return Err(SiteErrorJson::new(
                 code,
                 format!("媒体服务器返回 HTTP {}", outcome.status),
@@ -860,10 +902,8 @@ impl HostCore {
         let mut final_path = dest.clone();
         if final_ext != ext && final_ext.chars().all(|c| c.is_ascii_alphanumeric()) {
             let refined = lock(&self.cache).path_for(plugin_id, url, &final_ext);
-            if refined != dest {
-                if std::fs::rename(&dest, &refined).is_ok() {
-                    final_path = refined;
-                }
+            if refined != dest && std::fs::rename(&dest, &refined).is_ok() {
+                final_path = refined;
             }
         }
         lock(&self.cache)
@@ -939,7 +979,11 @@ impl HostCore {
                     }
                 }
                 Err(fault) => {
-                    self.push_internal_log(&id, "error", &format!("后台任务异常：{}", fault.message()));
+                    self.push_internal_log(
+                        &id,
+                        "error",
+                        &format!("后台任务异常：{}", fault.message()),
+                    );
                     rt.instances.remove(&id);
                     if let Some(t) = rt.ticks.get_mut(&id) {
                         t.current_interval_ms = (t.current_interval_ms * 2).min(3_600_000);
@@ -960,12 +1004,14 @@ fn spawn_tick_thread(core: &Arc<HostCore>) {
     let weak = Arc::downgrade(core);
     let _ = std::thread::Builder::new()
         .name("vitrine-tick".into())
-        .spawn(move || loop {
-            std::thread::sleep(Duration::from_millis(400));
-            let Some(core) = weak.upgrade() else {
-                break;
-            };
-            core.tick_once();
+        .spawn(move || {
+            loop {
+                std::thread::sleep(Duration::from_millis(400));
+                let Some(core) = weak.upgrade() else {
+                    break;
+                };
+                core.tick_once();
+            }
         });
 }
 
@@ -1006,7 +1052,7 @@ fn write_meta(dir: &Path, meta: &PluginMeta) -> Result<(), String> {
 /// Reads only the manifest of a plugin component (no files are written).
 fn probe_manifest(bytes: &[u8]) -> Result<wit::SiteManifest, String> {
     let (_instance, manifest) = PluginInstance::load(bytes, |_| {
-        Ok(HostState::with_store(
+        HostState::with_store(
             Weak::new(),
             "probe",
             Allowlist::default(),
@@ -1014,7 +1060,7 @@ fn probe_manifest(bytes: &[u8]) -> Result<wit::SiteManifest, String> {
             None,
             KvStore::default(),
             Arc::new(Mutex::new(Vec::new())),
-        )?)
+        )
     })
     .map_err(|e| e.message().to_string())?;
     Ok(manifest)
@@ -1103,7 +1149,9 @@ mod tests {
         let core = HostCore::new(dir.path().join("data"));
         let bogus = dir.path().join("bogus.wasm");
         std::fs::write(&bogus, b"not wasm at all").unwrap();
-        let err = core.inspect_plugin(bogus.to_string_lossy().as_ref()).unwrap_err();
+        let err = core
+            .inspect_plugin(bogus.to_string_lossy().as_ref())
+            .unwrap_err();
         assert!(!err.is_empty());
     }
 

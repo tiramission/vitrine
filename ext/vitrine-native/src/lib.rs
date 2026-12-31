@@ -18,18 +18,17 @@ pub mod wasm_host;
 use std::sync::Arc;
 
 use nsh_core::element::Registry;
-use nsh_core::prelude::{blocking, native_module, module};
+use nsh_core::prelude::{blocking, module, native_module};
 use serde_json::json;
 
 use crate::downloads::DownloadManager;
 use crate::model::{DownloadOptionJson, SiteErrorJson};
-use crate::runtime::{host, HostCore};
+use crate::runtime::{HostCore, host};
 use crate::settings::Settings;
 
 fn error_json(error: SiteErrorJson) -> String {
-    serde_json::to_string(&error).unwrap_or_else(|_| {
-        r#"{"code":"internal","message":"序列化错误失败"}"#.to_string()
-    })
+    serde_json::to_string(&error)
+        .unwrap_or_else(|_| r#"{"code":"internal","message":"序列化错误失败"}"#.to_string())
 }
 
 fn internal(message: impl Into<String>) -> String {
@@ -319,7 +318,14 @@ impl Downloads {
         offload(move || {
             let task = h
                 .downloads
-                .enqueue_single(&h, &pluginId, postId, &postTitle, index.max(1) as usize, &url)
+                .enqueue_single(
+                    &h,
+                    &pluginId,
+                    postId,
+                    &postTitle,
+                    index.max(1) as usize,
+                    &url,
+                )
                 .map_err(internal)?;
             to_json(&task)
         })
@@ -354,8 +360,8 @@ impl Downloads {
     ) -> Result<String, String> {
         let h = host();
         offload(move || {
-            let option: DownloadOptionJson =
-                serde_json::from_str(&optionJson).map_err(|e| internal(format!("下载项格式无效：{e}")))?;
+            let option: DownloadOptionJson = serde_json::from_str(&optionJson)
+                .map_err(|e| internal(format!("下载项格式无效：{e}")))?;
             let task = h
                 .downloads
                 .enqueue_external(&h, &pluginId, postId, &postTitle, &option)
@@ -416,8 +422,8 @@ impl SettingsApi {
     pub async fn update(jsonText: String) -> Result<String, String> {
         let h = host();
         offload(move || {
-            let parsed: Settings =
-                serde_json::from_str(&jsonText).map_err(|e| internal(format!("设置格式无效：{e}")))?;
+            let parsed: Settings = serde_json::from_str(&jsonText)
+                .map_err(|e| internal(format!("设置格式无效：{e}")))?;
             let saved = h.update_settings(parsed).map_err(internal)?;
             to_json(&saved)
         })
@@ -448,7 +454,8 @@ impl SettingsApi {
         let h = host();
         offload(move || {
             let dir = h.settings().download_dir;
-            std::fs::create_dir_all(&dir).map_err(|e| internal(format!("创建下载目录失败：{e}")))?;
+            std::fs::create_dir_all(&dir)
+                .map_err(|e| internal(format!("创建下载目录失败：{e}")))?;
             crate::downloads::open_folder(std::path::Path::new(&dir)).map_err(internal)?;
             Ok("ok".to_string())
         })

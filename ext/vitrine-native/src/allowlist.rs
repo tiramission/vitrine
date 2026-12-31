@@ -5,6 +5,7 @@
 //! - `example.com:8443`   exact host, that port only
 //! - `*.example.com`      any sub-domain (not the apex itself), any port
 //! - `127.0.0.1` / `[::1]:9000`  IP literals match precisely
+//!
 //! Host names are compared case-insensitively after IDN → punycode normalization.
 
 use std::fmt;
@@ -43,7 +44,11 @@ impl HostPattern {
         if pattern.chars().any(|c| c.is_whitespace() || c.is_control()) {
             return Err(format!("主机模式包含空白或控制字符: {raw}"));
         }
-        if pattern.contains('/') || pattern.contains('?') || pattern.contains('#') || pattern.contains('@') {
+        if pattern.contains('/')
+            || pattern.contains('?')
+            || pattern.contains('#')
+            || pattern.contains('@')
+        {
             return Err(format!("主机模式不能包含路径、查询或用户信息: {raw}"));
         }
         let lower = pattern.to_ascii_lowercase();
@@ -112,10 +117,10 @@ impl HostPattern {
     }
 
     fn matches(&self, host: &Host<&str>, port: Option<u16>) -> bool {
-        if let Some(required) = self.port {
-            if port != Some(required) {
-                return false;
-            }
+        if let Some(required) = self.port
+            && port != Some(required)
+        {
+            return false;
         }
         match (&self.kind, host) {
             (HostKind::Domain(d), Host::Domain(h)) => h.eq_ignore_ascii_case(d),
@@ -307,7 +312,10 @@ mod tests {
     #[test]
     fn canonical_dedup() {
         let l = list(&["Example.COM", "example.com:443", "*.Example.com"]);
-        assert_eq!(l.canonical(), vec!["example.com", "example.com:443", "*.example.com"]);
+        assert_eq!(
+            l.canonical(),
+            vec!["example.com", "example.com:443", "*.example.com"]
+        );
     }
 
     #[test]

@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 
 use crate::allowlist::Allowlist;
-use crate::http_engine::{classify_io_error, HttpFail, ProxySettings, StreamOutcome};
+use crate::http_engine::{HttpFail, ProxySettings, StreamOutcome, classify_io_error};
 use crate::model::DownloadOptionJson;
 use crate::runtime::HostCore;
 use crate::util::{
@@ -149,10 +149,10 @@ impl DownloadManager {
     pub fn new(root: &Path) -> Self {
         let mut tasks: Vec<DownloadTask> = Vec::new();
         let path = root.join("downloads.json");
-        if let Ok(bytes) = std::fs::read(&path) {
-            if let Ok(loaded) = serde_json::from_slice::<Vec<DownloadTask>>(&bytes) {
-                tasks = loaded;
-            }
+        if let Ok(bytes) = std::fs::read(&path)
+            && let Ok(loaded) = serde_json::from_slice::<Vec<DownloadTask>>(&bytes)
+        {
+            tasks = loaded;
         }
         let mut changed = false;
         for task in &mut tasks {
@@ -183,15 +183,17 @@ impl DownloadManager {
         let weak_core = Arc::downgrade(core);
         let _ = std::thread::Builder::new()
             .name("vitrine-downloads".into())
-            .spawn(move || loop {
-                std::thread::sleep(Duration::from_millis(120));
-                let Some(dm) = weak_dm.upgrade() else {
-                    break;
-                };
-                let Some(core) = weak_core.upgrade() else {
-                    break;
-                };
-                dm.dispatch(&core);
+            .spawn(move || {
+                loop {
+                    std::thread::sleep(Duration::from_millis(120));
+                    let Some(dm) = weak_dm.upgrade() else {
+                        break;
+                    };
+                    let Some(core) = weak_core.upgrade() else {
+                        break;
+                    };
+                    dm.dispatch(&core);
+                }
             });
     }
 
@@ -257,25 +259,25 @@ impl DownloadManager {
         let mut tasks = lock(&self.inner).tasks.clone();
         let live = lock(&self.live);
         for task in &mut tasks {
-            if let Some(l) = live.get(&task.id) {
-                if task.status == "running" {
-                    let done = l.bytes_done.load(Ordering::Relaxed);
-                    let total = l.bytes_total.load(Ordering::Relaxed);
-                    task.bytes_done = done;
-                    if total > 0 {
-                        task.bytes_total = Some(total);
-                    }
-                    let bp = l.fraction_bp.load(Ordering::Relaxed);
-                    if bp > 0 {
-                        task.progress = (bp as f64 / 100.0).clamp(0.0, 99.5);
-                    } else if total > 0 {
-                        task.progress = ((done as f64 / total as f64) * 100.0).clamp(0.0, 99.5);
-                    }
-                    task.speed_bps = l.speed_bps.load(Ordering::Relaxed);
+            if let Some(l) = live.get(&task.id)
+                && task.status == "running"
+            {
+                let done = l.bytes_done.load(Ordering::Relaxed);
+                let total = l.bytes_total.load(Ordering::Relaxed);
+                task.bytes_done = done;
+                if total > 0 {
+                    task.bytes_total = Some(total);
                 }
+                let bp = l.fraction_bp.load(Ordering::Relaxed);
+                if bp > 0 {
+                    task.progress = (bp as f64 / 100.0).clamp(0.0, 99.5);
+                } else if total > 0 {
+                    task.progress = ((done as f64 / total as f64) * 100.0).clamp(0.0, 99.5);
+                }
+                task.speed_bps = l.speed_bps.load(Ordering::Relaxed);
             }
         }
-        tasks.sort_by(|a, b| b.created_at_ms.cmp(&a.created_at_ms));
+        tasks.sort_by_key(|t| std::cmp::Reverse(t.created_at_ms));
         tasks
     }
 
@@ -309,7 +311,7 @@ impl DownloadManager {
             }
         }
         let live = lock(&self.live);
-        for (_, l) in live.iter() {
+        for l in live.values() {
             l.cancel.store(true, Ordering::Relaxed);
         }
         if count > 0 {
@@ -360,7 +362,7 @@ impl DownloadManager {
             plugin_id: plugin_id.to_string(),
             plugin_name,
             post_id,
-            title: format!("{stem}"),
+            title: stem.to_string(),
             kind: "single".into(),
             status: "queued".into(),
             progress: 0.0,
@@ -574,7 +576,10 @@ impl DownloadManager {
         let task_snapshot = {
             let mut inner = lock(&self.inner);
             let Some(task) = inner.tasks.iter_mut().find(|t| t.id == id) else {
-                self.live.lock().unwrap_or_else(|p| p.into_inner()).remove(id);
+                self.live
+                    .lock()
+                    .unwrap_or_else(|p| p.into_inner())
+                    .remove(id);
                 return;
             };
             if task.status != "queued" {
@@ -659,9 +664,9 @@ impl DownloadManager {
             .items
             .first()
             .ok_or_else(|| TaskFailure::fatal("任务缺少下载项"))?;
-        let meta = core.plugin_meta(&task.plugin_id).ok_or_else(|| {
-            TaskFailure::fatal("来源插件已被卸载或不存在，无法下载")
-        })?;
+        let meta = core
+            .plugin_meta(&task.plugin_id)
+            .ok_or_else(|| TaskFailure::fatal("来源插件已被卸载或不存在，无法下载"))?;
         let media_allow = Allowlist::parse(&meta.media_hosts)
             .map_err(|e| TaskFailure::fatal(format!("插件媒体白名单无效：{e}")))?;
         if !media_allow.allows_url(&item.url) {
@@ -703,9 +708,9 @@ impl DownloadManager {
         task: &DownloadTask,
         progress: &mut Progress,
     ) -> Result<DoneFile, TaskFailure> {
-        let meta = core.plugin_meta(&task.plugin_id).ok_or_else(|| {
-            TaskFailure::fatal("来源插件已被卸载或不存在，无法下载")
-        })?;
+        let meta = core
+            .plugin_meta(&task.plugin_id)
+            .ok_or_else(|| TaskFailure::fatal("来源插件已被卸载或不存在，无法下载"))?;
         let media_allow = Allowlist::parse(&meta.media_hosts)
             .map_err(|e| TaskFailure::fatal(format!("插件媒体白名单无效：{e}")))?;
         let dest_dir = self.post_dir(core, &meta.name, &task.base_title)?;
@@ -810,8 +815,8 @@ impl DownloadManager {
             let options = zip::write::SimpleFileOptions::default()
                 .compression_method(zip::CompressionMethod::Deflated);
             for (name, path, _) in &staged {
-                let bytes = std::fs::read(path)
-                    .map_err(|e| io_failure(&e, "读取临时媒体文件失败"))?;
+                let bytes =
+                    std::fs::read(path).map_err(|e| io_failure(&e, "读取临时媒体文件失败"))?;
                 writer
                     .start_file(name.as_str(), options)
                     .map_err(|e| TaskFailure::fatal(format!("写入 ZIP 失败：{e}")))?;
@@ -852,9 +857,9 @@ impl DownloadManager {
         task: &DownloadTask,
         progress: &mut Progress,
     ) -> Result<DoneFile, TaskFailure> {
-        let meta = core.plugin_meta(&task.plugin_id).ok_or_else(|| {
-            TaskFailure::fatal("来源插件已被卸载或不存在，无法下载")
-        })?;
+        let meta = core
+            .plugin_meta(&task.plugin_id)
+            .ok_or_else(|| TaskFailure::fatal("来源插件已被卸载或不存在，无法下载"))?;
         let media_allow = Allowlist::parse(&meta.media_hosts)
             .map_err(|e| TaskFailure::fatal(format!("插件媒体白名单无效：{e}")))?;
         let source_url = task
@@ -874,9 +879,7 @@ impl DownloadManager {
             }
             let info = core
                 .resolve_download(&task.plugin_id, &source_url)
-                .map_err(|e| {
-                    TaskFailure::fatal(format!("解析下载地址失败：{}", e.message))
-                })?;
+                .map_err(|e| TaskFailure::fatal(format!("解析下载地址失败：{}", e.message)))?;
             if !media_allow.allows_url(&info.url) {
                 return Err(TaskFailure::fatal(
                     "resolve-download 返回的地址不在插件的 media-hosts 白名单内，已拒绝下载",
@@ -916,7 +919,10 @@ impl DownloadManager {
             .or_else(|| {
                 url::Url::parse(&url)
                     .ok()
-                    .and_then(|u| u.path_segments().and_then(|s| s.last().map(|x| x.to_string())))
+                    .and_then(|u| {
+                        u.path_segments()
+                            .and_then(|mut s| s.next_back().map(|x| x.to_string()))
+                    })
                     .filter(|s| !s.is_empty())
             })
             .unwrap_or_else(|| "download".into());
@@ -959,7 +965,12 @@ impl DownloadManager {
     }
 
     /// `<download dir>/<plugin name>/<post title>/`, created on demand.
-    fn post_dir(&self, core: &HostCore, plugin_name: &str, base_title: &str) -> Result<PathBuf, TaskFailure> {
+    fn post_dir(
+        &self,
+        core: &HostCore,
+        plugin_name: &str,
+        base_title: &str,
+    ) -> Result<PathBuf, TaskFailure> {
         let settings = core.settings();
         let dir = PathBuf::from(&settings.download_dir)
             .join(sanitize_filename(plugin_name, "plugin"))
@@ -1037,10 +1048,10 @@ fn stream_item(
     let proxy: ProxySettings = core.proxy_settings();
     let engine = core.http_engine();
     let mut headers: Vec<(String, String)> = Vec::new();
-    if let Some(referer) = &meta.media_referer {
-        if !referer.is_empty() {
-            headers.push(("Referer".into(), referer.clone()));
-        }
+    if let Some(referer) = &meta.media_referer
+        && !referer.is_empty()
+    {
+        headers.push(("Referer".into(), referer.clone()));
     }
     let allow = media_allow.clone();
     let validate_hop = move |hop_url: &str| -> Result<(), HttpFail> {
@@ -1056,7 +1067,7 @@ fn stream_item(
     };
     // Album items: progress is measured in item fractions so each item weighs the same; the
     // real byte counters still accumulate for the "size / speed" display.
-    let mut on_progress = |written: u64, total: Option<u64>| -> bool {
+    let on_progress = |written: u64, total: Option<u64>| -> bool {
         if progress.cancelled() {
             return false;
         }
@@ -1071,7 +1082,10 @@ fn stream_item(
                     .live
                     .fraction_bp
                     .store((overall * 10_000.0) as u64, Ordering::Relaxed);
-                progress.report(prefix_bytes + written, Some(prefix_total + total.unwrap_or(0)))
+                progress.report(
+                    prefix_bytes + written,
+                    Some(prefix_total + total.unwrap_or(0)),
+                )
             }
             _ => progress.report(written, total),
         }
@@ -1086,7 +1100,7 @@ fn stream_item(
             4 * 1024 * 1024 * 1024,
             validate_hop,
             staging,
-            |written, total| on_progress(written, total),
+            on_progress,
         )
         .map_err(http_failure)?;
     if !(200..=299).contains(&outcome.status) {
@@ -1105,7 +1119,8 @@ fn plugin_identity(core: &HostCore, plugin_id: &str) -> Result<(String, Allowlis
     if !meta.enabled {
         return Err("插件已停用，无法发起下载".into());
     }
-    let allow = Allowlist::parse(&meta.media_hosts).map_err(|e| format!("插件媒体白名单无效：{e}"))?;
+    let allow =
+        Allowlist::parse(&meta.media_hosts).map_err(|e| format!("插件媒体白名单无效：{e}"))?;
     Ok((meta.name, allow))
 }
 

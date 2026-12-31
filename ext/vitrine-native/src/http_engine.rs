@@ -91,10 +91,10 @@ impl HttpEngine {
     }
 
     fn client_for(&self, proxy: &ProxySettings) -> Result<Client, HttpFail> {
-        if let Ok(cache) = self.clients.lock() {
-            if let Some((_, client)) = cache.iter().find(|(k, _)| k == proxy) {
-                return Ok(client.clone());
-            }
+        if let Ok(cache) = self.clients.lock()
+            && let Some((_, client)) = cache.iter().find(|(k, _)| k == proxy)
+        {
+            return Ok(client.clone());
         }
         let client = build_client(proxy)?;
         if let Ok(mut cache) = self.clients.lock() {
@@ -113,13 +113,13 @@ impl HttpEngine {
     ) -> Result<RawResponse, HttpFail> {
         crate::allowlist::validate_request_url(&req.url)
             .map_err(|e| HttpFail::new("unsupported", e))?;
-        if let Some(body) = &req.body {
-            if body.len() > MAX_REQUEST_BYTES {
-                return Err(HttpFail::new(
-                    "too-large",
-                    format!("请求体超过 {} KiB 上限", MAX_REQUEST_BYTES / 1024),
-                ));
-            }
+        if let Some(body) = &req.body
+            && body.len() > MAX_REQUEST_BYTES
+        {
+            return Err(HttpFail::new(
+                "too-large",
+                format!("请求体超过 {} KiB 上限", MAX_REQUEST_BYTES / 1024),
+            ));
         }
         if req.headers.len() > MAX_HEADERS {
             return Err(HttpFail::new(
@@ -200,14 +200,17 @@ impl HttpEngine {
             headers.insert(n, v);
         }
         builder = builder.headers(headers);
-        if let Some(body) = &req.body {
-            if method != reqwest::Method::GET && method != reqwest::Method::HEAD {
-                builder = builder.body(body.clone());
-            }
+        if let Some(body) = &req.body
+            && method != reqwest::Method::GET
+            && method != reqwest::Method::HEAD
+        {
+            builder = builder.body(body.clone());
         }
 
         let started = Instant::now();
-        let response = builder.send().map_err(|e| classify_reqwest_error(&e, started, req.timeout))?;
+        let response = builder
+            .send()
+            .map_err(|e| classify_reqwest_error(&e, started, req.timeout))?;
         let status = response.status().as_u16();
         let mut out_headers = Vec::new();
         for (name, value) in response.headers() {
@@ -282,7 +285,9 @@ fn build_client(proxy: &ProxySettings) -> Result<Client, HttpFail> {
                 // `system` (and any unexpected value) keeps reqwest's system proxy detection.
                 _ => builder,
             };
-            builder.build().map_err(|e| format!("初始化 HTTP 客户端失败: {e}"))
+            builder
+                .build()
+                .map_err(|e| format!("初始化 HTTP 客户端失败: {e}"))
         })
         .map_err(|e| HttpFail::new("internal", format!("启动网络线程失败: {e}")))?;
     match joined.join() {
@@ -342,11 +347,17 @@ impl HttpEngine {
             validate_hop(&url)?;
             let mut builder = client.get(&url).timeout(overall_timeout);
             let mut header_map = HeaderMap::new();
-            let overridden: Vec<String> = headers.iter().map(|(k, _)| k.to_ascii_lowercase()).collect();
+            let overridden: Vec<String> = headers
+                .iter()
+                .map(|(k, _)| k.to_ascii_lowercase())
+                .collect();
             let defaults: Vec<(&str, &str)> = if profile == "browser" {
                 vec![
                     ("user-agent", BROWSER_UA),
-                    ("accept", "image/avif,image/webp,image/apng,image/*,video/*,*/*;q=0.8"),
+                    (
+                        "accept",
+                        "image/avif,image/webp,image/apng,image/*,video/*,*/*;q=0.8",
+                    ),
                     ("accept-language", "zh-CN,zh;q=0.9,en;q=0.8"),
                     ("referer", ""),
                 ]
@@ -396,19 +407,18 @@ impl HttpEngine {
                     )
                 })
                 .collect();
-            if matches!(status, 301 | 302 | 303 | 307 | 308) {
-                if let Some(location) = header_value(&out_headers, "location") {
-                    hops += 1;
-                    if hops > MAX_REDIRECTS {
-                        return Err(HttpFail::new(
-                            "unsupported",
-                            format!("重定向次数超过 {MAX_REDIRECTS} 次上限"),
-                        ));
-                    }
-                    url = resolve_location(&url, location)
-                        .map_err(|e| HttpFail::new("parse", e))?;
-                    continue;
+            if matches!(status, 301 | 302 | 303 | 307 | 308)
+                && let Some(location) = header_value(&out_headers, "location")
+            {
+                hops += 1;
+                if hops > MAX_REDIRECTS {
+                    return Err(HttpFail::new(
+                        "unsupported",
+                        format!("重定向次数超过 {MAX_REDIRECTS} 次上限"),
+                    ));
                 }
+                url = resolve_location(&url, location).map_err(|e| HttpFail::new("parse", e))?;
+                continue;
             }
             if !(200..=299).contains(&status) {
                 return Ok(StreamOutcome {
@@ -454,7 +464,8 @@ impl HttpEngine {
                         return Err(HttpFail::new("cancelled", "下载已取消"));
                     }
                 }
-                file.flush().map_err(|e| classify_io_error(&e, "写入文件失败"))?;
+                file.flush()
+                    .map_err(|e| classify_io_error(&e, "写入文件失败"))?;
                 let _ = file.sync_all();
                 Ok(written)
             })();
@@ -555,7 +566,10 @@ mod tests {
         let engine = HttpEngine::new();
         let resp = engine
             .send_once(
-                &ProxySettings { mode: "direct".into(), url: String::new() },
+                &ProxySettings {
+                    mode: "direct".into(),
+                    url: String::new(),
+                },
                 &SingleRequest {
                     url: format!("{base}/x"),
                     method: "GET".into(),
@@ -568,7 +582,10 @@ mod tests {
             .unwrap();
         assert_eq!(resp.status, 200);
         assert_eq!(resp.body, b"hello");
-        assert_eq!(header_value(&resp.headers, "content-type"), Some("text/plain"));
+        assert_eq!(
+            header_value(&resp.headers, "content-type"),
+            Some("text/plain")
+        );
         handle.join().unwrap();
     }
 
@@ -579,7 +596,10 @@ mod tests {
         let engine = HttpEngine::new();
         let err = engine
             .send_once(
-                &ProxySettings { mode: "direct".into(), url: String::new() },
+                &ProxySettings {
+                    mode: "direct".into(),
+                    url: String::new(),
+                },
                 &SingleRequest {
                     url: format!("{base}/big"),
                     method: "GET".into(),
@@ -599,7 +619,10 @@ mod tests {
         let engine = HttpEngine::new();
         let err = engine
             .send_once(
-                &ProxySettings { mode: "direct".into(), url: String::new() },
+                &ProxySettings {
+                    mode: "direct".into(),
+                    url: String::new(),
+                },
                 &SingleRequest {
                     url: "ftp://example.com/x".into(),
                     method: "GET".into(),

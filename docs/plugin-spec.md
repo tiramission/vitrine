@@ -61,6 +61,7 @@ v1 是对旧契约的**不兼容重做**（包名、部分字段与类型都变�
 - 导入（宿主 → 插件提供）：`vitrine:site/host@1.0.0`（其中用到的类型来自 `vitrine:site/types@1.0.0`）。
 - 导出（插件 → 宿主调用）：`vitrine:site/site-api@1.0.0`。
 - **唯一允许的 import 是 `host` 接口**。带有其他 import（例如 `wasi:*`）的组件在安装时被拒绝——插件没有 WASI 文件系统、网络、环境变量或时钟。
+  - 说明：`wit-component` 打包时会把 `host` 引用到的类型移到独立的 `vitrine:site/types@1.0.0` 实例，并在组件导入段里额外列出这一项。宿主因此允许**仅有** `vitrine:site/host@1.0.0` 与（可选的）`vitrine:site/types@1.0.0` 两个导入；`types` 只是类型实例、不提供任何能力，出现任何其他实例（如 `wasi:*`）仍会被拒绝。
 - 所有调用都是同步阻塞的。宿主保证**同一插件同一时刻只有一个调用在执行**（串行），插件内部不需要加锁，也不应假设会被并发调用。
 - 推荐工具链：Rust（`cargo-component` / `wit-bindgen`）、JS/TS（`jco componentize`）、Python（`componentize-py`）、Go（`wit-bindgen-go` + TinyGo）等，任何能产出 Component Model 组件的语言都可以。
 

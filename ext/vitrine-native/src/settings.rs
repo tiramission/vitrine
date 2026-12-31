@@ -92,7 +92,9 @@ impl Settings {
         if !matches!(self.theme.as_str(), "system" | "light" | "dark") {
             self.theme = "system".into();
         }
-        self.cache_limit_bytes = self.cache_limit_bytes.clamp(MIN_CACHE_LIMIT, MAX_CACHE_LIMIT);
+        self.cache_limit_bytes = self
+            .cache_limit_bytes
+            .clamp(MIN_CACHE_LIMIT, MAX_CACHE_LIMIT);
         if self.download_dir.trim().is_empty() {
             self.download_dir = default_download_dir().to_string_lossy().to_string();
         }
@@ -139,7 +141,9 @@ impl Settings {
             "custom" => {
                 let url = url.trim();
                 if !is_valid_proxy_url(url) {
-                    return Err("代理地址需形如 http://127.0.0.1:7890 或 socks5://127.0.0.1:1080".into());
+                    return Err(
+                        "代理地址需形如 http://127.0.0.1:7890 或 socks5://127.0.0.1:1080".into(),
+                    );
                 }
                 self.proxy_mode = "custom".into();
                 self.proxy_url = url.to_string();
@@ -174,8 +178,10 @@ impl Settings {
 pub fn is_valid_proxy_url(url: &str) -> bool {
     match url::Url::parse(url) {
         Ok(u) => {
-            matches!(u.scheme(), "http" | "https" | "socks5" | "socks5h" | "socks4")
-                && u.host().is_some()
+            matches!(
+                u.scheme(),
+                "http" | "https" | "socks5" | "socks5h" | "socks4"
+            ) && u.host().is_some()
         }
         Err(_) => false,
     }
@@ -198,7 +204,8 @@ mod tests {
         s.set_concurrency(4).unwrap();
         s.set_proxy("custom", "http://127.0.0.1:7890").unwrap();
         s.set_theme("dark").unwrap();
-        s.set_download_dir(dir.path().join("dl").to_string_lossy().as_ref()).unwrap();
+        s.set_download_dir(dir.path().join("dl").to_string_lossy().as_ref())
+            .unwrap();
         s.set_cache_limit(100 * 1024 * 1024).unwrap();
         s.save(dir.path()).unwrap();
 

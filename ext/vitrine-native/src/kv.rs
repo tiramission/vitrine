@@ -182,7 +182,9 @@ impl KvStore {
 
 fn check_key(key: &str) -> Result<(), KvError> {
     if key.len() > MAX_KEY_BYTES {
-        return Err(KvError::TooLarge(format!("键不能超过 {MAX_KEY_BYTES} 字节")));
+        return Err(KvError::TooLarge(format!(
+            "键不能超过 {MAX_KEY_BYTES} 字节"
+        )));
     }
     Ok(())
 }
@@ -240,8 +242,9 @@ mod tests {
         let err = kv.set("overflow", &payload).unwrap_err();
         assert_eq!(err.code(), "storage-full");
         // Replacing an existing value does not add to the quota.
-        kv.set("big", &vec![1u8; 10]).unwrap();
-        kv.set("overflow", &vec![0u8; MAX_VALUE_BYTES - 1024]).unwrap();
+        kv.set("big", &[1u8; 10]).unwrap();
+        kv.set("overflow", &vec![0u8; MAX_VALUE_BYTES - 1024])
+            .unwrap();
     }
 
     #[test]

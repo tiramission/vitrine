@@ -8,10 +8,8 @@ use std::time::{Duration, Instant};
 use wasmtime::component::{Component, HasSelf, Linker};
 use wasmtime::{Config, Engine, Store, StoreLimits, StoreLimitsBuilder};
 
-use crate::allowlist::{validate_request_url, Allowlist};
-use crate::http_engine::{
-    self, HttpEngine, HttpFail, SingleRequest, MAX_HEADERS, MAX_REDIRECTS,
-};
+use crate::allowlist::{Allowlist, validate_request_url};
+use crate::http_engine::{self, HttpEngine, HttpFail, MAX_HEADERS, MAX_REDIRECTS, SingleRequest};
 use crate::kv::{KvError, KvStore};
 use crate::util::now_ms;
 
@@ -66,9 +64,11 @@ pub fn engine() -> &'static Engine {
         let ticker_engine = engine.clone();
         let _ = std::thread::Builder::new()
             .name("vitrine-epoch".into())
-            .spawn(move || loop {
-                std::thread::sleep(EPOCH_TICK);
-                ticker_engine.increment_epoch();
+            .spawn(move || {
+                loop {
+                    std::thread::sleep(EPOCH_TICK);
+                    ticker_engine.increment_epoch();
+                }
             });
         engine
     })
@@ -129,7 +129,11 @@ impl HostState {
     }
 }
 
-fn host_error(code: ErrorCode, message: impl Into<String>, retry_after_ms: Option<u64>) -> SiteError {
+fn host_error(
+    code: ErrorCode,
+    message: impl Into<String>,
+    retry_after_ms: Option<u64>,
+) -> SiteError {
     SiteError {
         code,
         message: message.into(),
@@ -227,28 +231,26 @@ impl bindings::vitrine::site::host::Host for HostState {
             })?;
 
             let is_redirect = matches!(resp.status, 301 | 302 | 303 | 307 | 308);
-            if is_redirect {
-                if let Some(location) = http_engine::header_value(&resp.headers, "location") {
-                    hops += 1;
-                    if hops > MAX_REDIRECTS {
-                        return Err(host_error(
-                            ErrorCode::Unsupported,
-                            format!("重定向次数超过 {MAX_REDIRECTS} 次上限"),
-                            None,
-                        ));
-                    }
-                    let next = http_engine::resolve_location(&url, location)
-                        .map_err(|e| host_error(ErrorCode::Parse, e, None))?;
-                    // 303 always becomes GET; 301/302 turn POST into GET like browsers do.
-                    if resp.status == 303
-                        || (matches!(resp.status, 301 | 302) && method == "POST")
-                    {
-                        method = "GET".into();
-                        body = None;
-                    }
-                    url = next;
-                    continue;
+            if is_redirect
+                && let Some(location) = http_engine::header_value(&resp.headers, "location")
+            {
+                hops += 1;
+                if hops > MAX_REDIRECTS {
+                    return Err(host_error(
+                        ErrorCode::Unsupported,
+                        format!("重定向次数超过 {MAX_REDIRECTS} 次上限"),
+                        None,
+                    ));
                 }
+                let next = http_engine::resolve_location(&url, location)
+                    .map_err(|e| host_error(ErrorCode::Parse, e, None))?;
+                // 303 always becomes GET; 301/302 turn POST into GET like browsers do.
+                if resp.status == 303 || (matches!(resp.status, 301 | 302) && method == "POST") {
+                    method = "GET".into();
+                    body = None;
+                }
+                url = next;
+                continue;
             }
             return Ok(HttpResponse {
                 status: resp.status,
@@ -385,10 +387,11 @@ impl PluginInstance {
         let mut has_api = false;
         for (name, item) in ty.exports(engine) {
             if name == SITE_API_EXPORT {
-                if !matches!(item, wasmtime::component::types::ComponentItem::ComponentInstance(_)) {
-                    return Err(LoadError::Invalid(format!(
-                        "导出 `{name}` 不是接口实例"
-                    )));
+                if !matches!(
+                    item,
+                    wasmtime::component::types::ComponentItem::ComponentInstance(_)
+                ) {
+                    return Err(LoadError::Invalid(format!("导出 `{name}` 不是接口实例")));
                 }
                 has_api = true;
             }
@@ -469,10 +472,7 @@ impl PluginInstance {
     fn run<T>(
         &mut self,
         timeout_ms: u64,
-        f: impl FnOnce(
-            &mut Store<HostState>,
-            &bindings::SitePlugin,
-        ) -> wasmtime::Result<T>,
+        f: impl FnOnce(&mut Store<HostState>, &bindings::SitePlugin) -> wasmtime::Result<T>,
     ) -> Result<T, CallError> {
         let ticks = timeout_ms / (EPOCH_TICK.as_millis() as u64) + 2;
         self.store.set_epoch_deadline(ticks);
@@ -659,7 +659,10 @@ pub fn validate_manifest(m: &SiteManifest) -> Result<ValidatedManifest, String> 
         return Err("清单 name 需为 1–64 个字符".into());
     }
     if !valid_semver(&m.version) {
-        return Err(format!("清单 version `{}` 不是有效的 SemVer（如 1.0.0）", m.version));
+        return Err(format!(
+            "清单 version `{}` 不是有效的 SemVer（如 1.0.0）",
+            m.version
+        ));
     }
     if m.api_version != 1 {
         return Err(format!(
@@ -670,29 +673,33 @@ pub fn validate_manifest(m: &SiteManifest) -> Result<ValidatedManifest, String> 
     if m.description.chars().count() > 2000 {
         return Err("清单 description 超过 2000 个字符".into());
     }
-    if let Some(author) = &m.author {
-        if author.chars().count() > 64 {
-            return Err("清单 author 超过 64 个字符".into());
-        }
+    if let Some(author) = &m.author
+        && author.chars().count() > 64
+    {
+        return Err("清单 author 超过 64 个字符".into());
     }
-    if let Some(homepage) = &m.homepage {
-        if homepage.len() > 512 || !(homepage.starts_with("https://") || homepage.starts_with("http://")) {
-            return Err("清单 homepage 需为 http(s) 链接且不超过 512 个字符".into());
-        }
+    if let Some(homepage) = &m.homepage
+        && (homepage.len() > 512
+            || !(homepage.starts_with("https://") || homepage.starts_with("http://")))
+    {
+        return Err("清单 homepage 需为 http(s) 链接且不超过 512 个字符".into());
     }
-    if m.media_referer.as_ref().is_some_and(|r| r.len() > 512 || r.contains(['\r', '\n'])) {
+    if m.media_referer
+        .as_ref()
+        .is_some_and(|r| r.len() > 512 || r.contains(['\r', '\n']))
+    {
         return Err("清单 media-referer 不合法".into());
     }
-    let fetch = Allowlist::parse(&m.fetch_hosts)
-        .map_err(|e| format!("清单 fetch-hosts 不合法：{e}"))?;
-    let media = Allowlist::parse(&m.media_hosts)
-        .map_err(|e| format!("清单 media-hosts 不合法：{e}"))?;
-    if let Some(tick) = m.tick_interval_ms {
-        if !(1_000..=86_400_000).contains(&tick) {
-            return Err(format!(
-                "清单 tick-interval-ms 为 {tick}，需在 1000–86400000 之间"
-            ));
-        }
+    let fetch =
+        Allowlist::parse(&m.fetch_hosts).map_err(|e| format!("清单 fetch-hosts 不合法：{e}"))?;
+    let media =
+        Allowlist::parse(&m.media_hosts).map_err(|e| format!("清单 media-hosts 不合法：{e}"))?;
+    if let Some(tick) = m.tick_interval_ms
+        && !(1_000..=86_400_000).contains(&tick)
+    {
+        return Err(format!(
+            "清单 tick-interval-ms 为 {tick}，需在 1000–86400000 之间"
+        ));
     }
     Ok(ValidatedManifest {
         fetch_hosts: fetch.canonical(),

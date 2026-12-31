@@ -47,12 +47,12 @@ impl MediaCache {
             entries: HashMap::new(),
         };
         let index_path = root.join("index.json");
-        if let Ok(bytes) = std::fs::read(&index_path) {
-            if let Ok(index) = serde_json::from_slice::<CacheIndex>(&bytes) {
-                for (key, entry) in index.entries {
-                    if root.join(&entry.file).is_file() {
-                        cache.entries.insert(key, entry);
-                    }
+        if let Ok(bytes) = std::fs::read(&index_path)
+            && let Ok(index) = serde_json::from_slice::<CacheIndex>(&bytes)
+        {
+            for (key, entry) in index.entries {
+                if root.join(&entry.file).is_file() {
+                    cache.entries.insert(key, entry);
                 }
             }
         }
@@ -214,7 +214,9 @@ impl MediaCache {
                 let _ = std::fs::remove_file(self.root.join(&entry.file));
             }
         }
-        let dir = self.root.join(crate::util::sanitize_filename(plugin_id, "plugin"));
+        let dir = self
+            .root
+            .join(crate::util::sanitize_filename(plugin_id, "plugin"));
         if dir.is_dir() {
             let _ = std::fs::remove_dir_all(&dir);
         }
