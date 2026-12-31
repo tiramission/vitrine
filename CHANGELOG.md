@@ -25,7 +25,7 @@
   - 下载中心（进度、速度、取消/重试/打开所在文件夹）、插件管理（权限摘要、启用开关、日志、卸载确认）、设置（下载目录、并发数、代理、缓存上限与清理、主题、诊断、关于）与组件总览
   - 遵循 NSH Design Guides：`theme/vitrine.json` 语义主题令牌、`src/ui/` 控件层、Lucide 图标、浅/深色主题、动效令牌与减少动态效果支持，见 [`DESIGN.md`](DESIGN.md)
 - **示例 fixture 插件与站点**：`examples/fixture-plugin`（Rust + WIT 实现，构建产物在 `examples/dist/*.wasm`）与 `examples/fixture-site`（14 帖、6 分类、密码帖、视频、直链/非直链下载与解压密码），以及 8 个用于校验拒绝/隔离的坏插件样例
-- **Windows 打包**：`nsh package --target windows` 产出 `.nsh/out/Vitrine/` 与 `Vitrine.zip`（v0.1.0 发布于 GitHub Release，未签名便携包）
+- **Windows 打包**：`nsh package --target windows` 产出 `.nsh/out/Vitrine/` 便携目录、`Vitrine.zip` 便携包与 `Vitrine-setup.exe` 安装包（均未签名），随 `Vitrine-windows.map` 发布于 GitHub Release v0.1.0
 - **CI**：`.github/workflows/ci.yml`（Windows：Rust fmt/clippy/test、`nsh check`/`build`/`test`、打包并上传产物；打 `v*` 标签自动创建 Release）
 
 ### 修复（本版本内打磨）

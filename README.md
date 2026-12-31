@@ -39,9 +39,9 @@
 
 ## 快速开始（Windows x64）
 
-1. 从 [Releases v0.1.0](https://github.com/tiramission/vitrine/releases/tag/v0.1.0) 下载 `Vitrine.zip` 并解压，运行 `Vitrine.exe`。
-   - 便携包未签名：首次运行若出现 SmartScreen 提示，选择“更多信息 → 仍要运行”。
-   - 运行需要 Windows 10 1809+ x64；视频播放使用系统自带解码能力。
+1. 从 [Releases v0.1.0](https://github.com/tiramission/vitrine/releases/tag/v0.1.0) 下载安装包 `Vitrine-setup.exe` 安装，或下载 `Vitrine.zip` 解压后运行 `Vitrine/Vitrine.exe`。
+   - 安装包与便携包均未签名：首次运行若出现 SmartScreen 提示，选择“更多信息 → 仍要运行”。
+   - 运行需要 Windows 10 1809+ x64。
 2. 首次启动是空画廊。在 **插件管理 → 安装插件…**（或空画廊引导按钮）选择 `.wasm` 文件，核对清单与权限后确认安装。
 3. 试用示例：下载仓库里的 [`examples/dist/fixture.wasm`](examples/dist/fixture.wasm)，并启动随仓库提供的示例站点（需要 Python 3）：
 
