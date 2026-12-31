@@ -168,14 +168,24 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
+      # windows-latest 镜像已带 Android SDK（ANDROID_HOME=C:\Android\android-sdk）与 licenses；
+      # 不再用 android-actions/setup-android@v3（它会对 sdkmanager 执行已不存在的 "tools" 包而失败）。
       - name: Install Android platform / build-tools / NDK
         shell: pwsh
         run: |
-          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;$env:ANDROID_NDK_VERSION"
-          "ANDROID_NDK_HOME=$env:ANDROID_HOME\ndk\$env:ANDROID_NDK_VERSION" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          $sdk = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } elseif ($env:ANDROID_SDK_ROOT) { $env:ANDROID_SDK_ROOT } else { "$env:LOCALAPPDATA\Android\Sdk" }
+          if (-not (Test-Path $sdk)) { throw "Android SDK not found at $sdk" }
+          "ANDROID_HOME=$sdk" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "ANDROID_SDK_ROOT=$sdk" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          $sdkmanager = Get-ChildItem (Join-Path $sdk "cmdline-tools") -Recurse -Filter "sdkmanager.bat" -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $sdkmanager) { throw "sdkmanager.bat not found under $sdk\cmdline-tools" }
+          "sdkmanager: $($sdkmanager.FullName)"
+          ("y`n" * 40) | & $sdkmanager.FullName --sdk_root="$sdk" "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;$env:ANDROID_NDK_VERSION" 2>&1 | Select-Object -Last 20
+          if ($LASTEXITCODE -ne 0) { throw "sdkmanager exited with $LASTEXITCODE" }
+          $ndk = Join-Path $sdk "ndk\$env:ANDROID_NDK_VERSION"
+          if (-not (Test-Path $ndk)) { throw "NDK not found at $ndk" }
+          "ANDROID_NDK_HOME=$ndk" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "NDK ready: $ndk"
 
       - name: Setup Rust (stable + Android target)
         uses: dtolnay/rust-toolchain@stable
