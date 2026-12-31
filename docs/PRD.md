@@ -7,7 +7,7 @@
 | 应用 ID | `io.github.tiramission.vitrine` |
 | 仓库 | <https://github.com/tiramission/vitrine> |
 | 文档版本 | v0.1（设计基线）· 2026-12-31 |
-| 状态 | 草案（待进入实现） |
+| 状态 | v0.1.0 已实现并发布（2026-12-31）：M1–M4 完成，验收见 README“验收对照”与 `screenshots/` |
 | 技术栈 | NSH 0.12.0 桌面应用，**TSX 优先**；WASM 插件宿主、网络、下载等系统能力用 Rust nshm（`ext/vitrine-native`） |
 | 关联文档 | [`docs/plugin-spec.md`](plugin-spec.md)（插件规范）、[`wit/site-plugin.wit`](../wit/site-plugin.wit)（契约正文） |
 
@@ -256,10 +256,11 @@
 
 ## 13. 开放问题（实现期决策）
 
-- 插件市场/签名（v2）：是否内置官方校验公钥、是否支持在线更新源。
-- 登录站点支持方式：插件设置 schema（账号表单）还是宿主提供独立会话窗口。
-- 是否提供“示例插件”随安装包分发（当前仅放仓库 `examples/` 供验收，不内置到应用）。
-- KV 与元数据存储实现（分文件 vs SQLite）。
+- 插件市场/签名（v2）：v0.1.0 不做，仅支持本地 `.wasm` 安装；是否内置官方校验公钥、是否支持在线更新源留待 v2。
+- 登录站点支持方式：v0.1.0 不支持需要登录的站点（契约预留 `auth-required`，UI 仅提示）；后续在“插件设置 schema”与“独立会话窗口”间评估。
+- 是否提供“示例插件”随安装包分发：v0.1.0 决策为**不分发**——示例插件与示例站点仅放仓库 `examples/` 供验收，应用本体不内置任何站点。
+- KV 与元数据存储实现：v0.1.0 决策为**按插件分文件**（`plugins/<id>/kv/` 原子写 JSON 文件，16 MiB 配额），未引入 SQLite；设置、下载任务列表同样以原子写 JSON 落盘。
+- 图集帖的下载链接与解压密码（实现补充）：已纳入 v1 契约——`download-option.password` 与 `download-info.password` 可静态给出或由 `resolve-download` 覆盖，宿主在下载项、下载中心与完成提示中展示并可复制。
 
 ## 14. 术语表
 
