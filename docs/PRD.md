@@ -132,7 +132,7 @@
 
 - **FR-DL-01 单媒体下载（P0）**：查看器/详情中的每个媒体可下载；文件名规则 `<清洗后的标题>_<序号>.<扩展名>`，扩展名由 URL 或 Content-Type 推断。
 - **FR-DL-02 图集下载（ZIP）（P0）**：详情页“下载图集”按钮 → 任务下载该帖全部媒体并打包为一个 ZIP（按序号命名）；单个媒体失败自动重试 2 次（指数退避），仍失败则任务记为失败、可在下载中心重试。
-- **FR-DL-03 附加下载项（P0）**：`detail.downloads` 渲染为按钮（显示 label 与可选 size）；点击 → 必要时 `resolve-download` → 进入下载队列；解析出的 URL 主机必须在 `media-hosts` 内，否则拒绝并提示。
+- **FR-DL-03 附加下载项（P0）**：`detail.downloads` 渲染为按钮（显示 label 与可选 size）；归档类下载项若带 `password`（解压密码），在按钮旁直接展示并可一键复制。点击 → 必要时 `resolve-download`（解析结果可覆盖 `url` / `filename` / `password`）→ 进入下载队列；解析出的 URL 主机必须在 `media-hosts` 内，否则拒绝并提示。下载完成后在任务行与 toast 中继续展示解压密码并可复制。
 - **FR-DL-04 下载中心（P0）**：侧栏入口带进行中数量角标。任务列表：名称、来源站点、类型、状态、进度（大小/速度/百分比）、操作（取消 / 重试 / 打开所在文件夹）。并发 1–4，默认 3（设置可调）。
 - **FR-DL-05 目录与命名（P0）**：默认下载目录 `<系统下载目录>/Vitrine`（可改）；目录结构 `<下载目录>/<插件名>/<帖子标题>/`；文件名清洗（见插件规范 §6.4），重名自动追加 ` (2)`、` (3)`，不覆盖已有文件。
 - **FR-DL-06 健壮性（P0）**：重启后保留未完成/失败任务列表并可重试（v0.1 不做自动断点续传）；磁盘满、无权限、网络失败给出明确原因。下载不阻塞界面。
@@ -208,7 +208,7 @@
 | 记录 | 关键字段 |
 | --- | --- |
 | `PluginRecord` | `id`、`name`、`version`、`manifest` 快照、`enabled`、`installedAt`、`sourceFile` |
-| `DownloadTask` | `id`、`pluginId`、`postId`（可选）、`title`、`kind`（single / album / external）、`status`（queued / running / done / failed / cancelled）、`progress`（0–100）、`bytesDone`、`bytesTotal`、`filePath`、`error` |
+| `DownloadTask` | `id`、`pluginId`、`postId`（可选）、`title`、`kind`（single / album / external）、`status`（queued / running / done / failed / cancelled）、`progress`（0–100）、`bytesDone`、`bytesTotal`、`filePath`、`error`、`password`（外部归档的解压密码，可选） |
 | `Settings` | `downloadDir`、`concurrency`（1–4）、`proxyMode`（system / direct / custom）、`proxyUrl`、`cacheLimitMb`、`theme`（system / light / dark） |
 
 ## 9. 界面与体验

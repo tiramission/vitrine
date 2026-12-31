@@ -87,6 +87,8 @@ interface types {
     /// 建议文件名；宿主会做合法性清理。
     filename: option<string>,
     size: option<u64>,
+    /// 归档解压密码（静态给出）；可省略。resolve-download 可返回新的密码覆盖它。
+    password: option<string>,
   }
 
   /// resolve-download 的结果：可直接下载的地址。
@@ -94,6 +96,8 @@ interface types {
     url: string,
     filename: option<string>,
     size: option<u64>,
+    /// 归档解压密码，覆盖 download-option 中的值；可省略。
+    password: option<string>,
   }
 
   // ---------------------------------------------------------------- 分类

@@ -1,0 +1,602 @@
+{
+  "categories": [
+    {
+      "id": "sec-collections",
+      "name": "合辑",
+      "kind": "section"
+    },
+    {
+      "id": "cat-landscape",
+      "name": "风景",
+      "kind": "category",
+      "parent": "sec-collections",
+      "count": 4
+    },
+    {
+      "id": "cat-city",
+      "name": "城市",
+      "kind": "category",
+      "parent": "sec-collections",
+      "count": 6
+    },
+    {
+      "id": "cat-illustration",
+      "name": "插画",
+      "kind": "category",
+      "parent": "sec-collections",
+      "count": 1
+    },
+    {
+      "id": "sec-topics",
+      "name": "专题",
+      "kind": "section"
+    },
+    {
+      "id": "cat-tutorial",
+      "name": "教程",
+      "kind": "category",
+      "parent": "sec-topics",
+      "count": 1
+    },
+    {
+      "id": "tag-4k",
+      "name": "4K",
+      "kind": "tag",
+      "count": 3
+    },
+    {
+      "id": "tag-featured",
+      "name": "精选",
+      "kind": "tag",
+      "count": 4
+    },
+    {
+      "id": "tag-film",
+      "name": "胶片",
+      "kind": "tag",
+      "count": 3
+    }
+  ],
+  "posts": [
+    {
+      "id": "p-001",
+      "title": "城市夜景：霓虹与雨后的街道",
+      "date": "2026-12-28",
+      "excerpt": "十二月的城市夜色，霓虹倒映在湿漉漉的路面。",
+      "categoryIds": [
+        "cat-city",
+        "tag-4k"
+      ],
+      "locked": false,
+      "password": null,
+      "content": "这组图集记录了入冬后城市中心区的夜晚。\n\n雨停之后路面像一面镜子，霓虹灯被拉成长长的色带。图集包含 3 张照片与 1 段 2 秒的短视频。\n\n压缩包需要解压密码，密码见下载项。",
+      "media": [
+        {
+          "kind": "image",
+          "url": "/media/p-001-1.png",
+          "thumb": "/media/p-001-1.thumb.png",
+          "width": 640,
+          "height": 400,
+          "caption": "城市夜景：霓虹与雨后的街道 · 图 1"
+        },
+        {
+          "kind": "image",
+          "url": "/media/p-001-2.png",
+          "thumb": "/media/p-001-2.thumb.png",
+          "width": 640,
+          "height": 400,
+          "caption": "城市夜景：霓虹与雨后的街道 · 图 2"
+        },
+        {
+          "kind": "image",
+          "url": "/media/p-001-3.png",
+          "thumb": "/media/p-001-3.thumb.png",
+          "width": 640,
+          "height": 400,
+          "caption": "城市夜景：霓虹与雨后的街道 · 图 3"
+        },
+        {
+          "kind": "video",
+          "url": "/media/clip.mp4",
+          "thumb": "/media/clip-thumb.png",
+          "width": 320,
+          "height": 200,
+          "durationMs": 2000,
+          "caption": "雪山星空延时（示例视频）"
+        }
+      ],
+      "downloads": [
+        {
+          "label": "下载完整图集 (ZIP)",
+          "url": "/downloads/city-night.zip",
+          "kind": "archive",
+          "filename": "城市夜景.zip",
+          "password": "vitrine",
+          "size": 24191
+        },
+        {
+          "label": "网盘镜像（需解析）",
+          "url": "https://pan.fixture.test/s/city-night",
+          "kind": "archive"
+        }
+      ],
+      "links": [
+        {
+          "label": "原帖地址",
+          "url": "http://127.0.0.1:8123/p/p-001.html"
+        }
+      ]
+    },
+    {
+      "id": "p-002",
+      "title": "山间清晨：雾与第一缕阳光",
+      "date": "2026-12-27",
+      "excerpt": "清晨五点半的山脊线，雾气还没散去。",
+      "categoryIds": [
+        "cat-landscape",
+        "tag-4k"
+      ],
+      "locked": false,
+      "password": null,
+      "content": "四张清晨的山景，拍摄于日出前后二十分钟。\n\n光线变化非常快，从冷蓝到暖橙只用了不到十分钟。",
+      "media": [
+        {
+          "kind": "image",
+          "url": "/media/p-002-1.png",
+          "thumb": "/media/p-002-1.thumb.png",
+          "width": 640,
+          "height": 400,
+          "caption": "山间清晨：雾与第一缕阳光 · 图 1"
+        },
+        {
+          "kind": "image",
+          "url": "/media/p-002-2.png",
+          "thumb": "/media/p-002-2.thumb.png",
+          "width": 640,
+          "height": 400,
+          "caption": "山间清晨：雾与第一缕阳光 · 图 2"
+        },
+        {
+          "kind": "image",
+          "url": "/media/p-002-3.png",
+          "thumb": "/media/p-002-3.thumb.png",
+          "width": 640,
+          "height": 400,
+          "caption": "山间清晨：雾与第一缕阳光 · 图 3"
+        },
+        {
+          "kind": "image",
+          "url": "/media/p-002-4.png",
+          "thumb": "/media/p-002-4.thumb.png",
+          "width": 640,
+          "height": 400,
+          "caption": "山间清晨：雾与第一缕阳光 · 图 4"
+        }
+      ],
+      "downloads": [],
+      "links": []
+    },
+    {
+      "id": "p-003",
+      "title": "夜行档案：未公开的三张底片",
+      "date": "2026-12-26",
+      "excerpt": "受密码保护的精选图集。",
+      "categoryIds": [
+        "cat-city",
+        "tag-featured"
+      ],
+      "locked": true,
+      "password": "vitrine",
+      "content": "解锁后可见三张未公开的夜行底片。\n\n密码由作者在发布页单独提供。",
+      "media": [
+        {
+          "kind": "image",
+          "url": "/media/p-003-1.png",
+          "thumb": "/media/p-003-1.thumb.png",
+          "width": 640,
+          "height": 400,
+          "caption": "夜行档案：未公开的三张底片 · 图 1"
+        },
+        {
+          "kind": "image",
+          "url": "/media/p-003-2.png",
+          "thumb": "/media/p-003-2.thumb.png",
+          "width": 640,
+          "height": 400,
+          "caption": "夜行档案：未公开的三张底片 · 图 2"
+        },
+        {
+          "kind": "image",
+          "url": "/media/p-003-3.png",
+          "thumb": "/media/p-003-3.thumb.png",
+          "width": 640,
+          "height": 400,
+          "caption": "夜行档案：未公开的三张底片 · 图 3"
+        }
+      ],
+      "downloads": [],
+      "links": []
+    },
+    {
+      "id": "p-004",
+      "title": "老街巷口：胶片质感的插画练习",
+      "date": "2026-12-24",
+      "excerpt": "两张偏胶片色调的插画，画的是记忆里的巷口。",
+      "categoryIds": [
+        "cat-illustration",
+        "tag-film"
+      ],
+      "locked": false,
+      "password": null,
+      "content": "最近在练习胶片调色，这两张是同一场景的不同时间。",
+      "media": [
+        {
+          "kind": "image",
+          "url": "/media/p-004-1.png",
+          "thumb": "/media/p-004-1.thumb.png",
+          "width": 640,
+          "height": 400,
+          "caption": "老街巷口：胶片质感的插画练习 · 图 1"
+        },
+        {
+          "kind": "image",
+          "url": "/media/p-004-2.png",
+          "thumb": "/media/p-004-2.thumb.png",
+          "width": 640,
+          "height": 400,
+          "caption": "老街巷口：胶片质感的插画练习 · 图 2"
+        }
+      ],
+      "downloads": [],
+      "links": []
+    },
+    {
+      "id": "p-005",
+      "title": "海岸线：退潮后的礁石与灯塔",
+      "date": "2026-12-22",
+      "excerpt": "三张海岸照片，安静得只剩海浪。",
+      "categoryIds": [
+        "cat-landscape",
+        "tag-film"
+      ],
+      "locked": false,
+      "password": null,
+      "content": "退潮之后露出的礁石很适合长曝光。\n\n第三张是灯塔方向的逆光。",
+      "media": [
+        {
+          "kind": "image",
+          "url": "/media/p-005-1.png",
+          "thumb": "/media/p-005-1.thumb.png",
+          "width": 640,
+          "height": 400,
+          "caption": "海岸线：退潮后的礁石与灯塔 · 图 1"
+        },
+        {
+          "kind": "image",
+          "url": "/media/p-005-2.png",
+          "thumb": "/media/p-005-2.thumb.png",
+          "width": 640,
+          "height": 400,
+          "caption": "海岸线：退潮后的礁石与灯塔 · 图 2"
+        },
+        {
+          "kind": "image",
+          "url": "/media/p-005-3.png",
+          "thumb": "/media/p-005-3.thumb.png",
+          "width": 640,
+          "height": 400,
+          "caption": "海岸线：退潮后的礁石与灯塔 · 图 3"
+        }
+      ],
+      "downloads": [],
+      "links": []
+    },
+    {
+      "id": "p-006",
+      "title": "像素教程：用 8 色画一张夜景",
+      "date": "2026-12-20",
+      "excerpt": "两页图文教程：限制调色板，先大块后细节。",
+      "categoryIds": [
+        "cat-tutorial"
+      ],
+      "locked": false,
+      "password": null,
+      "content": "教程要点：\n\n1. 先把画面限制在 8 种颜色以内；\n2. 用大色块铺出天空与地面；\n3. 最后再点缀高光与窗户。",
+      "media": [
+        {
+          "kind": "image",
+          "url": "/media/p-006-1.png",
+          "thumb": "/media/p-006-1.thumb.png",
+          "width": 640,
+          "height": 400,
+          "caption": "像素教程：用 8 色画一张夜景 · 图 1"
+        },
+        {
+          "kind": "image",
+          "url": "/media/p-006-2.png",
+          "thumb": "/media/p-006-2.thumb.png",
+          "width": 640,
+          "height": 400,
+          "caption": "像素教程：用 8 色画一张夜景 · 图 2"
+        }
+      ],
+      "downloads": [],
+      "links": [
+        {
+          "label": "教程讨论区",
+          "url": "http://127.0.0.1:8123/p/p-006.html"
+        }
+      ]
+    },
+    {
+      "id": "p-007",
+      "title": "雨夜便利店：窗外的车灯",
+      "date": "2026-12-18",
+      "excerpt": "便利店门口的雨夜，两张。",
+      "categoryIds": [
+        "cat-city",
+        "tag-film"
+      ],
+      "locked": false,
+      "password": null,
+      "content": "雨天的便利店有一种特别的温度。",
+      "media": [
+        {
+          "kind": "image",
+          "url": "/media/p-007-1.png",
+          "thumb": "/media/p-007-1.thumb.png",
+          "width": 640,
+          "height": 400,
+          "caption": "雨夜便利店：窗外的车灯 · 图 1"
+        },
+        {
+          "kind": "image",
+          "url": "/media/p-007-2.png",
+          "thumb": "/media/p-007-2.thumb.png",
+          "width": 640,
+          "height": 400,
+          "caption": "雨夜便利店：窗外的车灯 · 图 2"
+        }
+      ],
+      "downloads": [],
+      "links": []
+    },
+    {
+      "id": "p-008",
+      "title": "雪山星空延时（单视频）",
+      "date": "2026-12-16",
+      "excerpt": "一段 2 秒的雪山星空延时视频。",
+      "categoryIds": [
+        "cat-landscape",
+        "tag-4k"
+      ],
+      "locked": false,
+      "password": null,
+      "content": "单视频帖：雪山上空的星轨，示例视频时长 2 秒。",
+      "media": [
+        {
+          "kind": "video",
+          "url": "/media/clip.mp4",
+          "thumb": "/media/clip-thumb.png",
+          "width": 320,
+          "height": 200,
+          "durationMs": 2000,
+          "caption": "雪山星空延时（示例视频）"
+        }
+      ],
+      "downloads": [
+        {
+          "label": "下载原视频 (MP4)",
+          "url": "/media/clip.mp4",
+          "kind": "video",
+          "filename": "雪山星空延时.mp4",
+          "size": 4100
+        }
+      ],
+      "links": []
+    },
+    {
+      "id": "p-009",
+      "title": "天台视角：黄昏的城市轮廓",
+      "date": "2026-12-14",
+      "excerpt": "两张从公司天台拍下的黄昏。",
+      "categoryIds": [
+        "cat-city"
+      ],
+      "locked": false,
+      "password": null,
+      "content": "下班前十分钟的天台，云层刚好被染成金色。",
+      "media": [
+        {
+          "kind": "image",
+          "url": "/media/p-009-1.png",
+          "thumb": "/media/p-009-1.thumb.png",
+          "width": 640,
+          "height": 400,
+          "caption": "天台视角：黄昏的城市轮廓 · 图 1"
+        },
+        {
+          "kind": "image",
+          "url": "/media/p-009-2.png",
+          "thumb": "/media/p-009-2.thumb.png",
+          "width": 640,
+          "height": 400,
+          "caption": "天台视角：黄昏的城市轮廓 · 图 2"
+        }
+      ],
+      "downloads": [],
+      "links": []
+    },
+    {
+      "id": "p-010",
+      "title": "高架桥下：车流与长曝光",
+      "date": "2026-12-12",
+      "excerpt": "两张长曝光，车灯拉成了光带。",
+      "categoryIds": [
+        "cat-city",
+        "tag-featured"
+      ],
+      "locked": false,
+      "password": null,
+      "content": "三脚架架在桥墩旁边，每张曝光 8 秒。",
+      "media": [
+        {
+          "kind": "image",
+          "url": "/media/p-010-1.png",
+          "thumb": "/media/p-010-1.thumb.png",
+          "width": 640,
+          "height": 400,
+          "caption": "高架桥下：车流与长曝光 · 图 1"
+        },
+        {
+          "kind": "image",
+          "url": "/media/p-010-2.png",
+          "thumb": "/media/p-010-2.thumb.png",
+          "width": 640,
+          "height": 400,
+          "caption": "高架桥下：车流与长曝光 · 图 2"
+        }
+      ],
+      "downloads": [],
+      "links": []
+    },
+    {
+      "id": "p-011",
+      "title": "旧码头：集装箱与晚风",
+      "date": "2026-12-10",
+      "excerpt": "三张旧码头的傍晚。",
+      "categoryIds": [
+        "cat-city"
+      ],
+      "locked": false,
+      "password": null,
+      "content": "码头已经停用，只剩下彩色的集装箱和路灯。",
+      "media": [
+        {
+          "kind": "image",
+          "url": "/media/p-011-1.png",
+          "thumb": "/media/p-011-1.thumb.png",
+          "width": 640,
+          "height": 400,
+          "caption": "旧码头：集装箱与晚风 · 图 1"
+        },
+        {
+          "kind": "image",
+          "url": "/media/p-011-2.png",
+          "thumb": "/media/p-011-2.thumb.png",
+          "width": 640,
+          "height": 400,
+          "caption": "旧码头：集装箱与晚风 · 图 2"
+        },
+        {
+          "kind": "image",
+          "url": "/media/p-011-3.png",
+          "thumb": "/media/p-011-3.thumb.png",
+          "width": 640,
+          "height": 400,
+          "caption": "旧码头：集装箱与晚风 · 图 3"
+        }
+      ],
+      "downloads": [],
+      "links": []
+    },
+    {
+      "id": "p-012",
+      "title": "林间小径：清晨的薄雾",
+      "date": "2026-12-08",
+      "excerpt": "两张森林小径的薄雾照片，编辑精选。",
+      "categoryIds": [
+        "tag-featured"
+      ],
+      "locked": false,
+      "password": null,
+      "content": "起得很早才拍到的薄雾，太阳一出来就散了。",
+      "media": [
+        {
+          "kind": "image",
+          "url": "/media/p-012-1.png",
+          "thumb": "/media/p-012-1.thumb.png",
+          "width": 640,
+          "height": 400,
+          "caption": "林间小径：清晨的薄雾 · 图 1"
+        },
+        {
+          "kind": "image",
+          "url": "/media/p-012-2.png",
+          "thumb": "/media/p-012-2.thumb.png",
+          "width": 640,
+          "height": 400,
+          "caption": "林间小径：清晨的薄雾 · 图 2"
+        }
+      ],
+      "downloads": [],
+      "links": []
+    },
+    {
+      "id": "p-013",
+      "title": "站点公告：示例画廊使用说明",
+      "date": "2026-12-01",
+      "excerpt": "没有媒体也没有下载的纯文字公告。",
+      "categoryIds": [],
+      "locked": false,
+      "password": null,
+      "content": "这是示例站点（Fixture）的公告帖。\n\n它不包含任何媒体与下载项，用来验证宿主对纯文字帖子的展示。\n\n示例密码：vitrine（帖子 p-003）；冬日窗景的密码是 winter-pass（帖子 p-014）。",
+      "media": [],
+      "downloads": [],
+      "links": []
+    },
+    {
+      "id": "p-014",
+      "title": "冬日窗景：雪落在玻璃上",
+      "date": "2026-12-04",
+      "excerpt": "受密码保护的冬日图集。",
+      "categoryIds": [
+        "cat-landscape",
+        "tag-featured"
+      ],
+      "locked": true,
+      "password": "winter-pass",
+      "content": "解锁后可见两张冬日窗景。\n\n下载项是一个需要解析的网盘链接，解压密码会在解析时给出。",
+      "media": [
+        {
+          "kind": "image",
+          "url": "/media/p-014-1.png",
+          "thumb": "/media/p-014-1.thumb.png",
+          "width": 640,
+          "height": 400,
+          "caption": "冬日窗景：雪落在玻璃上 · 图 1"
+        },
+        {
+          "kind": "image",
+          "url": "/media/p-014-2.png",
+          "thumb": "/media/p-014-2.thumb.png",
+          "width": 640,
+          "height": 400,
+          "caption": "冬日窗景：雪落在玻璃上 · 图 2"
+        }
+      ],
+      "downloads": [
+        {
+          "label": "网盘下载（解析后给出密码）",
+          "url": "https://pan.fixture.test/s/winter-window",
+          "kind": "archive"
+        }
+      ],
+      "links": []
+    }
+  ],
+  "resolves": {
+    "https://pan.fixture.test/s/city-night": {
+      "url": "/downloads/extra.zip",
+      "filename": "额外图集.zip",
+      "password": "vitrine",
+      "size": 63197
+    },
+    "https://pan.fixture.test/s/winter-window": {
+      "url": "/downloads/winter-window.zip",
+      "filename": "冬日窗景.zip",
+      "password": "winter-pass",
+      "size": 7687
+    }
+  }
+}

@@ -1,0 +1,340 @@
+package vitrine:site@1.0.0;
+
+/// 宿主与站点插件共享的全部数据类型。
+interface types {
+  // ---------------------------------------------------------------- 错误
+
+  /// 结构化错误码。宿主依据 code 决定界面行为（重试、输入密码、提示不支持等）。
+  enum error-code {
+    /// 网络请求失败：DNS、连接、TLS 等。
+    network,
+    /// 请求或调用超时。
+    timeout,
+    /// 主机白名单拒绝，或权限不足。
+    forbidden,
+    /// 目标不存在（帖子被删、页面不存在）。
+    not-found,
+    /// 需要密码解锁：宿主弹出密码输入并调用 unlock。
+    password-required,
+    /// 站点需要登录或账号凭据。
+    auth-required,
+    /// 触发站点限流，可参考 retry-after-ms 后重试。
+    rate-limited,
+    /// 插件不支持该操作（如搜索、分类、解锁）。
+    unsupported,
+    /// 数据超过宿主允许的大小限制。
+    too-large,
+    /// 插件 KV 存储配额已满。
+    storage-full,
+    /// 上游数据无法解析（站点改版等）。
+    parse,
+    /// 操作被取消（宿主切换页面、卸载插件等）。
+    cancelled,
+    /// 插件内部错误。
+    internal,
+  }
+
+  /// 宿主与插件之间传递的统一错误。
+  record site-error {
+    code: error-code,
+    /// 面向用户的简短说明，宿主可以直接展示。
+    message: string,
+    /// 建议的重试等待毫秒数（限流、临时故障时给出）。
+    retry-after-ms: option<u64>,
+  }
+
+  // ---------------------------------------------------------------- 媒体
+
+  /// 媒体类型。
+  enum media-kind {
+    image,
+    video,
+  }
+
+  /// 一条可展示的媒体：一张图片或一个视频。
+  record media-item {
+    kind: media-kind,
+    /// 原图或视频流的绝对 URL；主机需属于 manifest 的 media-hosts。
+    url: string,
+    /// 预览图（图片缩略图 / 视频封面）绝对 URL，可省略。
+    thumb: option<string>,
+    width: option<u32>,
+    height: option<u32>,
+    /// 视频时长（毫秒），图片省略。
+    duration-ms: option<u64>,
+    /// 文件大小（字节），未知时省略。
+    size: option<u64>,
+    /// 图片说明或视频标题，可省略。
+    caption: option<string>,
+  }
+
+  // ---------------------------------------------------------------- 下载
+
+  enum download-kind {
+    image,
+    video,
+    archive,
+    other,
+  }
+
+  /// 详情页提供的下载项。
+  record download-option {
+    /// 界面文案，例如 "下载图集 (ZIP)"。
+    label: string,
+    /// 下载地址；可能需要先经 resolve-download 解析。
+    url: string,
+    kind: download-kind,
+    /// 建议文件名；宿主会做合法性清理。
+    filename: option<string>,
+    size: option<u64>,
+    /// 归档解压密码（静态给出）；可省略。resolve-download 可返回新的密码覆盖它。
+    password: option<string>,
+  }
+
+  /// resolve-download 的结果：可直接下载的地址。
+  record download-info {
+    url: string,
+    filename: option<string>,
+    size: option<u64>,
+    /// 归档解压密码，覆盖 download-option 中的值；可省略。
+    password: option<string>,
+  }
+
+  // ---------------------------------------------------------------- 分类
+
+  /// 分类节点的层级角色。
+  enum category-kind {
+    /// 分组标题（侧栏分组用），通常不作为筛选项。
+    section,
+    /// 分类 / 合集，可作为 list-posts 的 category 参数。
+    category,
+    /// 标签，可作为 list-posts 的 category 参数。
+    tag,
+  }
+
+  /// 站点分类 / 标签节点。宿主据此绘制侧栏分类树。
+  record category {
+    /// 插件内唯一且稳定的 id；也是 list-posts 的 category 参数取值。
+    id: string,
+    name: string,
+    kind: category-kind,
+    /// 上级节点 id；顶级节点省略。
+    parent: option<string>,
+    /// 该节点下的帖子数量，未知时省略。
+    count: option<u32>,
+  }
+
+  // ---------------------------------------------------------------- 帖子
+
+  /// 帖子（图集 / 视频帖）摘要，用于列表与详情头部。
+  record post-summary {
+    /// 插件内唯一且稳定的 id；detail / unlock 以它定位帖子。
+    id: string,
+    title: string,
+    /// 源站帖子地址（绝对 URL）。
+    source-url: string,
+    /// 发布日期，ISO 8601（YYYY-MM-DD 或带时区的日期时间）；未知时省略。
+    date: option<string>,
+    /// 封面 / 缩略图绝对 URL；主机需属于 media-hosts。
+    thumb: option<string>,
+    /// 卡片上的一句话摘要，可省略。
+    excerpt: option<string>,
+    /// 所属分类 / 标签 id（category.id 的子集）。
+    category-ids: list<string>,
+    /// 媒体类型；未知或无媒体时省略。
+    media-kind: option<media-kind>,
+    /// 媒体数量（张数或视频数）；未知时省略。
+    media-count: option<u32>,
+    /// 单视频时长（毫秒），仅视频帖且已知时给出。
+    duration-ms: option<u64>,
+    /// true 表示详情需要密码解锁（detail 返回 password-required）。
+    locked: bool,
+  }
+
+  /// 外部链接（原帖、作者主页等）。
+  record post-link {
+    label: string,
+    url: string,
+  }
+
+  /// 帖子详情。
+  record post-detail {
+    summary: post-summary,
+    /// 正文 / 说明文本（纯文本，空行分段；宿主不执行 HTML）。
+    content: string,
+    /// 按展示顺序排列的媒体。
+    media: list<media-item>,
+    /// 额外下载项（ZIP 打包、原画、网盘等），可为空。
+    downloads: list<download-option>,
+    /// 相关外链，可为空。
+    links: list<post-link>,
+  }
+
+  /// 列表请求。
+  record page-request {
+    /// 不透明游标：省略表示第一页；否则原样回传上一页的 next-cursor。
+    cursor: option<string>,
+    /// 期望条数提示，宿主钳制在 1..=100。
+    limit: u32,
+    /// 搜索关键词；省略表示不搜索。仅在 features.search 为 true 时有意义。
+    query: option<string>,
+    /// 分类 / 标签 id；省略表示全部。取自 categories() 返回的 category.id。
+    category: option<string>,
+  }
+
+  /// 一页帖子。
+  record page {
+    items: list<post-summary>,
+    /// 下一页游标；省略表示没有更多。
+    next-cursor: option<string>,
+    /// 匹配的帖子总数，未知时省略。
+    total: option<u32>,
+  }
+
+  // ---------------------------------------------------------------- 清单
+
+  /// 插件声明的功能开关，宿主据此显示或隐藏对应界面。
+  record features {
+    /// 支持 query 搜索。
+    search: bool,
+    /// categories() 会返回非空分类树。
+    categories: bool,
+    /// 存在密码保护帖子，且插件实现了 unlock。
+    password: bool,
+    /// detail 可能返回 downloads，或插件实现了 resolve-download。
+    downloads: bool,
+  }
+
+  /// 插件清单。宿主安装时调用 manifest() 读取并校验。
+  record site-manifest {
+    /// 插件唯一 id：^[a-z][a-z0-9-]{1,31}$
+    id: string,
+    /// 显示名称。
+    name: string,
+    /// 插件版本（SemVer）。
+    version: string,
+    /// 契约版本，必须为 1。
+    api-version: u32,
+    description: string,
+    author: option<string>,
+    homepage: option<string>,
+    features: features,
+    /// host.fetch 允许访问的主机（host 或 host:port，可含 *. 子域通配）。
+    fetch-hosts: list<string>,
+    /// 宿主可直接加载的媒体 / 下载主机（格式同上）。
+    media-hosts: list<string>,
+    /// 媒体请求附带的 Referer；省略表示不带。
+    media-referer: option<string>,
+    /// 后台 tick 的建议间隔（毫秒）；省略表示不需要后台任务。
+    tick-interval-ms: option<u32>,
+  }
+
+  // ---------------------------------------------------------------- HTTP
+
+  /// 请求使用的传输配置。
+  enum tls-profile {
+    /// 宿主默认 HTTP 客户端（默认 UA、系统代理）。
+    default,
+    /// 浏览器指纹：浏览器 TLS / HTTP2 指纹与请求头（用于反爬严格的站点）。
+    browser,
+    /// 最小化请求：只发送显式给出的头与 Host。
+    raw,
+  }
+
+  record http-request {
+    /// 绝对 http(s) URL。
+    url: string,
+    /// 大写 HTTP 方法，如 "GET"、"POST"。
+    method: string,
+    headers: list<tuple<string, string>>,
+    /// 请求体字节；GET 请求省略。
+    body: option<list<u8>>,
+    profile: tls-profile,
+    /// 超时毫秒；宿主钳制在 1_000..=60_000。
+    timeout-ms: u32,
+  }
+
+  record http-response {
+    status: u16,
+    headers: list<tuple<string, string>>,
+    /// 响应体字节（二进制安全）；超过 8 MiB 返回 too-large。
+    body: list<u8>,
+  }
+
+  enum log-level {
+    debug,
+    info,
+    warn,
+    error,
+  }
+}
+
+/// 宿主向插件提供的能力。插件不能直接访问网络、磁盘或系统环境，
+/// 只能通过本接口调用宿主。
+interface host {
+  use types.{http-request, http-response, log-level, site-error};
+
+  /// 发起一次 HTTP 请求。宿主负责代理、TLS 指纹、超时与 fetch-hosts 白名单校验。
+  fetch: func(req: http-request) -> result<http-response, site-error>;
+
+  /// 命名限速门：同一个 gate 上两次成功返回之间至少间隔 min-interval-ms（宿主串行化，调用会阻塞等待）。
+  /// min-interval-ms 被宿主钳制在 0..=60_000；等待超过 120 秒返回 timeout。
+  gate: func(name: string, min-interval-ms: u32) -> result<_, site-error>;
+
+  /// 读取键值；键不存在时返回 none。
+  kv-get: func(key: string) -> option<list<u8>>;
+
+  /// 写入键值。超过单值或配额上限返回 too-large / storage-full。
+  kv-set: func(key: string, value: list<u8>) -> result<_, site-error>;
+
+  /// 删除键；键不存在也返回成功。
+  kv-delete: func(key: string) -> result<_, site-error>;
+
+  /// 列出给定前缀的键（字典序，单次最多 1000 个）。
+  kv-keys: func(prefix: string) -> list<string>;
+
+  /// 当前 Unix 时间（毫秒，UTC）。
+  now-ms: func() -> u64;
+
+  /// 写入插件日志（宿主保留环形缓冲并在诊断页展示；单条截断到 4 KiB）。
+  log: func(level: log-level, message: string);
+}
+
+/// 插件导出的站点能力。
+interface site-api {
+  use types.{category, download-info, page, page-request, post-detail, site-error, site-manifest};
+
+  /// 返回插件清单。宿主在安装与加载时调用。
+  manifest: func() -> site-manifest;
+
+  /// 列出 / 搜索帖子。不带 query 与 category 时按站点默认顺序（通常最新在前）。
+  list-posts: func(req: page-request) -> result<page, site-error>;
+
+  /// 列出全部分类 / 标签节点；features.categories 为 false 时返回空列表。
+  categories: func() -> result<list<category>, site-error>;
+
+  /// 获取帖子详情。密码帖返回 code = password-required 的错误。
+  detail: func(id: string) -> result<post-detail, site-error>;
+
+  /// 用密码解锁帖子并返回详情。密码错误返回 forbidden 或 password-required。
+  unlock: func(id: string, password: string) -> result<post-detail, site-error>;
+
+  /// 将下载项 / 链接的 url 解析为可直接下载的地址。宿主不缓存结果。
+  resolve-download: func(url: string) -> result<download-info, site-error>;
+
+  /// 后台任务。宿主按 tick-interval-ms 调用，与其它调用串行；
+  /// 返回 some(ms) 表示下次调用的建议间隔（宿主钳制在 1_000..=86_400_000），none 表示停止后台任务。
+  tick: func(now-ms: u64) -> result<option<u32>, site-error>;
+
+  /// 插件被启用时调用（可用来预热缓存）。
+  on-enable: func() -> result<_, site-error>;
+
+  /// 插件被停用时调用（收尾、落盘状态）。
+  on-disable: func() -> result<_, site-error>;
+}
+
+/// 站点插件世界：导入宿主能力，导出站点接口。
+world site-plugin {
+  import host;
+  export site-api;
+}

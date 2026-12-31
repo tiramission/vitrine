@@ -1,0 +1,23 @@
+[package]
+name = "fixture-plugin"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[lib]
+crate-type = ["cdylib"]
+
+[features]
+default = []
+# Packaged variants used by the acceptance tests / bad plugin samples.
+bad-api = []
+bad-id = []
+trap = []
+spin = []
+
+[dependencies]
+wit-bindgen = "0.57.1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

@@ -132,9 +132,9 @@ v1 是对旧契约的**不兼容重做**（包名、部分字段与类型都变�
 
 ### 4.5 下载解析（`resolve-download`）
 
-- 输入来自 `detail` 的 `downloads[].url` 或 `links[].url`；返回可直接 GET 的 `download-info { url, filename, size }`。
-- 宿主不缓存解析结果，每次发起下载前按需调用。
-- 不需要额外解析的插件可以直接把 `download-option.url` 写成直链；若宿主发现 URL 已在 `media-hosts` 内可直接下载，可不调用 `resolve-download`（宿主实现可自行优化）。
+- 输入来自 `detail` 的 `downloads[].url` 或 `links[].url`；返回可直接 GET 的 `download-info { url, filename, size, password }`。
+- `download-option.password` 与 `download-info.password` 是归档的**解压密码**（图集站常见的“网盘/打包下载 + 提取码/解压码”场景）：静态固定的密码写在 `download-option.password`；需要随解析动态获取（或会变化）的密码放在 `download-info.password`，它会覆盖前者。密码是纯展示文本，宿主原样展示、支持复制，不参与文件名清洗，也不写入下载文件内容。
+- 宿主不缓存解析结果，每次发起下载前按需调用。不需要额外解析的插件可以直接把 `download-option.url` 写成直链；若宿主发现 URL 已在 `media-hosts` 内可直接下载，可不调用 `resolve-download`（宿主实现可自行优化，此时沿用 `download-option.password`）。
 - 返回的 `url` 主机必须属于 `media-hosts`，否则宿主拒绝下载。
 
 ### 4.6 后台任务（`tick`）与生命周期
@@ -322,7 +322,7 @@ v1 是对旧契约的**不兼容重做**（包名、部分字段与类型都变�
     { "kind": "video", "url": "http://127.0.0.1:8123/media/1024/clip.mp4", "thumb": "http://127.0.0.1:8123/media/1024/clip.poster.jpg", "width": 1920, "height": 1080, "duration-ms": 183000, "size": 104857600, "caption": "花絮" }
   ],
   "downloads": [
-    { "label": "下载图集 (ZIP)", "url": "http://127.0.0.1:8123/posts/1024/album.zip", "kind": "archive", "filename": "夏日海边的午后.zip", "size": 188743680 }
+    { "label": "下载图集 (ZIP)", "url": "http://127.0.0.1:8123/posts/1024/album.zip", "kind": "archive", "filename": "夏日海边的午后.zip", "size": 188743680, "password": "vitrine" }
   ],
   "links": [
     { "label": "原帖", "url": "http://127.0.0.1:8123/posts/1024" }
