@@ -15,18 +15,28 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  NSH_VERSION: v0.12.0
+  # `nsh package` 的 runner 默认是 fat LTO + 单 codegen 单元（本地一次 8m26s，CI 冷缓存 15 分钟以上）。
+  # 用 Cargo 环境变量覆盖成 thin LTO + 多 codegen 单元，把发布 runner 的编译时间压到几分钟。
+  CARGO_PROFILE_RUNNER_LTO: thin
+  CARGO_PROFILE_RUNNER_CODEGEN_UNITS: "16"
+
 jobs:
-  windows:
-    name: Windows · check / test / package
+  # ---------------------------------------------------------------------------
+  # 静态检查：Rust fmt / clippy（Windows 目标，覆盖 cfg(windows) 分支）+ nsh check / build
+  # ---------------------------------------------------------------------------
+  check:
+    name: Check · fmt / clippy / nsh check
     runs-on: windows-latest
-    timeout-minutes: 90
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install NSH 0.12.0
+      - name: Install NSH
         shell: pwsh
         run: |
-          $env:NSH_VERSION = "v0.12.0"
+          $env:NSH_VERSION = "${{ env.NSH_VERSION }}"
           irm https://nsh.dev/install.ps1 | iex
           "$env:LOCALAPPDATA\nsh\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
           nsh --version
@@ -47,17 +57,76 @@ jobs:
       - name: Rust clippy
         run: cargo clippy --manifest-path ext/vitrine-native/Cargo.toml --all-targets -- -D warnings
 
-      - name: Rust test
-        run: cargo test --manifest-path ext/vitrine-native/Cargo.toml
-
       - name: nsh check
         run: nsh check
 
       - name: nsh build
         run: nsh build
 
+  # ---------------------------------------------------------------------------
+  # 测试：nsh test 内含 vitrine-native 的 cargo test 与全部 TSX 无头用例（含移动端）
+  # ---------------------------------------------------------------------------
+  test:
+    name: Test · nsh test
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install NSH
+        shell: pwsh
+        run: |
+          $env:NSH_VERSION = "${{ env.NSH_VERSION }}"
+          irm https://nsh.dev/install.ps1 | iex
+          "$env:LOCALAPPDATA\nsh\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          nsh --version
+
+      - name: Setup Rust (stable)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo (vitrine-native)
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ext/vitrine-native -> target
+
       - name: nsh test (cargo test + TSX headless)
         run: nsh test
+
+  # ---------------------------------------------------------------------------
+  # Windows 打包：与 check / test 并行，不再串行等待
+  # ---------------------------------------------------------------------------
+  package-windows:
+    name: Package · Windows x64
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install NSH
+        shell: pwsh
+        run: |
+          $env:NSH_VERSION = "${{ env.NSH_VERSION }}"
+          irm https://nsh.dev/install.ps1 | iex
+          "$env:LOCALAPPDATA\nsh\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          nsh --version
+
+      - name: Setup Rust (stable)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo (vitrine-native)
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ext/vitrine-native -> target
+
+      - name: Cache NSH release runner (Windows)
+        uses: actions/cache@v4
+        with:
+          path: |
+            target/runner
+            .nsh/rust/.built
+          key: nsh-runner-windows-${{ env.NSH_VERSION }}-${{ hashFiles('nsh.json', 'nsh.lock', 'ext/vitrine-native/Cargo.toml', 'ext/vitrine-native/Cargo.lock', 'ext/vitrine-native/src/**') }}
+          restore-keys: |
+            nsh-runner-windows-${{ env.NSH_VERSION }}-
 
       - name: Package (Windows x64)
         run: nsh package --target windows
@@ -72,10 +141,82 @@ jobs:
             .nsh/out/Vitrine-windows.map
           if-no-files-found: error
 
+  # ---------------------------------------------------------------------------
+  # Android 打包：arm64-v8a APK（与 Windows 打包并行）
+  # ---------------------------------------------------------------------------
+  package-android:
+    name: Package · Android (arm64-v8a)
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      ANDROID_NDK_VERSION: 27.2.12479018
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install NSH
+        shell: pwsh
+        run: |
+          $env:NSH_VERSION = "${{ env.NSH_VERSION }}"
+          irm https://nsh.dev/install.ps1 | iex
+          "$env:LOCALAPPDATA\nsh\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          nsh --version
+          nsh component add android android-link-kit
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android platform / build-tools / NDK
+        shell: pwsh
+        run: |
+          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;$env:ANDROID_NDK_VERSION"
+          "ANDROID_NDK_HOME=$env:ANDROID_HOME\ndk\$env:ANDROID_NDK_VERSION" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Setup Rust (stable + Android target)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Cache Cargo (vitrine-native)
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ext/vitrine-native -> target
+          key: android-arm64
+
+      - name: Cache NSH release runner (Android)
+        uses: actions/cache@v4
+        with:
+          path: |
+            target/runner
+            .nsh/rust/.built
+          key: nsh-runner-android-${{ env.NSH_VERSION }}-${{ hashFiles('nsh.json', 'nsh.lock', 'ext/vitrine-native/Cargo.toml', 'ext/vitrine-native/Cargo.lock', 'ext/vitrine-native/src/**') }}
+          restore-keys: |
+            nsh-runner-android-${{ env.NSH_VERSION }}-
+
+      - name: Package (Android arm64-v8a)
+        run: nsh package --target android --abi arm64-v8a
+
+      - name: Upload Android package
+        uses: actions/upload-artifact@v4
+        with:
+          name: vitrine-android-arm64
+          path: |
+            .nsh/out/Vitrine.apk
+            .nsh/out/Vitrine-android.map
+          if-no-files-found: error
+
+  # ---------------------------------------------------------------------------
+  # 标签发布：汇总 Windows + Android 产物
+  # ---------------------------------------------------------------------------
   release:
     name: GitHub Release (tag)
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: windows
+    needs: [package-windows, package-android]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -88,15 +229,22 @@ jobs:
           name: vitrine-windows-x64
           path: dist
 
+      - name: Download Android package
+        uses: actions/download-artifact@v4
+        with:
+          name: vitrine-android-arm64
+          path: dist
+
       - name: Create or update GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
+          assets=(dist/Vitrine.zip dist/Vitrine-setup.exe dist/Vitrine-windows.map dist/Vitrine.apk dist/Vitrine-android.map)
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/Vitrine.zip dist/Vitrine-setup.exe dist/Vitrine-windows.map --repo "$GITHUB_REPOSITORY" --clobber
+            gh release upload "$TAG" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --clobber
           else
-            gh release create "$TAG" dist/Vitrine.zip dist/Vitrine-setup.exe dist/Vitrine-windows.map \
+            gh release create "$TAG" "${assets[@]}" \
               --repo "$GITHUB_REPOSITORY" \
               --title "Vitrine $TAG" \
               --notes-file CHANGELOG.md
