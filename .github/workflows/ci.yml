@@ -68,6 +68,7 @@ jobs:
           name: vitrine-windows-x64
           path: |
             .nsh/out/Vitrine.zip
+            .nsh/out/Vitrine-setup.exe
             .nsh/out/Vitrine-windows.map
           if-no-files-found: error
 
@@ -93,9 +94,9 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/Vitrine.zip dist/Vitrine-windows.map --repo "$GITHUB_REPOSITORY" --clobber
+            gh release upload "$TAG" dist/Vitrine.zip dist/Vitrine-setup.exe dist/Vitrine-windows.map --repo "$GITHUB_REPOSITORY" --clobber
           else
-            gh release create "$TAG" dist/Vitrine.zip dist/Vitrine-windows.map \
+            gh release create "$TAG" dist/Vitrine.zip dist/Vitrine-setup.exe dist/Vitrine-windows.map \
               --repo "$GITHUB_REPOSITORY" \
               --title "Vitrine $TAG" \
               --notes-file CHANGELOG.md
