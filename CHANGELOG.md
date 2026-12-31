@@ -22,7 +22,8 @@
   - 单 job 串行改为 `check`（fmt/clippy/`nsh check`/`nsh build`）、`test`（`nsh test`，删除重复的独立 `cargo test`）、`package-windows`、`package-android` 四个并行 job；`release` 汇总两端产物（Windows + Android APK / 符号表）
   - `CARGO_PROFILE_RUNNER_LTO=thin`、`CARGO_PROFILE_RUNNER_CODEGEN_UNITS=16` 覆盖 nsh runner 的 fat LTO 单 codegen 单元配置，显著缩短发布 runner 编译
   - `actions/cache` 以 Rust 输入为键缓存 `target/runner` 与 `.nsh/rust/.built`（TSX 变更不失效）；`Swatinem/rust-cache` 缓存 `vitrine-native`
-  - 新增 `package-android` job：`nsh component add android android-link-kit`、Temurin JDK 17、Android SDK（`platforms;android-36`、`build-tools;36.0.0`、`ndk;27.2.12479018`）、Rust `aarch64-linux-android`，产出 `Vitrine.apk`
+  - 新增 `package-android` job：`native-shell/setup-nsh@v1` 安装 NSH 与 `android, android-link-kit` 组件，Temurin JDK 17、`windows-latest` 预装 Android SDK + `sdkmanager` 安装 `platforms;android-36`、`build-tools;36.0.0`、`ndk;27.2.12479018`、Rust `aarch64-linux-android`，产出 `Vitrine.apk`
+  - 全部 action 升级到最新主版本：`actions/checkout@v7`、`actions/cache@v6`、`actions/upload-artifact@v7`、`actions/download-artifact@v8`、`actions/setup-java@v6`、`native-shell/setup-nsh@v1`（Windows 并用 `dtolnay/rust-toolchain@stable`、`Swatinem/rust-cache@v2`）
 
 ### 修复
 

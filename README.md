@@ -124,7 +124,7 @@ nsh package --target android --abi arm64-v8a   # 产出 .nsh/out/Vitrine.apk（�
 
 Android 打包前置（本机或 CI）：NSH `nsh component add android android-link-kit`、JDK 17、Android SDK（`platform-tools`、`platforms;android-36`、`build-tools;36.0.0`、`ndk;27.2.12479018`，`ANDROID_NDK_HOME` 指向 NDK）、`rustup target add aarch64-linux-android`。
 
-> CI（`.github/workflows/ci.yml`）拆为并行 job：`check`（fmt / clippy / `nsh check` / `nsh build`）、`test`（`nsh test`）、`package-windows`、`package-android`；`v*` 标签由 `release` 汇总发布 Windows 与 Android 产物。打包 job 用 `CARGO_PROFILE_RUNNER_LTO=thin`、`CARGO_PROFILE_RUNNER_CODEGEN_UNITS=16` 覆盖 runner 的 fat LTO 配置，并缓存 `target/runner` 与 `.nsh/rust/.built`（键仅含 Rust 输入）。
+> CI（`.github/workflows/ci.yml`）拆为并行 job：`check`（fmt / clippy / `nsh check` / `nsh build`）、`test`（`nsh test`）、`package-windows`、`package-android`；`v*` 标签由 `release` 汇总发布 Windows 与 Android 产物。NSH 安装用 `native-shell/setup-nsh@v1`（Android job 附带 `android, android-link-kit` 组件并缓存），其余 action 使用最新主版本；打包 job 用 `CARGO_PROFILE_RUNNER_LTO=thin`、`CARGO_PROFILE_RUNNER_CODEGEN_UNITS=16` 覆盖 runner 的 fat LTO 配置，并缓存 `target/runner` 与 `.nsh/rust/.built`（键仅含 Rust 输入）。
 
 重新生成 fixture 插件（需要 `wasm32-wasip2` 目标）与示例站点：
 
