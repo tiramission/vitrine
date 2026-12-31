@@ -4,10 +4,10 @@
 
 > 不内置任何站点的自定义站点画廊：装一个 WASM 插件，就多一个站点。看图、看视频、下载图集。
 
-**Vitrine（橱窗）** 是一个基于 [NSH（Native Shell）](https://nsh.dev) 0.12.0 的 Windows 桌面画廊应用，**TSX 优先**；WASM 插件宿主、网络、下载、存储等系统能力在 Rust nshm（`ext/vitrine-native`）里。应用本体是空的——所有站点能力都来自用户安装的 WebAssembly Component 插件（`.wasm`）。
+**Vitrine（橱窗）** 是一个基于 [NSH（Native Shell）](https://nsh.dev) 0.12.0 的 Windows 桌面 / Android 画廊应用，**TSX 优先**；WASM 插件宿主、网络、下载、存储等系统能力在 Rust nshm（`ext/vitrine-native`）里。应用本体是空的——所有站点能力都来自用户安装的 WebAssembly Component 插件（`.wasm`）。
 
 - 仓库：<https://github.com/tiramission/vitrine>
-- 最新版本：v0.1.0（见 [Releases](https://github.com/tiramission/vitrine/releases/tag/v0.1.0)）
+- 最新版本：v0.2.0（见 [Releases](https://github.com/tiramission/vitrine/releases/tag/v0.2.0)）
 - 文档：[PRD](docs/PRD.md) · [插件规范](docs/plugin-spec.md) · [插件契约 WIT](wit/site-plugin.wit) · [设计系统](DESIGN.md) · [更新日志](CHANGELOG.md)
 
 ## 特性
@@ -19,7 +19,8 @@
 - **下载**：单张媒体（`<标题>_<序号>.<扩展名>`）、整帖图集（ZIP，失败项自动重试 2 次）、附加下载项（直链或 `resolve-download` 解析的非直链）；**图集帖的解压密码**在下载项旁、下载中心任务行与完成 toast 中展示并可一键复制；下载中心支持取消/重试/打开所在文件夹；目录 `<下载目录>/<插件名>/<帖子标题>/`，重名自动追加 ` (2)`；并发 1–4 可调。
 - **隔离与诊断**：插件调用串行队列 + 墙钟超时 + 内存上限，trap/死循环销毁重建，不影响主程序与其他插件；每个插件保留最近 500 条日志，可复制/清空。
 - **设置**：下载目录、并发数、代理（跟随系统/直连/自定义 HTTP·SOCKS5，对插件请求、媒体与下载全部生效）、媒体缓存上限（默认 2 GiB）与清理、主题（跟随系统/浅色/深色）、诊断、关于。
-- **设计**：暖白画廊 + 中性暗房两套语义主题令牌，`src/ui/` 控件层，Lucide SVG 图标，浅/深色跟随系统，完整动效清单并尊重“减少动态效果”。
+- **移动端（Android，v0.2.0）**：同一套 TSX 代码在手机上使用紧凑布局——侧栏收进左侧抽屉（宽度 84% 且 ≤ 300dp、scrim 点击收起），各页顶栏菜单按钮，安全区避让，触控控件 ≥ 40–48dp；系统返回键依次关灯箱/解锁框/抽屉、退页面；灯箱支持双指捏合缩放（1–4×）、双击放大、放大后拖动、左右滑动切换，缩放控件移到底部缩放条；插件安装走系统文档选择器（`Picker.pickFiles`，32 MiB 上限）并直接提交字节给宿主检查/安装；设置与下载中心以“复制目录路径”替代桌面文件夹动作。
+- **设计**：暖白画廊 + 中性暗房两套语义主题令牌，`src/ui/` 控件层，Lucide SVG 图标，浅/深色跟随系统，完整动效清单并尊重“减少动态效果”；响应式判定集中在 `src/ui/responsive.ts`（断点 760）。
 
 ## 截图（真机 1860×1170）
 
@@ -39,7 +40,7 @@
 
 ## 快速开始（Windows x64）
 
-1. 从 [Releases v0.1.0](https://github.com/tiramission/vitrine/releases/tag/v0.1.0) 下载安装包 `Vitrine-setup.exe` 安装，或下载 `Vitrine.zip` 解压后运行 `Vitrine/Vitrine.exe`。
+1. 从 [Releases v0.2.0](https://github.com/tiramission/vitrine/releases/tag/v0.2.0) 下载安装包 `Vitrine-setup.exe` 安装，或下载 `Vitrine.zip` 解压后运行 `Vitrine/Vitrine.exe`。
    - 安装包与便携包均未签名：首次运行若出现 SmartScreen 提示，选择“更多信息 → 仍要运行”。
    - 运行需要 Windows 10 1809+ x64。
 2. 首次启动是空画廊。在 **插件管理 → 安装插件…**（或空画廊引导按钮）选择 `.wasm` 文件，核对清单与权限后确认安装。
@@ -50,6 +51,12 @@
    ```
 
    安装 `fixture.wasm` 后侧栏出现“示例画廊（Fixture）”：14 篇帖子、6 个分类、搜索、密码帖（`p-003` 密码 `vitrine`、`p-014` 密码 `winter-pass`）、视频帖、直链/网盘解析下载与解压密码（`vitrine`）。
+
+### Android（v0.2.0）
+
+1. 从 [Releases v0.2.0](https://github.com/tiramission/vitrine/releases/tag/v0.2.0) 下载 `Vitrine.apk`（arm64-v8a，minSdk 26 / Android 8.0+，targetSdk 36）。APK 使用 NSH 默认 debug key 签名，安装时需允许“安装未知来源应用”。
+2. 首次启动同样是空画廊：点菜单按钮 → 插件管理（或空画廊引导按钮）→ 安装插件…，由系统文档选择器选择 `.wasm` 文件，核对清单与权限后安装。
+3. 手机端交互：左右滑动切换灯箱图片，双指捏合或双击放大，底部缩放条提供缩小/百分比/放大/适应/1:1；系统返回键依次关闭灯箱、解锁框、抽屉或退回上一页；设置页可复制下载目录路径（默认在应用数据目录的 `downloads/` 下，可用系统文件管理器查看）。
 
 ## 插件规范（v1）
 
@@ -81,8 +88,8 @@
 - **目录结构**：
 
   ```text
-  App.tsx / App.test.tsx      TSX 入口与 16 条无头界面测试
-  src/                        TSX 界面层（api / store / types / format / ui / components / pages）
+  App.tsx / App.test.tsx      TSX 入口与 21 条无头界面测试（16 条桌面 + 5 条移动端/窄窗）
+  src/                        TSX 界面层（api / store / types / format / ui / components / pages）；src/ui/responsive.ts 负责响应式与安全区判定
   theme/vitrine.json          主题令牌（浅/深两套）
   assets/                     应用图标与 Lucide SVG 图标（assets/icons/lucide）
   ext/vitrine-native/         Rust nshm：WASM 插件宿主、网络、缓存、下载、KV、设置
@@ -102,7 +109,8 @@
 ```sh
 nsh check       # Rust cargo check + TSX 类型检查
 nsh build       # 打包 TSX 与资源到 .nsh/out
-nsh test        # cargo test（35 单测 + 2 e2e）+ 16 条 TSX 无头测试
+nsh test        # cargo test（35 单测 + 2 e2e）+ 21 条 TSX 无头测试（含 5 条移动端/窄窗）
+nsh test --filter 移动端      # 只跑移动端用例（Android 390×844 + 安全区）
 nsh run         # 在 Windows 原生宿主中运行
 nsh test App.tsx --target windows --headless   # 真机宿主无头脚本模式（见下）
 
@@ -111,7 +119,12 @@ cargo clippy --manifest-path ext/vitrine-native/Cargo.toml --all-targets -- -D w
 cargo test --manifest-path ext/vitrine-native/Cargo.toml
 
 nsh package --target windows   # 产出 .nsh/out/Vitrine/ 与 .nsh/out/Vitrine.zip
+nsh package --target android --abi arm64-v8a   # 产出 .nsh/out/Vitrine.apk（需 Android SDK/NDK/JDK 与 Rust aarch64-linux-android 目标）
 ```
+
+Android 打包前置（本机或 CI）：NSH `nsh component add android android-link-kit`、JDK 17、Android SDK（`platform-tools`、`platforms;android-36`、`build-tools;36.0.0`、`ndk;27.2.12479018`，`ANDROID_NDK_HOME` 指向 NDK）、`rustup target add aarch64-linux-android`。
+
+> CI（`.github/workflows/ci.yml`）拆为并行 job：`check`（fmt / clippy / `nsh check` / `nsh build`）、`test`（`nsh test`）、`package-windows`、`package-android`；`v*` 标签由 `release` 汇总发布 Windows 与 Android 产物。打包 job 用 `CARGO_PROFILE_RUNNER_LTO=thin`、`CARGO_PROFILE_RUNNER_CODEGEN_UNITS=16` 覆盖 runner 的 fat LTO 配置，并缓存 `target/runner` 与 `.nsh/rust/.built`（键仅含 Rust 输入）。
 
 重新生成 fixture 插件（需要 `wasm32-wasip2` 目标）与示例站点：
 

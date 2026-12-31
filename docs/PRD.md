@@ -273,3 +273,55 @@
 | 媒体 Media | 帖子内的一张图片或一个视频（`media-item`） |
 | 宿主导入 `host` | 插件可调用的宿主能力：`fetch` / `gate` / `kv-*` / `now-ms` / `log` |
 | 导出 `site-api` | 宿主可调用的插件能力：`manifest` / `list-posts` / `categories` / `detail` / `unlock` / `resolve-download` / `tick` / `on-enable` / `on-disable` |
+
+## 15. v0.2.0：Android 移动端适配（先把手机端做扎实）
+
+> v0.1.0 的非目标“不做手机端”自 v0.2.0 起解除：先支持 **Android**（NSH 0.12.0 Android 宿主，minSdk 26 / targetSdk 36，arm64-v8a APK），iOS 留待后续。
+
+### 15.1 目标与非目标
+
+- 目标：同一套 TSX 代码在手机上可用——紧凑布局、侧栏抽屉、安全区避让、系统返回键、系统文件选择器安装插件、触控友好的灯箱（双指缩放、双击放大、左右滑动切换、底部缩放条）、可点击区域 ≥ 44dp。
+- 非目标：不单独写 Android 原生界面；不引入 JS 端的新依赖；不改变 Windows 桌面布局与现有操作习惯；v0.2.0 不做 release 签名发布（默认 debug key 签名 APK）。
+
+### 15.2 响应式断点与设备判定（`src/ui/responsive.ts`）
+
+| 判定 | 规则 | 用途 |
+| --- | --- | --- |
+| 桌面 / 触控 | `isDesktop()`（`platform.desktop`）、`isTouch()`（取反） | 决定用桌面文件夹动作还是复制路径、灯箱是否显示键盘/箭头提示、文件选择器走 `FileDialog` 还是 `Picker` |
+| 紧凑布局 | `isCompact()`：`windowSize().width < 760` | 侧栏收进抽屉、网格降列、内边距收紧、灯箱缩放移到缩放条 |
+| 手机 | `isPhone()`：宽度 < 480 | 预留（更小屏的进一步降级） |
+| 安全区 | `safeInsets()`（桌面恒 0，否则取 `safeArea()` 的 top/bottom/left/right） | 顶栏/底栏/抽屉/浮层/toolbar 避让刘海与手势条 |
+
+### 15.3 功能需求
+
+1. **壳层**：紧凑布局下侧栏常驻隐藏，各页顶栏最左出现菜单按钮（`menu-button`；覆盖页为 `page-menu-button`，避免与底层常驻的浏览页冲突）打开左侧抽屉（宽度 `min(300, 84% 屏宽)`，半透明 scrim 点击关闭）；`navigate()` 自动收起抽屉。桌面窄窗进入紧凑布局但仍保留桌面动作（按 `isTouch()` 而非 `isCompact()` 区分）。
+2. **浏览页**：紧凑布局采用 16px 边距、12px 网格间距、封面高 144；网格列数按可用宽度 720/560/300 阈值取 4/3/2/1 列；搜索框在标题行下方独占一行；刷新与菜单按钮在标题行两侧。
+3. **详情页**：媒体高度按屏宽自适应（图片 224、视频 ≤ 384 且 16:9）；下载项、解压密码与 ZIP 提示条纵向堆叠；密码行可换行；顶栏与底部避让安全区；链接行触摸高度 ≥ 40。
+4. **灯箱（查看器）**：`isTouch()` 时提示文案改为触控说明；隐藏左右箭头，改由左右滑动切换（|dx| > 60 且 |dx| > |dy| × 1.2）；双指捏合缩放（1×–4×）、双击放大到适应尺寸 ×2.2、放大后可单指拖动；缩放控制移到底部缩放条（`viewer-zoom-bar`，高 48 + 底部安全区），包含缩小/百分比/放大/适应/1:1。
+5. **下载与设置**：触控端不提供“打开所在文件夹/下载目录/数据目录”（Android 上系统文件夹无 GUI 入口），改为复制路径按钮（`settings-copy-dir` / `settings-copy-data`，toast 提示“下载目录已复制/数据目录已复制”）；Rust 侧 `downloads::open_folder` 在 `target_os = "android"` 返回明确错误；`default_download_dir` 在 Android 使用 `<数据目录>/downloads`。
+6. **插件安装（Android）**：`isTouch()` 走 `Picker.pickFiles({ multiple: false, maxSize: 32 MiB, filters: wasm })` 读取字节，经 `Plugins.inspectBytes(name, bytes)` → `Plugins.installBytes(name, bytes)` 完成检查与安装（nshm 侧新增 `inspect_plugin_bytes` / `install_plugin_bytes`，桌面路径的 `inspect`/`install` 复用同一内部实现）；超过 32 MiB 或 `status === "tooLarge"` 时不读入内存并给出原因；取消选择无任何副作用。
+7. **系统返回键**（`BackHandler.on("press")`，仅非桌面平台注册）：优先级依次为 灯箱 → 解锁对话框 → 抽屉 → 详情页 → 组件总览（回设置）→ 其他非浏览页（回浏览）→ 返回 `false` 交系统处理。
+8. **触控控件尺寸**：`Button` 触控 sm/md/lg 高 40/44/48；`IconButton` 最小 36（sm）–48（lg）；`Input/SearchInput/Select` 高 44；列表行高 40–48；`Switch` 轨道加宽、拇指放大；`Toast` 紧凑布局横向撑满并避让底部安全区；`Dialog` 紧凑布局自适应宽度（屏宽 − 24）并限制最大高度、内容可滚动、底部按钮可换行。
+9. **Android 清单配置**（`nsh.json` → `android`）：`minSdk: 26`、`targetSdk: 36`、`usesCleartextTraffic: true`（插件可声明 `http://` 主机，与桌面行为一致）；`nsh package --target android --abi arm64-v8a` 产出 `Vitrine.apk`。
+
+### 15.4 验收（v0.2.0）
+
+- TSX 无头测试新增 5 条（`PHONE = { platform: "android", width: 390, height: 844, safeArea: { top: 32, bottom: 24 } }`）：
+  1. 侧栏收进抽屉，菜单按钮让出安全区，scrim 关闭、进入页面自动收起；系统返回键依次关抽屉 → 设置退回浏览 → 详情退回浏览。
+  2. 灯箱紧凑布局：左右箭头隐藏、底部缩放条显示、放大/适应可用、左滑下一张、右滑上一张、返回键关闭灯箱并留在详情页。
+  3. 安装插件走 `onPick` 回答的系统文件选择器：`multiple=false`、`maxSize=32 MiB`、按字节 `inspectBytes`/`installBytes`（桌面 `inspect`/`install` 不被调用）；取消无副作用；33 MiB 触发上限错误；非法组件显示宿主给出的原因。
+  4. 设置页以复制路径替代文件夹动作（剪贴板与 toast 校验）、下载中心不出现桌面文件夹按钮。
+  5. 桌面窄窗（720 宽，`platform: windows`）同样紧凑布局但保留桌面动作。
+- 既有 53 条 TSX 用例与 Rust 单测/e2e 全部保持通过（`openApp` 默认 `platform: "windows"`，因为 NSH 无头默认平台是 `ios`）。
+- 本地质量门禁：`nsh check`、`nsh build`、`nsh test`（58 项全过）、`cargo fmt --check`、`cargo clippy -D warnings`。
+- Android APK 由 CI `package-android` job 构建（本地无 Android 工具链，以 CI 产物为准）。
+
+## 16. v0.2.0：CI 优化
+
+旧流水线单 job 串行（checkout → NSH/Rust → fmt/clippy/cargo test → `nsh check` → `nsh build` → `nsh test` → `nsh package` → upload），主分支一次约 34 分钟，其中 `nsh package` 约 21.5 分钟（release runner 使用 fat LTO + 单 codegen 单元）。
+
+- **并行拆分**：`check`（fmt/clippy/`nsh check`/`nsh build`）、`test`（`nsh test`，已内含 `cargo test`，删除重复的 `cargo test` 步骤）、`package-windows`、`package-android` 四个 job 并行；`release`（仅 `v*` 标签）等两个打包 job 完成后汇总发布。
+- **发布 runner 编译加速**：用 Cargo 环境变量覆盖 nsh 生成的 runner profile —— `CARGO_PROFILE_RUNNER_LTO=thin`、`CARGO_PROFILE_RUNNER_CODEGEN_UNITS=16`（不改 `.nsh/rust/Cargo.toml`）。
+- **缓存**：`Swatinem/rust-cache` 缓存 `vitrine-native` Cargo；`actions/cache` 以 Rust 输入（`nsh.json`、`nsh.lock`、`ext/vitrine-native/Cargo.toml`、`Cargo.lock`、`src/**`）为键缓存 `target/runner` 与 `.nsh/rust/.built`（Windows/Android 分开键），TSX 改动不命中失效。
+- **Android 打包 job**：安装 NSH + `nsh component add android android-link-kit`、Temurin JDK 17、Android SDK（`platform-tools`、`platforms;android-36`、`build-tools;36.0.0`、`ndk;27.2.12479018`）、Rust `aarch64-linux-android` 目标；产物 `Vitrine.apk` 与 `Vitrine-android.map` 上传并随 Release 发布。
+- **Release**：附加 Windows（`Vitrine.zip`、`Vitrine-setup.exe`、`Vitrine-windows.map`）与 Android（`Vitrine.apk`、`Vitrine-android.map`）产物；`gh release upload --clobber` 支持更新既有 Release。

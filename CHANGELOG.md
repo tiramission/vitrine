@@ -2,6 +2,40 @@
 
 本项目的所有重要变更都记录在此文件。格式参照 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [v0.2.0] - 2027-01-01
+
+**移动端适配（先支持 Android）+ CI 提速**。桌面界面与交互保持原样，同一套 TSX 代码在手机上获得完整的看图、看视频、下载图集体验。
+
+### 新增
+
+- **移动端 / 紧凑布局（Android）**
+  - `src/ui/responsive.ts`：`isDesktop()/isTouch()/isCompact()`（断点 760）、`isPhone()`、`safeInsets()/safeTop()/safeBottom()`、`pick()`；桌面 / 窄窗 / 触控能力区分处理
+  - 壳层：紧凑布局侧栏收进左侧抽屉（宽 `min(300, 84% 屏宽)`、scrim 点击收起、导航自动收起），各页顶栏出现菜单按钮（新增 Lucide `menu` 图标与 `MenuButton`，覆盖页用 `page-menu-button` 与常驻浏览页区分）
+  - Android 系统返回键（`BackHandler`）：灯箱 → 解锁框 → 抽屉 → 详情 → 组件总览 → 其他页面 → 交还系统
+  - 安全区避让：顶栏、列表底部、抽屉、灯箱工具条与缩放条、toast 均按 `safeArea()` 内边距布局
+  - 触控控件：`Button`/`IconButton`/输入框/下拉/分段/Switch/列表行/对话框/Toast 的触控尺寸与紧凑布局；对话框自适应宽度并限高滚动、按钮可换行
+  - 灯箱触控手势：双指捏合缩放（1×–4×）、双击放大到 fit × 2.2、放大后拖动平移、左右滑动切换；隐藏左右箭头，缩放控件移到底部缩放条（`viewer-zoom-bar`）；触控提示文案
+  - 插件安装：移动端走系统文档选择器 `Picker.pickFiles`（`multiple: false`、`maxSize: 32 MiB`、仅 `.wasm`），读取字节后经 `Plugins.inspectBytes(name, bytes)` → `Plugins.installBytes(name, bytes)` 检查并安装；超过上限不读入内存；取消无副作用。Rust nshm 新增 `inspect_plugin_bytes` / `install_plugin_bytes`（桌面路径复用同一实现）
+  - 下载与设置：触控端以“复制下载目录 / 复制数据目录”替代打开文件夹动作（下载中心隐藏“打开所在文件夹 / 打开下载目录”）；Android 上 `open_folder` 返回明确错误，默认下载目录为 `<数据目录>/downloads`
+  - `nsh.json` 增加 `android` 配置：`minSdk: 26`、`targetSdk: 36`、`usesCleartextTraffic: true`；版本号升至 `0.2.0`（build 2）
+- **CI 优化（`.github/workflows/ci.yml`）**
+  - 单 job 串行改为 `check`（fmt/clippy/`nsh check`/`nsh build`）、`test`（`nsh test`，删除重复的独立 `cargo test`）、`package-windows`、`package-android` 四个并行 job；`release` 汇总两端产物（Windows + Android APK / 符号表）
+  - `CARGO_PROFILE_RUNNER_LTO=thin`、`CARGO_PROFILE_RUNNER_CODEGEN_UNITS=16` 覆盖 nsh runner 的 fat LTO 单 codegen 单元配置，显著缩短发布 runner 编译
+  - `actions/cache` 以 Rust 输入为键缓存 `target/runner` 与 `.nsh/rust/.built`（TSX 变更不失效）；`Swatinem/rust-cache` 缓存 `vitrine-native`
+  - 新增 `package-android` job：`nsh component add android android-link-kit`、Temurin JDK 17、Android SDK（`platforms;android-36`、`build-tools;36.0.0`、`ndk;27.2.12479018`）、Rust `aarch64-linux-android`，产出 `Vitrine.apk`
+
+### 修复
+
+- 无头测试默认平台改为显式 `platform: "windows"`：NSH 0.12 无头默认平台是 `ios`，会让现有桌面用例误入触控分支
+- 移动端插件安装测试改用测试引擎的 `onPick` 回答 `Picker.pickFiles`，不再伪造 `nsh` 运行时模块；`Plugins.inspectBytes/installBytes` 测试替身兼容跨 QuickJS 边界按 JSON 传递的字节参数
+- 覆盖页（详情/设置/下载等）与底层常驻浏览页各自渲染的菜单按钮使用不同 `testID`，避免无头测试选择器歧义
+
+### 质量门禁
+
+- `nsh check`、`nsh build`、`nsh test`（58 项：35 项 Rust 单测 + 2 项 Rust 端到端验收 + 21 条 TSX 无头测试，其中 5 条为移动端/窄窗用例）全部通过
+- Rust：`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test` 全部通过
+- Android APK 由 CI `package-android` 构建并在 `v*` 标签随 Release 发布（本机未安装 Android SDK/NDK，未做本地真机验证）
+
 ## [v0.1.0] - 2026-12-31
 
 首个公开版本：**Vitrine（橱窗）**——不内置任何站点的 WASM 插件画廊。装一个 `.wasm` 插件，就多一个站点；看图、看视频、下载图集。
