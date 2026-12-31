@@ -353,6 +353,12 @@ impl HostCore {
         self.inspect_bytes(&bytes, path)
     }
 
+    /// Inspects plugin bytes picked in-app (Android document picker, share sheet): `name` is
+    /// the picked file's display name and is reported back as the preview `path`.
+    pub fn inspect_plugin_bytes(&self, name: &str, bytes: &[u8]) -> Result<InstallPreview, String> {
+        self.inspect_bytes(bytes, name)
+    }
+
     fn inspect_bytes(&self, bytes: &[u8], path: &str) -> Result<InstallPreview, String> {
         if bytes.len() > MAX_PLUGIN_FILE {
             return Err(format!(
@@ -473,8 +479,13 @@ impl HostCore {
     /// Installs or updates the plugin from `path` (the same file previously inspected).
     pub fn install_plugin(&self, path: &str) -> Result<PluginMeta, String> {
         let bytes = std::fs::read(path).map_err(|e| format!("无法读取文件：{e}"))?;
-        let preview = self.inspect_bytes(&bytes, path)?;
-        let manifest = probe_manifest(&bytes)?;
+        self.install_plugin_bytes(&bytes, path)
+    }
+
+    /// Installs or updates the plugin from bytes previously inspected with `inspect_plugin_bytes`.
+    pub fn install_plugin_bytes(&self, bytes: &[u8], name: &str) -> Result<PluginMeta, String> {
+        let preview = self.inspect_bytes(bytes, name)?;
+        let manifest = probe_manifest(bytes)?;
         let validated = validate_manifest(&manifest)?;
         let id = preview.id.clone();
         let dir = self.root.join("plugins").join(&id);
@@ -482,7 +493,7 @@ impl HostCore {
 
         // Persist the wasm atomically, then verify it still loads with real host state.
         let wasm_tmp = dir.join("plugin.wasm.new");
-        std::fs::write(&wasm_tmp, &bytes).map_err(|e| format!("写入插件文件失败：{e}"))?;
+        std::fs::write(&wasm_tmp, bytes).map_err(|e| format!("写入插件文件失败：{e}"))?;
         let wasm_path = dir.join("plugin.wasm");
         if wasm_path.exists() {
             let _ = std::fs::remove_file(&wasm_path);

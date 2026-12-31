@@ -2,6 +2,7 @@
 import type { JSX } from "nsh";
 import { Switch as BaseSwitch } from "nsh/base";
 import { cx } from "./tokens";
+import { isTouch } from "./responsive";
 
 export function Switch(props: {
   checked: boolean;
@@ -21,8 +22,16 @@ export function Switch(props: {
       accessibilityLabel={props.accessibilityLabel ?? props.label}
       testID={props.testID}
       class={cx("flex-row items-center gap-2.5", props.class)}
-      trackClass="w-10 rounded-full p-0.5 bg-muted transition-colors checked:bg-brass disabled:opacity-50"
-      thumbClass="size-5 rounded-full bg-background shadow-sm transition-transform checked:translate-x-4"
+      trackClass={
+        isTouch()
+          ? "w-12 rounded-full p-0.5 bg-muted transition-colors checked:bg-brass disabled:opacity-50"
+          : "w-10 rounded-full p-0.5 bg-muted transition-colors checked:bg-brass disabled:opacity-50"
+      }
+      thumbClass={
+        isTouch()
+          ? "size-7 rounded-full bg-background shadow-sm transition-transform checked:translate-x-5"
+          : "size-5 rounded-full bg-background shadow-sm transition-transform checked:translate-x-4"
+      }
     >
       <If when={props.children}>{props.children}</If>
     </BaseSwitch>

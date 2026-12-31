@@ -40,6 +40,7 @@ import iLink from "../../assets/icons/lucide/link.svg";
 import iLoaderCircle from "../../assets/icons/lucide/loader-circle.svg";
 import iLock from "../../assets/icons/lucide/lock.svg";
 import iMaximize from "../../assets/icons/lucide/maximize.svg";
+import iMenu from "../../assets/icons/lucide/menu.svg";
 import iMinus from "../../assets/icons/lucide/minus.svg";
 import iMonitor from "../../assets/icons/lucide/monitor.svg";
 import iMoon from "../../assets/icons/lucide/moon.svg";
@@ -109,6 +110,7 @@ export const ICONS = {
   "loader-circle": iLoaderCircle,
   lock: iLock,
   maximize: iMaximize,
+  menu: iMenu,
   minus: iMinus,
   monitor: iMonitor,
   moon: iMoon,

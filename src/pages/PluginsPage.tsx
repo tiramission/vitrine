@@ -1,14 +1,17 @@
 // 插件管理：安装 / 更新（先检查 .wasm 并展示权限摘要）、启用 / 停用、卸载、日志查看。
-import { effect, Scroll, signal, Text, View } from "nsh";
+import { effect, Scroll, signal, Text, View, windowSize } from "nsh";
+import { Picker } from "nsh";
 import { FileDialog } from "nsh/desktop";
 import { parseError } from "../api";
 import { errorText, formatBytes, formatClock, formatTimestamp } from "../format";
 import {
   clearPluginLogs,
   copyText,
+  installPluginBytes,
   installPluginFile,
   installedPlugins,
   installRequest,
+  inspectPluginBytes,
   inspectPluginFile,
   loadPluginLogs,
   openExternal,
@@ -25,11 +28,16 @@ import { Dialog, confirmAction } from "../ui/Dialog";
 import { Icon, type IconName } from "../ui/Icon";
 import { cx, RADIUS } from "../ui/tokens";
 import { toast } from "../ui/Toast";
+import { isCompact, isTouch, safeBottom } from "../ui/responsive";
 
 const SPEC_URL = "https://github.com/tiramission/vitrine/blob/main/docs/plugin-spec.md";
 const STORAGE_QUOTA = "16 MiB";
+/** 与宿主 `MAX_PLUGIN_FILE` 一致：移动端选择器不读取更大的文件。 */
+const MAX_PLUGIN_BYTES = 32 * 1024 * 1024;
 
 let handledInstallRequest = 0;
+/** 移动端文件选择器选中的插件字节（桌面走 FileDialog 的临时路径，不需要这份缓存）。 */
+let pickedBytes: { name: string; bytes: Uint8Array } | null = null;
 
 function baseName(path: string): string {
   const parts = path.split(/[\\/]/);
@@ -159,11 +167,11 @@ function PluginCard(props: {
         />
       </View>
 
-      <View class="flex-row items-center justify-between gap-2">
+      <View class={isCompact() ? "flex-col items-stretch gap-2" : "flex-row items-center justify-between gap-2"}>
         <Text class="flex-1 text-[11px] text-muted-foreground" style={{ numberOfLines: 1 }}>
           {`安装于 ${formatTimestamp(m().installedAtMs)} · ${formatBytes(m().sizeBytes)} · sha256 ${m().sha256.slice(0, 12)}…`}
         </Text>
-        <View class="flex-row items-center gap-1.5">
+        <View class={isCompact() ? "flex-row items-center gap-1.5 justify-end" : "flex-row items-center gap-1.5"}>
           <Button label="日志" size="sm" variant="outline" icon="file-text" onPress={() => props.onLogs()} testID={`plugin-logs-${m().id}`} />
           <Button
             label="卸载"
@@ -204,6 +212,11 @@ export function PluginsPage() {
   async function pickPluginFile() {
     if (inspectBusy()) return;
     inspectError.set(null);
+    pickedBytes = null;
+    if (isTouch()) {
+      await pickOnMobile();
+      return;
+    }
     let path: string | null = null;
     try {
       path = await FileDialog.openFile({
@@ -217,6 +230,39 @@ export function PluginsPage() {
     }
     if (!path) return;
     await inspectAt(path);
+  }
+
+  /** 移动端（Android）：系统文档选择器只交出字节流，读入内存后直接交给宿主检查。 */
+  async function pickOnMobile() {
+    let picked: { name: string; type: string; size: number; status: string; file: { arrayBuffer(): Promise<ArrayBuffer> } | null } | null = null;
+    try {
+      const list = await Picker.pickFiles({
+        multiple: false,
+        maxSize: MAX_PLUGIN_BYTES,
+        filters: [{ name: "WebAssembly 组件", extensions: ["wasm"] }],
+      });
+      picked = (list && list[0]) || null;
+    } catch (e) {
+      toast.error("无法打开文件选择器：" + errorText(parseError(e)));
+      return;
+    }
+    if (!picked) return;
+    if (picked.status === "tooLarge" || !picked.file) {
+      inspectError.set(`插件文件超过 ${Math.round(MAX_PLUGIN_BYTES / (1024 * 1024))} MiB 上限，或无法读取。`);
+      return;
+    }
+    inspectBusy.set(true);
+    installError.set(null);
+    try {
+      const bytes = new Uint8Array(await picked.file.arrayBuffer());
+      const pv = await inspectPluginBytes(picked.name, bytes);
+      pickedBytes = { name: picked.name, bytes };
+      preview.set(pv);
+    } catch (e) {
+      inspectError.set(errorText(parseError(e)));
+    } finally {
+      inspectBusy.set(false);
+    }
   }
 
   async function inspectAt(path: string) {
@@ -238,7 +284,9 @@ export function PluginsPage() {
     installBusy.set(true);
     installError.set(null);
     try {
-      const meta = await installPluginFile(pv.path);
+      const picked = pickedBytes && pickedBytes.name === pv.path ? pickedBytes : null;
+      const meta = picked ? await installPluginBytes(picked.name, picked.bytes) : await installPluginFile(pv.path);
+      if (picked) pickedBytes = null;
       preview.set(null);
       toast.success(`${pv.existingVersion ? "已更新" : "已安装"}「${meta.name}」v${meta.version}`);
     } catch (e) {
@@ -330,7 +378,10 @@ export function PluginsPage() {
       </PageTop>
 
       <Scroll class="flex-1" contentClass="items-center" testID="plugins-scroll">
-        <View class="w-full max-w-4xl px-7 py-6 gap-4">
+        <View
+          class={isCompact() ? "w-full max-w-4xl px-4 pt-4 gap-4" : "w-full max-w-4xl px-7 py-6 gap-4"}
+          style={isCompact() ? { paddingBottom: 24 + safeBottom() } : undefined}
+        >
           {() => {
             const list = installedPlugins();
             if (list.length === 0) {
@@ -371,7 +422,10 @@ export function PluginsPage() {
       <Dialog
         open={!!preview()}
         onOpenChange={(open) => {
-          if (!open && !installBusy()) preview.set(null);
+          if (!open && !installBusy()) {
+            preview.set(null);
+            pickedBytes = null;
+          }
         }}
         title={
           preview()?.existingVersion
@@ -538,7 +592,11 @@ export function PluginsPage() {
             );
           }
           return (
-            <Scroll style={{ maxHeight: 360 }} class="rounded-(--radius) border border-border bg-muted/40" testID="logs-scroll">
+            <Scroll
+              style={{ maxHeight: isCompact() ? Math.max(200, Math.round(windowSize().height * 0.42)) : 360 }}
+              class="rounded-(--radius) border border-border bg-muted/40"
+              testID="logs-scroll"
+            >
               <View class="p-2.5 gap-1.5">
                 <Each of={logEntries()} key={(e, i) => `${i}-${e.tsMs}`}>
                   {(entry) => (

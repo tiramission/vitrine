@@ -18,6 +18,7 @@ import { Button, IconButton } from "../ui/Button";
 import { Progress } from "../ui/Slider";
 import { Icon, type IconName } from "../ui/Icon";
 import { cx, RADIUS } from "../ui/tokens";
+import { isCompact, isTouch, safeBottom } from "../ui/responsive";
 
 function kindLabel(kind: string): string {
   if (kind === "album") return "图集（ZIP）";
@@ -142,7 +143,7 @@ function TaskRow(props: { task: DownloadTask }) {
         </View>
       </If>
 
-      <View class="flex-row items-center gap-2">
+      <View class="flex-row items-center gap-2 flex-wrap">
         <If when={active()}>
           <Button
             label="取消"
@@ -163,7 +164,7 @@ function TaskRow(props: { task: DownloadTask }) {
             testID={`task-retry-${t().id}`}
           />
         </If>
-        <If when={t().status === "done"}>
+        <If when={t().status === "done" && !isTouch()}>
           <Button
             label="打开所在文件夹"
             size="sm"
@@ -193,7 +194,9 @@ export function DownloadsPage() {
   return (
     <View class="absolute inset-0 z-20 flex flex-col bg-background" testID="downloads-page">
       <PageTop title="下载中心" subtitle={subtitle()}>
-        <Button label="打开下载目录" variant="outline" size="sm" icon="folder-open" onPress={() => void openDownloadFolder()} />
+        <If when={!isTouch()}>
+          <Button label="打开下载目录" variant="outline" size="sm" icon="folder-open" onPress={() => void openDownloadFolder()} />
+        </If>
       </PageTop>
       {() => {
         const list = downloadTasks();
@@ -208,7 +211,10 @@ export function DownloadsPage() {
         }
         return (
           <Scroll class="flex-1" contentClass="items-center" testID="downloads-scroll">
-            <View class="w-full max-w-4xl px-7 py-6 gap-3">
+            <View
+              class={isCompact() ? "w-full max-w-4xl px-4 pt-4 gap-3" : "w-full max-w-4xl px-7 py-6 gap-3"}
+              style={isCompact() ? { paddingBottom: 24 + safeBottom() } : undefined}
+            >
               <Each of={list} key={(t) => t.id}>
                 {(task) => <TaskRow task={task()} />}
               </Each>

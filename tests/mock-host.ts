@@ -142,8 +142,13 @@ export interface MockState {
   enqueueExternalOptions: string[];
   pickFile: string | null;
   pickFolder: string | null;
+  /** `Picker.pickFiles`（移动端文件选择器）下一次返回的条目；null 表示用户取消。 */
+  pickFilesResult: { name: string; bytes: Uint8Array }[] | null;
+  pickFilesCalls: { multiple?: boolean | null; maxSize?: number | null; filters?: unknown }[];
   installCalls: string[];
   inspectCalls: string[];
+  installBytesCalls: string[];
+  inspectBytesCalls: string[];
   uninstallCalls: string[];
   openDataDirCalls: number;
   openDownloadDirCalls: number;
@@ -161,6 +166,7 @@ export interface HostOptions {
   plugins?: PluginMeta[];
   pickFile?: string | null;
   pickFolder?: string | null;
+  pickFilesResult?: { name: string; bytes: Uint8Array }[] | null;
   tasks?: DownloadTask[];
   settings?: Partial<Settings>;
   inspectPreview?: (path: string, existingVersion: string | null) => InstallPreview;
@@ -195,8 +201,12 @@ export function makeState(options?: HostOptions): MockState {
     enqueueExternalOptions: [],
     pickFile: options?.pickFile ?? null,
     pickFolder: options?.pickFolder ?? null,
+    pickFilesResult: options?.pickFilesResult ?? null,
+    pickFilesCalls: [],
     installCalls: [],
     inspectCalls: [],
+    installBytesCalls: [],
+    inspectBytesCalls: [],
     uninstallCalls: [],
     openDataDirCalls: 0,
     openDownloadDirCalls: 0,
@@ -217,6 +227,13 @@ function siteError(code: string, message: string, retryAfterMs?: number): Error 
 
 function json(value: unknown): string {
   return JSON.stringify(value);
+}
+
+/** 测试替身拿到的字节参数会跨 QuickJS 边界按 JSON 值传递（Uint8Array 变成数字键对象）；统一取长度。 */
+function byteLengthOf(value: unknown): number {
+  if (value instanceof Uint8Array || Array.isArray(value)) return value.length;
+  if (value && typeof value === "object") return Object.keys(value as Record<string, unknown>).length;
+  return 0;
 }
 
 // ---- 详情构造 ---------------------------------------------------------------------
@@ -454,6 +471,36 @@ export function makeHost(options?: HostOptions): MockHost {
     }
   }
 
+  function installFromPreview(pv: InstallPreview): PluginMeta {
+    const meta: PluginMeta = {
+      id: pv.id,
+      name: pv.name,
+      version: pv.version,
+      apiVersion: pv.apiVersion,
+      description: pv.description,
+      author: pv.author ?? null,
+      homepage: pv.homepage ?? null,
+      features: pv.features,
+      fetchHosts: pv.fetchHosts,
+      mediaHosts: pv.mediaHosts,
+      mediaReferer: pv.mediaReferer ?? null,
+      tickIntervalMs: pv.tickIntervalMs ?? null,
+      enabled: true,
+      installedAtMs: 1767100000000,
+      updatedAtMs: 1767100000000,
+      sizeBytes: pv.sizeBytes,
+      sha256: pv.sha256,
+    };
+    const idx = state.plugins.findIndex((p) => p.id === meta.id);
+    if (idx >= 0) {
+      meta.installedAtMs = state.plugins[idx].installedAtMs;
+      state.plugins[idx] = meta;
+    } else {
+      state.plugins.push(meta);
+    }
+    return meta;
+  }
+
   const native: Record<string, {} | null | ((...args: any[]) => unknown)> = {
     // ---- 应用信息 ----
     "AppInfo.version": () => "0.1.0",
@@ -529,34 +576,15 @@ export function makeHost(options?: HostOptions): MockHost {
     },
     "Plugins.install": (path: string) => {
       state.installCalls.push(path);
-      const pv = previewFor(state, path);
-      const meta: PluginMeta = {
-        id: pv.id,
-        name: pv.name,
-        version: pv.version,
-        apiVersion: pv.apiVersion,
-        description: pv.description,
-        author: pv.author ?? null,
-        homepage: pv.homepage ?? null,
-        features: pv.features,
-        fetchHosts: pv.fetchHosts,
-        mediaHosts: pv.mediaHosts,
-        mediaReferer: pv.mediaReferer ?? null,
-        tickIntervalMs: pv.tickIntervalMs ?? null,
-        enabled: true,
-        installedAtMs: 1767100000000,
-        updatedAtMs: 1767100000000,
-        sizeBytes: pv.sizeBytes,
-        sha256: pv.sha256,
-      };
-      const idx = state.plugins.findIndex((p) => p.id === meta.id);
-      if (idx >= 0) {
-        meta.installedAtMs = state.plugins[idx].installedAtMs;
-        state.plugins[idx] = meta;
-      } else {
-        state.plugins.push(meta);
-      }
-      return json(meta);
+      return json(installFromPreview(previewFor(state, path)));
+    },
+    "Plugins.inspectBytes": (name: string, bytes: Uint8Array) => {
+      state.inspectBytesCalls.push(`${name}:${byteLengthOf(bytes)}`);
+      return json(previewFor(state, name));
+    },
+    "Plugins.installBytes": (name: string, bytes: Uint8Array) => {
+      state.installBytesCalls.push(`${name}:${byteLengthOf(bytes)}`);
+      return json(installFromPreview(previewFor(state, name)));
     },
     "Plugins.setEnabled": (id: string, enabled: boolean) => {
       const p = findPlugin(id);

@@ -5,6 +5,7 @@ import { Button as BaseButton, Tooltip } from "nsh/base";
 import { Icon, type IconName } from "./Icon";
 import { cx, FOCUS_RING, RADIUS, type Tone } from "./tokens";
 import { motionClass } from "./motion";
+import { isTouch } from "./responsive";
 
 export type ButtonVariant = "primary" | "secondary" | "outline" | "ghost" | "danger" | "brass";
 export type ButtonSize = "sm" | "md" | "lg";
@@ -54,6 +55,13 @@ const SIZES: Record<ButtonSize, { root: string; text: string; icon: number }> = 
   lg: { root: "h-10 px-4 gap-2", text: "text-sm", icon: 18 },
 };
 
+/** 触控平台（Android / iOS）把按钮加高到 40–48dp 的可点区域。 */
+const TOUCH_SIZES: Record<ButtonSize, { root: string; text: string; icon: number }> = {
+  sm: { root: "h-10 px-3 gap-1.5", text: "text-[13px]", icon: 16 },
+  md: { root: "h-11 px-4 gap-2", text: "text-sm", icon: 18 },
+  lg: { root: "h-12 px-5 gap-2", text: "text-[15px]", icon: 20 },
+};
+
 /** 提示气泡元素：作为 `tooltip` prop 使用。 */
 export function tip(text: string): JSX.Element {
   return (
@@ -79,7 +87,7 @@ export function Button(props: {
   testID?: string;
 }) {
   const v = () => VARIANTS[props.variant ?? "primary"];
-  const s = () => SIZES[props.size ?? "md"];
+  const s = () => (isTouch() ? TOUCH_SIZES : SIZES)[props.size ?? "md"];
   return (
     <BaseButton
       disabled={props.disabled || props.loading}
@@ -127,8 +135,23 @@ export function IconButton(props: {
   hint?: boolean;
 }) {
   const v = () => VARIANTS[props.variant ?? "ghost"];
-  const box = () => (props.size === "sm" ? "size-7" : props.size === "lg" ? "size-10" : "size-8");
-  const ic = () => props.iconSize ?? (props.size === "sm" ? 14 : props.size === "lg" ? 18 : 16);
+  const box = () => {
+    if (isTouch()) return props.size === "sm" ? "size-9" : props.size === "lg" ? "size-12" : "size-10";
+    return props.size === "sm" ? "size-7" : props.size === "lg" ? "size-10" : "size-8";
+  };
+  const ic = () =>
+    props.iconSize ??
+    (isTouch()
+      ? props.size === "sm"
+        ? 16
+        : props.size === "lg"
+          ? 20
+          : 18
+      : props.size === "sm"
+        ? 14
+        : props.size === "lg"
+          ? 18
+          : 16);
   return (
     <BaseButton
       disabled={props.disabled}

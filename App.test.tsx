@@ -16,6 +16,7 @@ async function openApp(host: MockHost, options?: Partial<OpenOptions>): Promise<
   return await open("./App.tsx", {
     modules: host.modules,
     clock: {},
+    platform: "windows",
     width: 1280,
     height: 840,
     ...options,
@@ -773,4 +774,237 @@ test("组件总览页可打开并返回设置", async () => {
   expect(joined(app)).toContain("组件总览");
   await app.press("id:gallery-back");
   await app.waitFor("id:settings-page");
+});
+
+// ---------------------------------------------------------------------------
+// 移动端（Android）：紧凑布局、抽屉、系统返回键、灯箱手势、文件选择器与设置
+// ---------------------------------------------------------------------------
+
+/** 典型 Android 手机竖屏：390×844dp，顶部状态栏 32dp，底部手势条 24dp。 */
+const PHONE: Partial<OpenOptions> = {
+  platform: "android",
+  width: 390,
+  height: 844,
+  safeArea: { top: 32, right: 0, bottom: 24, left: 0 },
+};
+
+const WASM_BYTES = new Uint8Array([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]);
+
+test("移动端：侧栏收进抽屉，系统返回键依次关抽屉、退页面", async () => {
+  const host = makeHost();
+  const app = await openApp(host, PHONE);
+  await app.waitFor("id:browse-page");
+  await app.waitFor("id:post-p-001");
+
+  // 侧栏不常驻，顶栏出现菜单按钮，并让出顶部安全区（32 + 12 内边距 = 44）
+  expect(app.shows("id:sidebar")).toBe(false);
+  expect(app.shows("id:menu-button")).toBe(true);
+  const menu = app.layout("id:menu-button");
+  expect(menu).toBeTruthy();
+  expect(menu!.y).toBeGreaterThanOrEqual(44);
+
+  // 打开抽屉：面板宽 84% 且不超过 300
+  await app.press("id:menu-button");
+  await app.waitFor("id:sidebar-drawer");
+  expect(app.shows("id:sidebar")).toBe(true);
+  const panel = app.layout("id:drawer-panel");
+  expect(panel).toBeTruthy();
+  expect(panel!.width).toBeLessThanOrEqual(300);
+  expect(panel!.width).toBeGreaterThan(240);
+
+  // 点遮罩收起
+  await app.press("id:drawer-scrim");
+  await app.wait(80);
+  expect(app.shows("id:sidebar-drawer")).toBe(false);
+
+  // 进设置：抽屉自动收起
+  await app.press("id:menu-button");
+  await app.waitFor("id:sidebar-drawer");
+  await app.press("id:nav-settings");
+  await app.waitFor("id:settings-page");
+  await app.wait(80);
+  expect(app.shows("id:sidebar-drawer")).toBe(false);
+
+  // 系统返回键：先关抽屉，仍留在设置页
+  await app.press("id:page-menu-button");
+  await app.waitFor("id:sidebar-drawer");
+  await app.back();
+  await app.wait(80);
+  expect(app.shows("id:sidebar-drawer")).toBe(false);
+  expect(app.shows("id:settings-page")).toBe(true);
+
+  // 系统返回键：设置页退回浏览页
+  await app.back();
+  await app.wait(80);
+  expect(app.shows("id:settings-page")).toBe(false);
+  expect(app.shows("id:browse-page")).toBe(true);
+
+  // 系统返回键：详情页退回浏览页
+  await app.press("id:post-p-001");
+  await app.waitFor("id:detail-page");
+  await app.back();
+  await app.wait(80);
+  expect(app.shows("id:detail-page")).toBe(false);
+  expect(app.shows("id:browse-page")).toBe(true);
+});
+
+test("移动端：灯箱底部缩放条与左右滑动切换，返回键关闭灯箱", async () => {
+  const host = makeHost();
+  const app = await openApp(host, PHONE);
+  await app.waitFor("id:post-p-001");
+  await app.press("id:post-p-001");
+  await app.waitFor("id:media-open-0");
+  await app.press("id:media-open-0");
+  await app.waitFor("id:viewer");
+  await app.waitFor("id:viewer-image");
+
+  // 紧凑布局：左右箭头隐藏，缩放移到底部缩放条
+  expect(app.shows("id:viewer-prev")).toBe(false);
+  expect(app.shows("id:viewer-next")).toBe(false);
+  expect(app.shows("id:viewer-zoom-bar")).toBe(true);
+  expect(joined(app, "id:viewer-zoom-label")).toContain("100%");
+  expect(joined(app, "id:viewer")).toContain("1 / 4");
+
+  // 缩放按钮
+  await app.press("id:viewer-zoom-in");
+  await app.wait(60);
+  expect(joined(app, "id:viewer-zoom-label")).not.toContain("100%");
+  await app.press("id:viewer-fit");
+  await app.wait(60);
+  expect(joined(app, "id:viewer-zoom-label")).toContain("100%");
+
+  // 左滑切到下一张
+  await app.drag("id:viewer-image", { x: -140, y: 0 });
+  await app.wait(150);
+  expect(joined(app, "id:viewer")).toContain("2 / 4");
+  expect(app.shows("id:viewer-image")).toBe(true);
+
+  // 右滑回到上一张
+  await app.drag("id:viewer-image", { x: 140, y: 0 });
+  await app.wait(150);
+  expect(joined(app, "id:viewer")).toContain("1 / 4");
+
+  // 返回键关闭灯箱，留在详情页
+  await app.back();
+  await app.wait(80);
+  expect(app.shows("id:viewer")).toBe(false);
+  expect(app.shows("id:detail-page")).toBe(true);
+});
+
+test("移动端：安装插件走系统文件选择器，按字节检查并安装", async () => {
+  const host = makeHost({
+    plugins: [],
+    pickFilesResult: [{ name: "new-site-1.0.0.wasm", bytes: WASM_BYTES }],
+  });
+  const app = await openApp(host, PHONE);
+  // 用测试引擎的 onPick 回答系统文件选择器（Picker.pickFiles），并记录请求参数。
+  app.onPick((pick) => {
+    host.state.pickFilesCalls.push(pick);
+    const picked = host.state.pickFilesResult;
+    if (!picked) return null;
+    return picked.map((p) => ({ name: p.name, type: "application/wasm", data: p.bytes }));
+  });
+  await app.waitFor("text:空画廊");
+  await app.press("id:empty-install");
+  await app.waitFor("id:install-dialog");
+
+  // 不经过桌面 FileDialog，直接向宿主提交字节
+  expect(host.state.inspectCalls).toEqual([]);
+  expect(host.state.pickFilesCalls).toHaveLength(1);
+  expect(host.state.pickFilesCalls[0].multiple).toBe(false);
+  expect(host.state.pickFilesCalls[0].maxSize).toBe(32 * 1024 * 1024);
+  expect(host.state.inspectBytesCalls).toEqual(["new-site-1.0.0.wasm:8"]);
+  const dialog = joined(app, "id:install-dialog");
+  expect(dialog).toContain("安装插件：新站点");
+  expect(dialog).toContain("v1.0.0");
+  expect(dialog).toContain("new-site-1.0.0.wasm");
+
+  await app.press("id:install-confirm");
+  await app.waitFor("text:已安装「新站点」v1.0.0");
+  expect(host.state.installBytesCalls).toEqual(["new-site-1.0.0.wasm:8"]);
+  expect(host.state.installCalls).toEqual([]);
+  expect(host.state.plugins.map((p) => p.id)).toEqual([NEW_SITE_ID]);
+  await app.wait(60);
+  expect(app.shows("id:install-dialog")).toBe(false);
+
+  // 取消选择：什么都不发生
+  host.state.pickFilesResult = null;
+  await app.press("id:install-plugin");
+  await app.wait(80);
+  expect(app.shows("id:install-dialog")).toBe(false);
+  expect(app.shows("id:inspect-error-dialog")).toBe(false);
+
+  // 超过 32 MiB 上限：不读入字节，提示原因
+  host.state.pickFilesResult = [{ name: "huge.wasm", bytes: new Uint8Array(33 * 1024 * 1024) }];
+  await app.press("id:install-plugin");
+  await app.waitFor("id:inspect-error-dialog");
+  expect(joined(app, "id:inspect-error-dialog")).toContain("插件文件超过 32 MiB 上限");
+  expect(host.state.inspectBytesCalls).toHaveLength(1);
+  await app.press("text:知道了");
+  await app.wait(60);
+
+  // 非法组件：错误原因来自宿主对字节的检查
+  host.state.pickFilesResult = [{ name: "bad-component.wasm", bytes: WASM_BYTES }];
+  await app.press("id:install-plugin");
+  await app.waitFor("id:inspect-error-dialog");
+  const err = joined(app, "id:inspect-error-dialog");
+  expect(err).toContain("无法安装插件");
+  expect(err).toContain("不是合法的 WebAssembly 组件");
+  await app.press("text:知道了");
+  expect(host.state.installBytesCalls).toHaveLength(1);
+  expect(host.state.plugins).toHaveLength(1);
+});
+
+test("移动端：设置页用复制路径替代打开文件夹，下载中心不显示桌面文件夹动作", async () => {
+  const host = makeHost();
+  addTask(host.state, "task-m1", { title: "城市夜景.zip", kind: "album", status: "done", progress: 100, filePath: "C:\\mock\\城市夜景.zip" });
+  const app = await openApp(host, PHONE);
+  await app.waitFor("id:browse-page");
+
+  await app.press("id:menu-button");
+  await app.waitFor("id:sidebar-drawer");
+  await app.press("id:nav-settings");
+  await app.waitFor("id:settings-page");
+
+  // 桌面文件夹动作隐藏，换成复制路径
+  expect(app.shows("id:settings-choose-dir")).toBe(false);
+  expect(app.shows("id:settings-open-dir")).toBe(false);
+  expect(app.shows("id:settings-open-data")).toBe(false);
+  expect(app.shows("id:settings-copy-dir")).toBe(true);
+  expect(app.shows("id:settings-copy-data")).toBe(true);
+
+  await app.press("id:settings-copy-dir");
+  await app.waitFor("text:下载目录已复制");
+  expect(app.clipboard()).toBe(host.state.settings.downloadDir);
+  await clearToasts(app);
+
+  await app.press("id:settings-copy-data");
+  await app.waitFor("text:数据目录已复制");
+  expect(app.clipboard()).toBe("C:\\Users\\mock\\AppData\\Vitrine");
+  await clearToasts(app);
+
+  // 下载中心：任务行不提供“打开所在文件夹”，顶栏不提供“打开下载目录”
+  await app.press("id:page-menu-button");
+  await app.waitFor("id:sidebar-drawer");
+  await app.press("id:nav-downloads");
+  await app.waitFor("id:downloads-page");
+  await app.waitFor("text:城市夜景.zip");
+  const downloads = joined(app, "id:downloads-page");
+  expect(downloads).not.toContain("打开所在文件夹");
+  expect(downloads).not.toContain("打开下载目录");
+});
+
+test("桌面窄窗：同样进入紧凑布局，但保留触控不相关的桌面动作", async () => {
+  const host = makeHost();
+  const app = await openApp(host, { width: 720, height: 800 });
+  await app.waitFor("id:browse-page");
+  expect(app.shows("id:sidebar")).toBe(false);
+  expect(app.shows("id:menu-button")).toBe(true);
+  await app.press("id:menu-button");
+  await app.waitFor("id:sidebar-drawer");
+  await app.press("id:nav-settings");
+  await app.waitFor("id:settings-page");
+  expect(app.shows("id:settings-choose-dir")).toBe(true);
+  expect(app.shows("id:settings-copy-dir")).toBe(false);
+  expect(app.shows("id:settings-open-data")).toBe(true);
 });

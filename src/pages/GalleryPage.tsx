@@ -12,6 +12,7 @@ import { Progress, Slider } from "../ui/Slider";
 import { Banner, Badge, EmptyState, ErrorState, Skeleton, Spinner, Surface } from "../ui/Feedback";
 import { Dialog } from "../ui/Dialog";
 import { toast } from "../ui/Toast";
+import { isCompact, safeBottom } from "../ui/responsive";
 
 function Demo(props: { title: string; children?: JSX.Element }) {
   return (
@@ -37,7 +38,10 @@ export function GalleryPage() {
         <Button label="返回设置" variant="outline" size="sm" icon="arrow-left" onPress={() => navigate({ name: "settings" })} testID="gallery-back" />
       </PageTop>
       <Scroll class="flex-1" contentClass="items-center" testID="gallery-scroll">
-        <View class="w-full max-w-4xl px-7 py-6 gap-5">
+        <View
+          class={isCompact() ? "w-full max-w-4xl px-4 pt-4 gap-5" : "w-full max-w-4xl px-7 py-6 gap-5"}
+          style={isCompact() ? { paddingBottom: 24 + safeBottom() } : undefined}
+        >
           <Demo title="Button · 变体（md）">
             <View class="flex-row items-center gap-2 flex-wrap">
               <Button label="主要" variant="primary" />

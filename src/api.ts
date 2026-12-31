@@ -95,6 +95,16 @@ export async function installPlugin(path: string): Promise<PluginMeta> {
   return json<PluginMeta>(await Plugins.install(path));
 }
 
+/** 检查应用内选取的插件字节（Android 文件选择器），`name` 作为显示用文件名。 */
+export async function inspectPluginBytes(name: string, bytes: Uint8Array): Promise<InstallPreview> {
+  return json<InstallPreview>(await Plugins.inspectBytes(name, bytes));
+}
+
+/** 安装应用内选取的插件字节（与 `inspectPluginBytes` 同一份字节）。 */
+export async function installPluginBytes(name: string, bytes: Uint8Array): Promise<PluginMeta> {
+  return json<PluginMeta>(await Plugins.installBytes(name, bytes));
+}
+
 export async function setPluginEnabled(id: string, enabled: boolean): Promise<PluginMeta> {
   return json<PluginMeta>(await Plugins.setEnabled(id, enabled));
 }

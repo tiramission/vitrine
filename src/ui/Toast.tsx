@@ -5,6 +5,7 @@ import { Icon, type IconName } from "./Icon";
 import { Button, IconButton } from "./Button";
 import { cx, RADIUS } from "./tokens";
 import { motionClass } from "./motion";
+import { isCompact, safeBottom } from "./responsive";
 
 export type ToastTone = "info" | "success" | "danger";
 
@@ -73,7 +74,10 @@ function toastIcon(tone: ToastTone): IconName {
 export function ToastHost() {
   return (
     <If when={toasts().length > 0}>
-      <View class="absolute bottom-5 right-5 z-50 items-end gap-2">
+      <View
+        class={isCompact() ? "absolute left-3 right-3 z-50 items-stretch gap-2" : "absolute bottom-5 right-5 z-50 items-end gap-2"}
+        style={isCompact() ? { bottom: 12 + safeBottom() } : undefined}
+      >
         <Each of={toasts()} key={(t) => t.id}>
           {(t) => (
             <BaseToast
@@ -81,7 +85,8 @@ export function ToastHost() {
               role="status"
               accessibilityLabel={t().message}
               class={cx(
-                "flex-row items-center gap-2.5 max-w-104 px-3.5 py-2.5 border border-border bg-popover shadow-lg",
+                "flex-row items-center gap-2.5 px-3.5 py-2.5 border border-border bg-popover shadow-lg",
+                isCompact() ? "max-w-full" : "max-w-104",
                 RADIUS.card,
                 motionClass("fast", "all"),
                 t().leaving ? "opacity-0 translate-y-2" : "opacity-100 translate-y-0",

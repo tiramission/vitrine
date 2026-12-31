@@ -8,6 +8,7 @@ import {
   appRepoUrlLabel,
   appVersionLabel,
   clearCacheAction,
+  copyText,
   dataDirectory,
   loadCacheStats,
   loadDiagnostics,
@@ -28,6 +29,7 @@ import { Segmented } from "../ui/Segmented";
 import { Icon, type IconName } from "../ui/Icon";
 import { toast } from "../ui/Toast";
 import { cx, RADIUS } from "../ui/tokens";
+import { isCompact, isTouch, safeBottom } from "../ui/responsive";
 
 const SPEC_URL = "https://github.com/tiramission/vitrine/blob/main/docs/plugin-spec.md";
 const MB = 1024 * 1024;
@@ -63,8 +65,8 @@ function Section(props: { icon: IconName; title: string; children?: JSX.Element 
 
 function Row(props: { title: string; description?: string; children?: JSX.Element }) {
   return (
-    <View class="flex-row items-center justify-between gap-6">
-      <View class="flex-1 gap-1">
+    <View class={isCompact() ? "flex-col items-stretch gap-2.5" : "flex-row items-center justify-between gap-6"}>
+      <View class={isCompact() ? "gap-1" : "flex-1 gap-1"}>
         <Text class="text-sm font-medium text-foreground">{props.title}</Text>
         <If when={props.description}>
           <Text class="text-xs text-muted-foreground" style={{ lineHeight: 18 }}>
@@ -73,7 +75,7 @@ function Row(props: { title: string; description?: string; children?: JSX.Elemen
         </If>
       </View>
       <If when={props.children}>
-        <View class="shrink-0 flex-row items-center gap-2">{props.children}</View>
+        <View class={isCompact() ? "flex-row items-center gap-2 flex-wrap" : "shrink-0 flex-row items-center gap-2"}>{props.children}</View>
       </If>
     </View>
   );
@@ -192,15 +194,30 @@ export function SettingsPage() {
     <View class="absolute inset-0 z-20 flex flex-col bg-background" testID="settings-page">
       <PageTop title="设置" subtitle="更改会立即生效并保存到本地数据目录。" />
       <Scroll class="flex-1" contentClass="items-center" testID="settings-scroll">
-        <View class="w-full max-w-4xl px-7 py-6 gap-6">
+        <View
+          class={isCompact() ? "w-full max-w-4xl px-4 pt-4 gap-5" : "w-full max-w-4xl px-7 py-6 gap-6"}
+          style={isCompact() ? { paddingBottom: 24 + safeBottom() } : undefined}
+        >
           {/* 下载 */}
           <Section icon="download" title="下载">
             <View class="gap-2">
               <Text class="text-sm font-medium text-foreground">下载目录</Text>
               <PathBox path={settings().downloadDir} />
-              <View class="flex-row items-center gap-2">
-                <Button label="选择文件夹…" variant="outline" size="sm" icon="folder-open" onPress={() => void chooseDownloadDir()} testID="settings-choose-dir" />
-                <Button label="打开文件夹" variant="ghost" size="sm" icon="folder" onPress={() => void openDownloadFolder()} testID="settings-open-dir" />
+              <View class="flex-row items-center gap-2 flex-wrap">
+                <If when={!isTouch()}>
+                  <Button label="选择文件夹…" variant="outline" size="sm" icon="folder-open" onPress={() => void chooseDownloadDir()} testID="settings-choose-dir" />
+                  <Button label="打开文件夹" variant="ghost" size="sm" icon="folder" onPress={() => void openDownloadFolder()} testID="settings-open-dir" />
+                </If>
+                <If when={isTouch()}>
+                  <Button
+                    label="复制目录路径"
+                    variant="outline"
+                    size="sm"
+                    icon="copy"
+                    onPress={() => void copyText(settings().downloadDir, "下载目录已复制")}
+                    testID="settings-copy-dir"
+                  />
+                </If>
               </View>
             </View>
             <Row title="同时下载数" description="1–4 个任务并行下载；修改后新任务按新数量调度。">
@@ -248,7 +265,7 @@ export function SettingsPage() {
                   testID="settings-proxy-url"
                 />
               </Field>
-              <View class="flex-row items-center gap-2">
+              <View class="flex-row items-center gap-2 flex-wrap">
                 <Button
                   label="保存代理地址"
                   size="sm"
@@ -335,7 +352,7 @@ export function SettingsPage() {
                       testID="settings-cache-limit"
                     />
                   </Row>
-                  <View class="flex-row items-center gap-2">
+                  <View class="flex-row items-center gap-2 flex-wrap">
                     <Button
                       label="清理缓存"
                       variant="outline"
@@ -360,8 +377,20 @@ export function SettingsPage() {
             <View class="gap-2">
               <Text class="text-sm font-medium text-foreground">数据目录</Text>
               <PathBox path={dataDirectory()} />
-              <View class="flex-row items-center gap-2">
-                <Button label="打开数据目录" variant="outline" size="sm" icon="folder-open" onPress={() => void openAppDataFolder()} testID="settings-open-data" />
+              <View class="flex-row items-center gap-2 flex-wrap">
+                <If when={!isTouch()}>
+                  <Button label="打开数据目录" variant="outline" size="sm" icon="folder-open" onPress={() => void openAppDataFolder()} testID="settings-open-data" />
+                </If>
+                <If when={isTouch()}>
+                  <Button
+                    label="复制数据目录路径"
+                    variant="outline"
+                    size="sm"
+                    icon="copy"
+                    onPress={() => void copyText(dataDirectory(), "数据目录已复制")}
+                    testID="settings-copy-data"
+                  />
+                </If>
               </View>
             </View>
             {() => {

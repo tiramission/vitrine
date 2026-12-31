@@ -1157,6 +1157,11 @@ pub fn reveal_in_file_manager(file: &Path) -> Result<(), String> {
 
 /// Opens a folder in the system file manager.
 pub fn open_folder(dir: &Path) -> Result<(), String> {
+    #[cfg(target_os = "android")]
+    {
+        let _ = dir;
+        Err("Android 上无法打开系统文件夹，请在设置页复制下载目录路径".to_string())
+    }
     #[cfg(windows)]
     {
         std::process::Command::new("explorer")
@@ -1173,7 +1178,7 @@ pub fn open_folder(dir: &Path) -> Result<(), String> {
             .map(|_| ())
             .map_err(|e| format!("无法打开文件夹：{e}"))
     }
-    #[cfg(all(unix, not(target_os = "macos")))]
+    #[cfg(all(unix, not(target_os = "macos"), not(target_os = "android")))]
     {
         std::process::Command::new("xdg-open")
             .arg(dir)

@@ -1,12 +1,17 @@
 {
   "name": "Vitrine",
   "id": "io.github.tiramission.vitrine",
-  "version": "0.1.0",
-  "build": 1,
+  "version": "0.2.0",
+  "build": 2,
   "entry": "App.tsx",
   "icon": "assets/icon.svg",
   "appearance": "system",
   "theme": "theme/vitrine.json",
+  "android": {
+    "minSdk": 26,
+    "targetSdk": 36,
+    "usesCleartextTraffic": true
+  },
   "dependencies": {
     "vitrine-native": {
       "path": "ext/vitrine-native"

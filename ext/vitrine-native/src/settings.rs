@@ -42,7 +42,14 @@ impl Default for Settings {
 }
 
 /// `<系统下载目录>/Vitrine`, falling back to `<home>/Downloads/Vitrine`.
+/// On Android the app-private `<app-data>/downloads` is used instead (no system Downloads dir).
 pub fn default_download_dir() -> PathBuf {
+    #[cfg(target_os = "android")]
+    {
+        if let Some(dir) = nsh_core::data_dir() {
+            return dir.join("downloads");
+        }
+    }
     let base = dirs::download_dir()
         .or_else(|| dirs::home_dir().map(|h| h.join("Downloads")))
         .unwrap_or_else(|| PathBuf::from("."));

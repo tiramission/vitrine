@@ -7,6 +7,7 @@ import {
   appVersionLabel,
   browseSessions,
   categoryStates,
+  closeDrawer,
   enabledSites,
   expandedSites,
   navigate,
@@ -24,6 +25,7 @@ import { IconButton } from "../ui/Button";
 import { Skeleton } from "../ui/Feedback";
 import { cx, FOCUS_RING, RADIUS, SIDEBAR_WIDTH } from "../ui/tokens";
 import { motionClass } from "../ui/motion";
+import { isTouch, pick, safeInsets } from "../ui/responsive";
 
 function CategoryLeaf(props: {
   pluginId: string;
@@ -34,7 +36,8 @@ function CategoryLeaf(props: {
   return (
     <View
       class={cx(
-        "flex-row items-center gap-2 h-7 pl-3 pr-2",
+        "flex-row items-center gap-2 pl-3 pr-2",
+        pick("h-7", "h-10"),
         RADIUS.control,
         FOCUS_RING,
         motionClass("instant", "colors"),
@@ -54,7 +57,8 @@ function CategoryLeaf(props: {
       </If>
       <Text
         class={cx(
-          "flex-1 text-[13px]",
+          "flex-1",
+          pick("text-[13px]", "text-[14px]"),
           props.selected ? "font-semibold text-sidebar-accent-foreground" : "text-sidebar-foreground",
         )}
        
@@ -167,7 +171,8 @@ function SiteBlock(props: { site: PluginMeta }) {
       <View class="flex-row items-center gap-0.5">
         <View
           class={cx(
-            "flex-1 flex-row items-center gap-2 px-2 h-8",
+            "flex-1 flex-row items-center gap-2 px-2",
+            pick("h-8", "h-11"),
             RADIUS.control,
             FOCUS_RING,
             motionClass("instant", "colors"),
@@ -196,7 +201,7 @@ function SiteBlock(props: { site: PluginMeta }) {
         <IconButton
           icon={expanded() ? "chevron-down" : "chevron-right"}
           label={expanded() ? `收起 ${props.site.name} 分类` : `展开 ${props.site.name} 分类`}
-          size="sm"
+          size={isTouch() ? "md" : "sm"}
           onPress={() => toggleSiteExpanded(props.site.id)}
           testID={`site-toggle-${props.site.id}`}
         />
@@ -219,7 +224,8 @@ function NavItem(props: {
   return (
     <View
       class={cx(
-        "flex-row items-center gap-2.5 h-9 px-2.5",
+        "flex-row items-center gap-2.5 px-2.5",
+        pick("h-9", "h-12"),
         RADIUS.control,
         FOCUS_RING,
         motionClass("instant", "colors"),
@@ -250,23 +256,31 @@ function NavItem(props: {
   );
 }
 
-export function Sidebar() {
+export function Sidebar(props: { drawer?: boolean }) {
   const sites = enabledSites;
   const r = route;
+  const ins = (): { top: number; bottom: number; left: number; right: number } =>
+    props.drawer ? safeInsets() : { top: 0, bottom: 0, left: 0, right: 0 };
   return (
     <View
-      class="h-full flex flex-col border-r border-sidebar-border bg-sidebar shrink-0"
-      style={{ width: SIDEBAR_WIDTH }}
+      class={cx(
+        "h-full flex flex-col bg-sidebar shrink-0",
+        props.drawer ? "w-full" : "border-r border-sidebar-border",
+      )}
+      style={props.drawer ? { paddingTop: ins().top, paddingBottom: ins().bottom } : { width: SIDEBAR_WIDTH }}
       testID="sidebar"
     >
       <View class="flex-row items-center gap-2.5 px-4 pt-4 pb-3">
         <AppIcon size={30} />
-        <View class="flex-col">
+        <View class="flex-1 flex-col">
           <Text class="text-[15px] font-semibold text-sidebar-foreground" style={{ letterSpacing: 0.2 }}>
             Vitrine
           </Text>
           <Text class="text-[11px] text-muted-foreground">本地画廊橱窗</Text>
         </View>
+        <If when={!!props.drawer}>
+          <IconButton icon="x" label="关闭侧栏" size="md" onPress={() => closeDrawer()} testID="drawer-close" />
+        </If>
       </View>
 
       <Scroll class="flex-1">
@@ -284,7 +298,8 @@ export function Sidebar() {
                   </Text>
                   <View
                     class={cx(
-                      "self-start flex-row items-center gap-1.5 h-7 px-2.5 border border-border bg-card",
+                      "self-start flex-row items-center gap-1.5 px-2.5 border border-border bg-card",
+                      pick("h-7", "h-10"),
                       RADIUS.control,
                       FOCUS_RING,
                       "hover:bg-accent",

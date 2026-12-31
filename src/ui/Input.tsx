@@ -6,6 +6,7 @@ import { Icon } from "./Icon";
 import { IconButton } from "./Button";
 import { cx, FOCUS_RING, RADIUS } from "./tokens";
 import { motionClass } from "./motion";
+import { pick } from "./responsive";
 
 export function Input(props: {
   value?: string;
@@ -47,7 +48,7 @@ export function Input(props: {
         props.invalid ? "border-destructive" : "border-input focus-visible:border-ring",
         FOCUS_RING,
         motionClass("instant", "colors"),
-        props.multiline ? "min-h-24 py-2" : "h-9 py-1",
+        props.multiline ? "min-h-24 py-2" : pick("h-9 py-1", "h-11 py-2"),
         props.disabled ? "opacity-60" : "",
         props.class,
       )}
@@ -97,7 +98,8 @@ export function SearchInput(props: {
         returnKeyType="search"
         testID={props.testID}
         class={cx(
-          "flex-1 bg-card h-9 pl-8 pr-8 text-sm text-foreground placeholder:text-muted-foreground",
+          "flex-1 bg-card pl-8 pr-8 text-sm text-foreground placeholder:text-muted-foreground",
+          pick("h-9", "h-11"),
           RADIUS.pill,
           "border border-input focus-visible:border-ring",
           FOCUS_RING,

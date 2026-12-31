@@ -1,9 +1,11 @@
 // 对话框：包装 nsh/base Dialog，统一标题、说明与按钮区外观。
+// 紧凑布局（手机 / 窄窗）下对话框占满可用宽度，正文放进可滚动区域，底部按钮可换行。
 import type { JSX } from "nsh";
-import { Text, View } from "nsh";
+import { Scroll, Text, View, windowSize } from "nsh";
 import { AlertDialog, Dialog as BaseDialog } from "nsh/base";
 import { Button } from "./Button";
 import { cx, RADIUS } from "./tokens";
+import { isCompact } from "./responsive";
 
 export function Dialog(props: {
   open: boolean;
@@ -15,6 +17,10 @@ export function Dialog(props: {
   widthClass?: string;
   testID?: string;
 }) {
+  const compact = () => isCompact();
+  const compactWidth = () => Math.max(240, windowSize().width - 24);
+  const compactHeight = () => Math.max(220, windowSize().height - 48);
+  const bodyMaxHeight = () => Math.max(160, windowSize().height - 48 - 200);
   return (
     <BaseDialog
       open={props.open}
@@ -24,10 +30,12 @@ export function Dialog(props: {
       accessibilityDescription={props.description ?? undefined}
       animation="fade"
       class={cx(
-        "m-auto max-w-full gap-4 border border-border bg-popover p-5 shadow-lg",
-        props.widthClass ?? "w-[460px]",
+        "m-auto max-w-full gap-4 border border-border bg-popover shadow-lg",
         RADIUS.card,
+        compact() ? "p-4" : "p-5",
+        compact() ? undefined : (props.widthClass ?? "w-[460px]"),
       )}
+      style={compact() ? { width: compactWidth(), maxHeight: compactHeight() } : undefined}
     >
       <View class="gap-1">
         <Text role="header" class="text-base font-semibold text-popover-foreground">{props.title}</Text>
@@ -35,9 +43,16 @@ export function Dialog(props: {
           <Text class="text-xs text-muted-foreground" style={{ lineHeight: 18 }}>{props.description ?? ""}</Text>
         </If>
       </View>
-      <If when={props.children}>{props.children}</If>
+      <If when={props.children}>
+        {() => {
+          if (compact()) {
+            return <Scroll style={{ maxHeight: bodyMaxHeight() }}>{props.children}</Scroll>;
+          }
+          return props.children;
+        }}
+      </If>
       <If when={props.footer}>
-        <View class="flex-row justify-end gap-2 mt-1">{props.footer}</View>
+        <View class="flex-row justify-end gap-2 mt-1 flex-wrap">{props.footer}</View>
       </If>
     </BaseDialog>
   );
@@ -65,7 +80,7 @@ export async function confirmAction(options: {
 /** 对话框底部按钮组的常用组合。 */
 export function DialogFooter(props: { children?: JSX.Element }) {
   return (
-    <View class="flex-row justify-end gap-2">
+    <View class="flex-row justify-end gap-2 flex-wrap">
       <If when={props.children}>{props.children}</If>
     </View>
   );

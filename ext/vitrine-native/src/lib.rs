@@ -210,6 +210,28 @@ impl Plugins {
         .await
     }
 
+    /// Inspects `.wasm` bytes picked in-app (Android document picker): `name` is the picked
+    /// file's display name, used as the preview's `path`. Returns JSON `InstallPreview`.
+    pub async fn inspectBytes(name: String, bytes: Vec<u8>) -> Result<String, String> {
+        let h = host();
+        offload(move || {
+            let preview = h.inspect_plugin_bytes(&name, &bytes).map_err(internal)?;
+            to_json(&preview)
+        })
+        .await
+    }
+
+    /// Installs or updates the plugin from bytes previously inspected with `inspectBytes`
+    /// (JSON `PluginMeta`).
+    pub async fn installBytes(name: String, bytes: Vec<u8>) -> Result<String, String> {
+        let h = host();
+        offload(move || {
+            let meta = h.install_plugin_bytes(&bytes, &name).map_err(internal)?;
+            to_json(&meta)
+        })
+        .await
+    }
+
     /// Enables or disables an installed plugin (JSON `PluginMeta`).
     pub async fn setEnabled(id: String, enabled: bool) -> Result<String, String> {
         let h = host();

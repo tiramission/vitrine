@@ -4,6 +4,7 @@ import { Toggle, ToggleGroup } from "nsh/base";
 import { Icon, type IconName } from "./Icon";
 import { cx, RADIUS } from "./tokens";
 import { motionClass } from "./motion";
+import { pick } from "./responsive";
 
 export interface SegmentedOption {
   value: string;
@@ -37,7 +38,8 @@ export function Segmented(props: {
               accessibilityLabel={opt().label}
               testID={props.testID ? `${props.testID}-${opt().value}` : undefined}
               class={cx(
-                "flex-row items-center gap-1.5 px-3 h-7 rounded-[8px] hover:bg-accent/70 aria-pressed:bg-card aria-pressed:shadow-sm",
+                "flex-row items-center gap-1.5 px-3 rounded-[8px] hover:bg-accent/70 aria-pressed:bg-card aria-pressed:shadow-sm",
+                pick("h-7", "h-9"),
                 motionClass("instant", "colors"),
               )}
             >
@@ -48,7 +50,13 @@ export function Segmented(props: {
                   tone={pressed() ? "foreground" : "muted"}
                 />
               </If>
-              <Text class={cx("text-xs group-aria-pressed:font-semibold", pressed() ? "text-foreground font-semibold" : "text-muted-foreground")}>
+              <Text
+                class={cx(
+                  "group-aria-pressed:font-semibold",
+                  pick("text-xs", "text-[13px]"),
+                  pressed() ? "text-foreground font-semibold" : "text-muted-foreground",
+                )}
+              >
                 {opt().label}
               </Text>
             </Toggle>

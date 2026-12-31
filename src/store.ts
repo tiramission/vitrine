@@ -21,7 +21,9 @@ import {
   getPostDetail,
   getSettings,
   getCacheStats as readCacheStats,
+  inspectPluginBytes as inspectPluginBytesApi,
   installPlugin,
+  installPluginBytes as installPluginBytesApi,
   openDataDir,
   openDownloadDir,
   openDownloadInFolder,
@@ -73,8 +75,18 @@ export type Route =
 
 const routeSig = signal<Route>({ name: "browse" });
 export const route = () => routeSig();
+/** 紧凑布局下侧栏抽屉是否展开（桌面常驻侧栏时始终为 false）。 */
+const drawerOpenSig = signal(false);
+export const drawerOpen = () => drawerOpenSig();
+export function openDrawer() {
+  drawerOpenSig.set(true);
+}
+export function closeDrawer() {
+  drawerOpenSig.set(false);
+}
 export function navigate(next: Route) {
   if (next.name !== "detail") closeViewer();
+  drawerOpenSig.set(false);
   routeSig.set(next);
 }
 
@@ -819,6 +831,20 @@ export async function inspectPluginFile(path: string): Promise<InstallPreview> {
 /** 确认后安装 / 更新插件。 */
 export async function installPluginFile(path: string): Promise<PluginMeta> {
   const meta = await installPlugin(path);
+  await refreshPlugins();
+  await refreshSites();
+  await pollDownloads();
+  return meta;
+}
+
+/** 检查应用内选取的 .wasm 字节（移动端文件选择器）并返回安装/更新预览。 */
+export async function inspectPluginBytes(name: string, bytes: Uint8Array): Promise<InstallPreview> {
+  return await inspectPluginBytesApi(name, bytes);
+}
+
+/** 确认后安装 / 更新应用内选取的插件字节。 */
+export async function installPluginBytes(name: string, bytes: Uint8Array): Promise<PluginMeta> {
+  const meta = await installPluginBytesApi(name, bytes);
   await refreshPlugins();
   await refreshSites();
   await pollDownloads();

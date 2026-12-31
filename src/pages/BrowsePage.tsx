@@ -29,15 +29,27 @@ import { SearchInput } from "../ui/Input";
 import { Icon } from "../ui/Icon";
 import { cx, FOCUS_RING, RADIUS, SIDEBAR_WIDTH } from "../ui/tokens";
 import { motionClass } from "../ui/motion";
+import { isCompact, isTouch, pick, safeBottom, safeTop } from "../ui/responsive";
+import { MenuButton } from "../components/MenuButton";
 
 const SPEC_URL = "https://github.com/tiramission/vitrine/blob/main/docs/plugin-spec.md";
 
+/** 紧凑布局下页面左右边距（px-4）合计。 */
+const COMPACT_GUTTER = 32;
+
 function contentWidth(): number {
+  if (isCompact()) return Math.max(240, windowSize().width - COMPACT_GUTTER);
   return Math.max(320, windowSize().width - SIDEBAR_WIDTH - 56);
 }
 
 function gridColumns(): number {
   const w = contentWidth();
+  if (isCompact()) {
+    if (w >= 720) return 4;
+    if (w >= 560) return 3;
+    if (w >= 300) return 2;
+    return 1;
+  }
   if (w >= 1120) return 4;
   if (w >= 820) return 3;
   if (w >= 520) return 2;
@@ -46,7 +58,7 @@ function gridColumns(): number {
 
 function cardWidth(): number {
   const cols = gridColumns();
-  const gap = 16;
+  const gap = isCompact() ? 12 : 16;
   return Math.floor((contentWidth() - gap * (cols - 1)) / cols);
 }
 
@@ -70,11 +82,11 @@ function PostCard(props: { pluginId: string; post: PostSummary; width: number })
       <RemoteImage
         pluginId={props.pluginId}
         src={props.post.thumb}
-        class="w-full h-40"
+        class={isCompact() ? "w-full h-36" : "w-full h-40"}
         placeholderIcon={props.post.mediaKind === "video" ? "film" : "image"}
         testID={`post-cover-${props.post.id}`}
       />
-      <View class="p-3 gap-2">
+      <View class={isCompact() ? "p-2.5 gap-1.5" : "p-3 gap-2"}>
         <Text class="text-[13px] font-medium text-foreground" style={{ numberOfLines: 2,  lineHeight: 19 }}>
           {props.post.title}
         </Text>
@@ -106,15 +118,15 @@ function PostCard(props: { pluginId: string; post: PostSummary; width: number })
 function SkeletonGrid() {
   const count = () => gridColumns() * 2;
   return (
-    <View class="flex-row flex-wrap gap-4">
+    <View class={isCompact() ? "flex-row flex-wrap gap-3" : "flex-row flex-wrap gap-4"}>
       <Each of={Array.from({ length: count() }, (_, i) => i)} key={(n) => n}>
         {(n) => (
           <View
             style={{ width: cardWidth() }}
             class={cx("border border-border bg-card overflow-hidden", RADIUS.card)}
           >
-            <Skeleton class="w-full h-40 rounded-none" />
-            <View class="p-3 gap-2">
+            <Skeleton class={isCompact() ? "w-full h-36 rounded-none" : "w-full h-40 rounded-none"} />
+            <View class={isCompact() ? "p-2.5 gap-1.5" : "p-3 gap-2"}>
               <Skeleton class="h-4 w-[82%]" />
               <Skeleton class="h-3 w-[52%]" />
             </View>
@@ -127,8 +139,7 @@ function SkeletonGrid() {
 
 function FilterChip(props: { icon: "tag" | "search"; label: string; clearLabel: string; onClear: () => void }) {
   return (
-    <View class="flex-row items-center gap-1.5 h-7 pl-2.5 pr-0.5 rounded-full border border-brass/40 bg-brass/10">
-      <Icon name={props.icon} size={12} tone="brass" />
+    <View class="flex-row items-center gap-1.5 h-7 pl-2.5 pr-0.5 rounded-full border border-brass/40 bg-brass/10">      <Icon name={props.icon} size={12} tone="brass" />
       <Text class="text-xs font-medium text-brass" style={{ numberOfLines: 1 }}>
         {props.label}
       </Text>
@@ -154,10 +165,20 @@ function BrowseHeader(props: { site: PluginMeta; filter: ActiveFilter | null; qu
   const id = props.site.id;
   const hasFilter = () => !!props.filter || props.query.trim().length > 0;
   return (
-    <View class="px-7 pt-5 pb-4 gap-3 border-b border-border bg-background shrink-0">
+    <View
+      class={cx(
+        "gap-3 border-b border-border bg-background shrink-0",
+        isCompact() ? "px-4 pb-3" : "px-7 pt-5 pb-4",
+      )}
+      style={isCompact() ? { paddingTop: 12 + safeTop() } : undefined}
+    >
       <View class="flex-row items-center justify-between gap-4">
+        <MenuButton />
         <View class="flex-1 gap-1">
-          <Text class="text-[20px] font-semibold text-foreground tracking-tight" style={{ numberOfLines: 1 }}>
+          <Text
+            class={isCompact() ? "text-[18px] font-semibold text-foreground tracking-tight" : "text-[20px] font-semibold text-foreground tracking-tight"}
+            style={{ numberOfLines: 1 }}
+          >
             {props.site.name}
           </Text>
           <Text class="text-xs text-muted-foreground" style={{ numberOfLines: 1 }}>
@@ -165,7 +186,7 @@ function BrowseHeader(props: { site: PluginMeta; filter: ActiveFilter | null; qu
           </Text>
         </View>
         <View class="flex-row items-center gap-2">
-          <If when={props.site.features.search}>
+          <If when={!isCompact() && props.site.features.search}>
             <SearchInput
               value={searchDraftFor(id)}
               onChange={(v) => setSearchDraft(id, v)}
@@ -184,6 +205,16 @@ function BrowseHeader(props: { site: PluginMeta; filter: ActiveFilter | null; qu
           />
         </View>
       </View>
+      <If when={isCompact() && props.site.features.search}>
+        <SearchInput
+          value={searchDraftFor(id)}
+          onChange={(v) => setSearchDraft(id, v)}
+          placeholder="搜索标题、标签…"
+          accessibilityLabel="搜索图集"
+          class="w-full"
+          testID="browse-search"
+        />
+      </If>
       <If when={hasFilter()}>
         <View class="flex-row items-center gap-2 flex-wrap">
           <If when={props.filter}>
@@ -206,7 +237,14 @@ function BrowseHeader(props: { site: PluginMeta; filter: ActiveFilter | null; qu
             />
           </If>
           <View
-            class={cx("h-7 px-2.5 flex-row items-center", RADIUS.control, FOCUS_RING, motionClass("instant", "colors"), "hover:bg-accent")}
+            class={cx(
+              "px-2.5 flex-row items-center",
+              pick("h-7", "h-9"),
+              RADIUS.control,
+              FOCUS_RING,
+              motionClass("instant", "colors"),
+              "hover:bg-accent",
+            )}
             role="button"
             focusable
             accessibilityLabel="清除全部筛选"
@@ -283,7 +321,10 @@ export function BrowsePage() {
               }}
               testID="browse-scroll"
             >
-              <View class="w-full px-7 py-6 gap-5">
+              <View
+                class={cx("w-full gap-5", isCompact() ? "px-4 pt-4 gap-4" : "px-7 py-6")}
+                style={isCompact() ? { paddingBottom: 16 + safeBottom() } : undefined}
+              >
                 {() => {
                   const cur = s();
                   if (cur.status === "loading" && cur.items.length === 0) {
@@ -323,7 +364,7 @@ export function BrowsePage() {
                   }
                   return (
                     <>
-                      <View class="flex-row flex-wrap gap-4">
+                      <View class={isCompact() ? "flex-row flex-wrap gap-3" : "flex-row flex-wrap gap-4"}>
                         <Each of={cur.items} key={(p) => p.id}>
                           {(post) => <PostCard pluginId={id} post={post()} width={cardWidth()} />}
                         </Each>

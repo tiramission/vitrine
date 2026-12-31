@@ -4,6 +4,7 @@ import { Select as BaseSelect, type SelectItem } from "nsh/base";
 import { Icon } from "./Icon";
 import { cx, RADIUS } from "./tokens";
 import { motionClass } from "./motion";
+import { pick } from "./responsive";
 
 export function Select(props: {
   value: string | null;
@@ -33,11 +34,16 @@ export function Select(props: {
       testID={props.testID}
       class={cx("min-w-36", props.class)}
       popupClass={cx("border border-border bg-popover p-1 shadow-lg", RADIUS.control)}
-      itemClass={cx("px-2.5 py-2 text-sm text-popover-foreground focus:bg-accent selected:bg-accent", RADIUS.control)}
+      itemClass={cx(
+        "px-2.5 text-sm text-popover-foreground focus:bg-accent selected:bg-accent",
+        pick("py-2", "py-3"),
+        RADIUS.control,
+      )}
       trigger={
         <View
           class={cx(
-            "flex-row items-center justify-between gap-2 h-9 px-3 border border-input bg-card",
+            "flex-row items-center justify-between gap-2 px-3 border border-input bg-card",
+            pick("h-9", "h-11"),
             RADIUS.control,
             motionClass("instant", "colors"),
             "hover:bg-accent",

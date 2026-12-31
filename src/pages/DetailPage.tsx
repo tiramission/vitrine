@@ -23,12 +23,13 @@ import { Button, IconButton } from "../ui/Button";
 import { Icon, type IconName } from "../ui/Icon";
 import { cx, FOCUS_RING, RADIUS } from "../ui/tokens";
 import { motionClass } from "../ui/motion";
+import { isCompact, pick, safeBottom, safeInsets, safeTop, screenWidth } from "../ui/responsive";
 
 function SectionTitle(props: { title: string; hint?: string }) {
   return (
     <View class="flex-row items-end justify-between gap-3">
       <Text class="text-[15px] font-semibold text-foreground">{props.title}</Text>
-      <If when={props.hint}>
+      <If when={props.hint && !isCompact()}>
         <Text class="text-[11px] text-muted-foreground" style={{ numberOfLines: 1 }}>
           {props.hint ?? ""}
         </Text>
@@ -78,7 +79,7 @@ function DownloadRow(props: {
         />
       </View>
       <If when={opt().password}>
-        <View class="flex-row items-center gap-1.5 pl-12">
+        <View class={isCompact() ? "flex-row items-center gap-1.5 flex-wrap pl-0" : "flex-row items-center gap-1.5 pl-12"}>
           <Icon name="key-round" size={13} tone="brass" />
           <Text class="text-xs text-brass font-medium">{`解压密码：${opt().password ?? ""}`}</Text>
           <IconButton
@@ -105,13 +106,15 @@ function MediaBlock(props: { pluginId: string; detail: PostDetail; item: MediaIt
     if (it.width && it.height) return `${it.width}×${it.height}`;
     return "图片";
   };
+  /** 窄屏里视频按 16:9 适应当前宽度；桌面固定 384 高。 */
+  const videoHeight = () => (isCompact() ? Math.min(384, Math.round(((screenWidth() - 32) * 9) / 16)) : 384);
   return (
     <View class={cx("border border-border bg-card overflow-hidden", RADIUS.card)} testID={`media-${props.index}`}>
       {() => {
         const it = item();
         if (it.kind === "video") {
           return (
-            <View style={{ height: 384 }} class="w-full">
+            <View style={{ height: videoHeight() }} class="w-full">
               <VideoPlayer
                 pluginId={props.pluginId}
                 url={it.url}
@@ -125,7 +128,7 @@ function MediaBlock(props: { pluginId: string; detail: PostDetail; item: MediaIt
         }
         return (
           <View
-            class={cx("relative w-full h-80 bg-muted", FOCUS_RING, "active:opacity-95")}
+            class={cx("relative w-full bg-muted", isCompact() ? "h-56" : "h-80", FOCUS_RING, "active:opacity-95")}
             role="button"
             focusable
             accessibilityLabel={`查看大图：${it.caption ?? `${props.index + 1}`}`}
@@ -168,10 +171,10 @@ function MediaBlock(props: { pluginId: string; detail: PostDetail; item: MediaIt
 
 function DetailLoading() {
   return (
-    <View class="w-full max-w-4xl px-7 py-6 gap-4">
+    <View class={isCompact() ? "w-full px-4 py-4 gap-4" : "w-full max-w-4xl px-7 py-6 gap-4"}>
       <Skeleton class="h-7 w-[62%]" />
       <Skeleton class="h-4 w-[38%]" />
-      <Skeleton class="w-full h-80 rounded-(--radius-card)" />
+      <Skeleton class={isCompact() ? "w-full h-56 rounded-(--radius-card)" : "w-full h-80 rounded-(--radius-card)"} />
       <Skeleton class="h-4 w-[88%]" />
       <Skeleton class="h-4 w-[76%]" />
     </View>
@@ -187,9 +190,15 @@ function DetailContent(props: { pluginId: string; detail: PostDetail }) {
 
   return (
     <Scroll class="flex-1" contentClass="items-center" testID="detail-scroll">
-      <View class="w-full max-w-4xl px-7 py-6 gap-5">
+      <View
+        class={isCompact() ? "w-full max-w-4xl px-4 pt-4 gap-4" : "w-full max-w-4xl px-7 py-6 gap-5"}
+        style={isCompact() ? { paddingBottom: 24 + safeBottom() } : undefined}
+      >
         <View class="gap-2.5">
-          <Text class="text-[24px] font-semibold text-foreground tracking-tight" style={{ lineHeight: 32 }}>
+          <Text
+            class={isCompact() ? "text-[20px] font-semibold text-foreground tracking-tight" : "text-[24px] font-semibold text-foreground tracking-tight"}
+            style={{ lineHeight: isCompact() ? 28 : 32 }}
+          >
             {summary().title}
           </Text>
           <View class="flex-row items-center gap-2 flex-wrap">
@@ -275,11 +284,16 @@ function DetailContent(props: { pluginId: string; detail: PostDetail }) {
             </Surface>
           </If>
           <If when={d().media.length > 0}>
-            <View class="flex-row items-center gap-2 px-3 py-2.5 border border-brass/30 bg-brass/8" style={{ borderRadius: 10 }}>
-              <Icon name="package" size={16} tone="brass" />
-              <Text class="flex-1 text-xs text-foreground" style={{ lineHeight: 18 }}>
-                {`共 ${d().media.length} 个媒体，可一键打包为 ZIP 下载；单个媒体也可单独保存。`}
-              </Text>
+            <View
+              class={isCompact() ? "flex-col items-stretch gap-2.5 px-3 py-3 border border-brass/30 bg-brass/8" : "flex-row items-center gap-2 px-3 py-2.5 border border-brass/30 bg-brass/8"}
+              style={{ borderRadius: 10 }}
+            >
+              <View class={isCompact() ? "flex-row items-start gap-2" : "flex-1 flex-row items-center gap-2"}>
+                <Icon name="package" size={16} tone="brass" />
+                <Text class="flex-1 text-xs text-foreground" style={{ lineHeight: 18 }}>
+                  {`共 ${d().media.length} 个媒体，可一键打包为 ZIP 下载；单个媒体也可单独保存。`}
+                </Text>
+              </View>
               <Button
                 label="下载图集 (ZIP)"
                 size="sm"
@@ -314,7 +328,8 @@ function DetailContent(props: { pluginId: string; detail: PostDetail }) {
                 {(l, i) => (
                   <View
                     class={cx(
-                      "flex-row items-center gap-2.5 px-3.5 h-10",
+                      "flex-row items-center gap-2.5 px-3.5",
+                      pick("h-10", "h-12"),
                       FOCUS_RING,
                       motionClass("instant", "colors"),
                       "hover:bg-accent active:bg-accent",
@@ -329,9 +344,11 @@ function DetailContent(props: { pluginId: string; detail: PostDetail }) {
                     <Text class="flex-1 text-sm text-foreground" style={{ numberOfLines: 1 }}>
                       {l().label}
                     </Text>
-                    <Text class="text-[11px] text-muted-foreground max-w-64" style={{ numberOfLines: 1 }}>
-                      {l().url}
-                    </Text>
+                    <If when={!isCompact()}>
+                      <Text class="text-[11px] text-muted-foreground max-w-64" style={{ numberOfLines: 1 }}>
+                        {l().url}
+                      </Text>
+                    </If>
                     <Icon name="external-link" size={13} tone="muted" />
                   </View>
                 )}
@@ -355,7 +372,15 @@ export function DetailPage() {
 
   return (
     <View class={cx("absolute inset-0 z-20 flex flex-col bg-background")} testID="detail-page">
-      <View class="flex-row items-center gap-2 px-4 h-13 border-b border-border bg-background shrink-0" style={{ height: 52 }}>
+      <View
+        class="flex-row items-center gap-2 h-13 border-b border-border bg-background shrink-0"
+        style={{
+          paddingTop: safeTop(),
+          paddingLeft: (isCompact() ? 8 : 16) + Math.max(0, safeInsets().left),
+          paddingRight: (isCompact() ? 8 : 16) + Math.max(0, safeInsets().right),
+          height: 52 + safeTop(),
+        }}
+      >
         <Button label="返回列表" variant="ghost" size="sm" icon="arrow-left" onPress={() => closeDetail()} testID="detail-back" />
         <Text class="flex-1 text-sm font-medium text-foreground" style={{ numberOfLines: 1 }}>
           {headerTitle()}
@@ -384,7 +409,7 @@ export function DetailPage() {
         if (st.status === "error" || !st.data) {
           if (st.passwordRequired) {
             return (
-              <View class="flex-1 items-center justify-center gap-3 px-8 py-12">
+              <View class={isCompact() ? "flex-1 items-center justify-center gap-3 px-4 py-8" : "flex-1 items-center justify-center gap-3 px-8 py-12"}>
                 <View class="size-14 items-center justify-center bg-brass/15 rounded-(--radius-card)">
                   <Icon name="lock" size={26} tone="brass" />
                 </View>
@@ -392,7 +417,7 @@ export function DetailPage() {
                 <Text class="text-sm text-muted-foreground text-center max-w-96" style={{ lineHeight: 21 }}>
                   输入帖子提供的访问密码后，即可查看媒体与下载项。密码只用于本次解锁，不会上传到别处。
                 </Text>
-                <View class="flex-row items-center gap-2 mt-1">
+                <View class="flex-row items-center justify-center gap-2 mt-1 flex-wrap">
                   <Button label="输入密码" icon="key-round" onPress={() => promptUnlock()} testID="detail-unlock" />
                   <Button label="返回列表" variant="outline" onPress={() => closeDetail()} />
                 </View>
