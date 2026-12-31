@@ -1,0 +1,60 @@
+// 分段选择：包装 nsh/base ToggleGroup + Toggle。
+import { Text } from "nsh";
+import { Toggle, ToggleGroup } from "nsh/base";
+import { Icon, type IconName } from "./Icon";
+import { cx, RADIUS } from "./tokens";
+import { motionClass } from "./motion";
+
+export interface SegmentedOption {
+  value: string;
+  label: string;
+  icon?: IconName;
+}
+
+export function Segmented(props: {
+  value: string;
+  options: SegmentedOption[];
+  onChange: (value: string) => void;
+  accessibilityLabel: string;
+  disabled?: boolean;
+  class?: string;
+  /** 每个选项的测试 id 前缀。 */
+  testID?: string;
+}) {
+  return (
+    <ToggleGroup
+      class={cx("flex-row bg-muted p-1", RADIUS.control, props.class)}
+      disabled={props.disabled}
+      accessibilityLabel={props.accessibilityLabel}
+    >
+      <Each of={props.options} key={(o) => o.value}>
+        {(opt) => {
+          const pressed = () => props.value === opt().value;
+          return (
+            <Toggle
+              pressed={pressed()}
+              onChange={() => props.onChange(opt().value)}
+              accessibilityLabel={opt().label}
+              testID={props.testID ? `${props.testID}-${opt().value}` : undefined}
+              class={cx(
+                "flex-row items-center gap-1.5 px-3 h-7 rounded-[8px] hover:bg-accent/70 aria-pressed:bg-card aria-pressed:shadow-sm",
+                motionClass("instant", "colors"),
+              )}
+            >
+              <If when={opt().icon}>
+                <Icon
+                  name={opt().icon as IconName}
+                  size={14}
+                  tone={pressed() ? "foreground" : "muted"}
+                />
+              </If>
+              <Text class={cx("text-xs group-aria-pressed:font-semibold", pressed() ? "text-foreground font-semibold" : "text-muted-foreground")}>
+                {opt().label}
+              </Text>
+            </Toggle>
+          );
+        }}
+      </Each>
+    </ToggleGroup>
+  );
+}

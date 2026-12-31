@@ -1,0 +1,163 @@
+// 按钮控件：包装 nsh/base Button，提供变体、尺寸、加载与图标。
+import type { JSX } from "nsh";
+import { Text, View } from "nsh";
+import { Button as BaseButton, Tooltip } from "nsh/base";
+import { Icon, type IconName } from "./Icon";
+import { cx, FOCUS_RING, RADIUS, type Tone } from "./tokens";
+import { motionClass } from "./motion";
+
+export type ButtonVariant = "primary" | "secondary" | "outline" | "ghost" | "danger" | "brass";
+export type ButtonSize = "sm" | "md" | "lg";
+
+interface VariantStyle {
+  root: string;
+  label: string;
+  icon: Tone;
+}
+
+const VARIANTS: Record<ButtonVariant, VariantStyle> = {
+  primary: {
+    root: "bg-primary hover:bg-primary/90 border border-transparent",
+    label: "text-primary-foreground",
+    icon: "primaryFg",
+  },
+  secondary: {
+    root: "bg-secondary hover:bg-secondary/80 border border-transparent",
+    label: "text-secondary-foreground",
+    icon: "foreground",
+  },
+  outline: {
+    root: "bg-card hover:bg-accent border border-border",
+    label: "text-foreground",
+    icon: "foreground",
+  },
+  ghost: {
+    root: "bg-transparent hover:bg-accent border border-transparent",
+    label: "text-foreground",
+    icon: "foreground",
+  },
+  danger: {
+    root: "bg-destructive hover:bg-destructive/90 border border-transparent",
+    label: "text-destructive-foreground",
+    icon: "onMedia",
+  },
+  brass: {
+    root: "bg-brass hover:bg-brass/90 border border-transparent",
+    label: "text-brass-foreground",
+    icon: "brass",
+  },
+};
+
+const SIZES: Record<ButtonSize, { root: string; text: string; icon: number }> = {
+  sm: { root: "h-8 px-2.5 gap-1.5", text: "text-xs", icon: 14 },
+  md: { root: "h-9 px-3.5 gap-2", text: "text-sm", icon: 16 },
+  lg: { root: "h-10 px-4 gap-2", text: "text-sm", icon: 18 },
+};
+
+/** 提示气泡元素：作为 `tooltip` prop 使用。 */
+export function tip(text: string): JSX.Element {
+  return (
+    <Tooltip class="rounded-(--radius) border border-border bg-popover px-2.5 py-1.5 max-w-72">
+      <Text class="text-xs text-popover-foreground">{text}</Text>
+    </Tooltip>
+  );
+}
+
+export function Button(props: {
+  label?: string;
+  children?: JSX.Element;
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  icon?: IconName;
+  onPress?: () => void;
+  disabled?: boolean;
+  loading?: boolean;
+  selected?: boolean;
+  class?: string;
+  accessibilityLabel?: string;
+  tooltip?: string;
+  testID?: string;
+}) {
+  const v = () => VARIANTS[props.variant ?? "primary"];
+  const s = () => SIZES[props.size ?? "md"];
+  return (
+    <BaseButton
+      disabled={props.disabled || props.loading}
+      busy={props.loading}
+      selected={props.selected}
+      onPress={() => props.onPress?.()}
+      accessibilityLabel={props.accessibilityLabel}
+      tooltip={props.tooltip ? tip(props.tooltip) : undefined}
+      testID={props.testID}
+      class={cx(
+        "flex-row items-center justify-center shrink-0",
+        RADIUS.control,
+        s().root,
+        v().root,
+        FOCUS_RING,
+        motionClass("instant", "colors"),
+        "active:scale-[0.98]",
+        "disabled:opacity-45",
+        props.class,
+      )}
+    >
+      {props.loading ? (
+        <Icon name="loader-circle" size={s().icon} tone={v().icon} />
+      ) : props.icon ? (
+        <Icon name={props.icon} size={s().icon} tone={v().icon} />
+      ) : null}
+      {props.label ? <Text class={cx(s().text, "font-medium", v().label)}>{props.label}</Text> : null}
+      <If when={props.children}>{props.children}</If>
+    </BaseButton>
+  );
+}
+
+export function IconButton(props: {
+  icon: IconName;
+  label: string;
+  onPress?: () => void;
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  disabled?: boolean;
+  selected?: boolean;
+  class?: string;
+  iconSize?: number;
+  testID?: string;
+  /** 是否显示悬停提示（默认显示 label）。 */
+  hint?: boolean;
+}) {
+  const v = () => VARIANTS[props.variant ?? "ghost"];
+  const box = () => (props.size === "sm" ? "size-7" : props.size === "lg" ? "size-10" : "size-8");
+  const ic = () => props.iconSize ?? (props.size === "sm" ? 14 : props.size === "lg" ? 18 : 16);
+  return (
+    <BaseButton
+      disabled={props.disabled}
+      selected={props.selected}
+      onPress={() => props.onPress?.()}
+      accessibilityLabel={props.label}
+      tooltip={props.hint === false ? undefined : tip(props.label)}
+      testID={props.testID}
+      class={cx(
+        "items-center justify-center shrink-0 rounded-(--radius)",
+        box(),
+        v().root,
+        FOCUS_RING,
+        motionClass("instant", "colors"),
+        "active:scale-[0.95]",
+        "disabled:opacity-40",
+        props.class,
+      )}
+    >
+      <Icon name={props.icon} size={ic()} tone={v().icon} />
+    </BaseButton>
+  );
+}
+
+/** 一行并排按钮的容器。 */
+export function ButtonRow(props: { children?: JSX.Element; class?: string }) {
+  return (
+    <View class={cx("flex-row items-center gap-2", props.class)}>
+      <If when={props.children}>{props.children}</If>
+    </View>
+  );
+}

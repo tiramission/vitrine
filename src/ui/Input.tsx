@@ -1,0 +1,114 @@
+// 输入控件：包装 nsh/base Input，提供统一外观、Field 组合与搜索框。
+import type { InputRef, JSX } from "nsh";
+import { Text, View } from "nsh";
+import { Input as BaseInput } from "nsh/base";
+import { Icon } from "./Icon";
+import { IconButton } from "./Button";
+import { cx, FOCUS_RING, RADIUS } from "./tokens";
+import { motionClass } from "./motion";
+
+export function Input(props: {
+  value?: string;
+  onChange: (value: string) => void;
+  onSubmit?: () => void;
+  placeholder?: string;
+  masked?: boolean;
+  multiline?: boolean;
+  disabled?: boolean;
+  invalid?: boolean;
+  autoFocus?: boolean;
+  selectTextOnFocus?: boolean;
+  returnKeyType?: "done" | "next" | "go" | "search" | "send";
+  accessibilityLabel?: string;
+  inputRef?: (ref: InputRef) => void;
+  class?: string;
+  testID?: string;
+}) {
+  return (
+    <BaseInput
+      ref={props.inputRef}
+      value={props.value}
+      onChange={({ value }) => props.onChange(value)}
+      onSubmit={() => props.onSubmit?.()}
+      placeholder={props.placeholder}
+      masked={props.masked}
+      multiline={props.multiline}
+      readonly={props.disabled}
+      autoFocus={props.autoFocus}
+      selectTextOnFocus={props.selectTextOnFocus}
+      returnKeyType={props.returnKeyType}
+      accessibilityLabel={props.accessibilityLabel}
+      accessibilityState={{ invalid: !!props.invalid, disabled: !!props.disabled }}
+      testID={props.testID}
+      class={cx(
+        "bg-card px-3 text-sm text-foreground placeholder:text-muted-foreground",
+        RADIUS.control,
+        "border",
+        props.invalid ? "border-destructive" : "border-input focus-visible:border-ring",
+        FOCUS_RING,
+        motionClass("instant", "colors"),
+        props.multiline ? "min-h-24 py-2" : "h-9 py-1",
+        props.disabled ? "opacity-60" : "",
+        props.class,
+      )}
+    />
+  );
+}
+
+/** 表单字段：可见标签 + 控件 + 说明/错误行。 */
+export function Field(props: {
+  label: string;
+  description?: string | null;
+  error?: string | null;
+  children: JSX.Element;
+  class?: string;
+}) {
+  const msg = () => props.error ?? props.description ?? null;
+  return (
+    <View class={cx("gap-1.5", props.class)}>
+      <Text class="text-xs font-medium text-foreground">{props.label}</Text>
+      {props.children}
+      <If when={msg()}>
+        <Text class={props.error ? "text-xs text-destructive" : "text-xs text-muted-foreground"}>{msg()}</Text>
+      </If>
+    </View>
+  );
+}
+
+/** 搜索框：左侧搜索图标，有内容时右侧出现清除按钮。 */
+export function SearchInput(props: {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  accessibilityLabel?: string;
+  class?: string;
+  testID?: string;
+}) {
+  return (
+    <View class={cx("flex-row items-center relative", props.class)}>
+      <View class="absolute left-2.5 z-10" style={{ pointerEvents: "none" }}>
+        <Icon name="search" size={15} tone="muted" />
+      </View>
+      <BaseInput
+        value={props.value}
+        onChange={({ value }) => props.onChange(value)}
+        placeholder={props.placeholder}
+        accessibilityLabel={props.accessibilityLabel ?? props.placeholder ?? "搜索"}
+        returnKeyType="search"
+        testID={props.testID}
+        class={cx(
+          "flex-1 bg-card h-9 pl-8 pr-8 text-sm text-foreground placeholder:text-muted-foreground",
+          RADIUS.pill,
+          "border border-input focus-visible:border-ring",
+          FOCUS_RING,
+          motionClass("instant", "colors"),
+        )}
+      />
+      <If when={props.value.length > 0}>
+        <View class="absolute right-1 z-10">
+          <IconButton icon="x" label="清除搜索" size="sm" onPress={() => props.onChange("")} />
+        </View>
+      </If>
+    </View>
+  );
+}

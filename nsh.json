@@ -2,5 +2,26 @@
   "name": "Vitrine",
   "id": "io.github.tiramission.vitrine",
   "version": "0.1.0",
-  "build": 1
+  "build": 1,
+  "entry": "App.tsx",
+  "icon": "assets/icon.svg",
+  "appearance": "system",
+  "theme": "theme/vitrine.json",
+  "dependencies": {
+    "vitrine-native": {
+      "path": "ext/vitrine-native"
+    }
+  },
+  "window": {
+    "title": "Vitrine",
+    "defaultSize": {
+      "width": 1240,
+      "height": 780
+    },
+    "minSize": {
+      "width": 960,
+      "height": 600
+    },
+    "restoreBounds": false
+  }
 }

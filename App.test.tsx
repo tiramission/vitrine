@@ -1,9 +1,776 @@
-import { expect, open, test } from "nsh/test";
+// Vitrine 界面层无头测试：用内存宿主（tests/mock-host.ts）替换 vitrine-native 与文件选择器，
+// 覆盖 docs/PRD.md §11 验收里的首次安装、浏览筛选、分页去重、密码帖、灯箱、视频、下载闭环、插件管理与设置。
+import { expect, open, test, type App } from "nsh/test";
+import type { OpenOptions } from "nsh/test";
+import {
+  addTask,
+  fixturePlugin,
+  makeHost,
+  setTask,
+  NEW_SITE_ID,
+  SITE_ID,
+  type MockHost,
+} from "./tests/mock-host";
 
-test("counts taps", async () => {
-  const app = await open("./App.tsx");
-  expect(app.texts()).toContain("0");
-  await app.press("Tap");
-  await app.press("Tap");
-  expect(app.texts()).toContain("2");
+async function openApp(host: MockHost, options?: Partial<OpenOptions>): Promise<App> {
+  return await open("./App.tsx", {
+    modules: host.modules,
+    clock: {},
+    width: 1280,
+    height: 840,
+    ...options,
+  });
+}
+
+function joined(app: App, selector?: string): string {
+  return app.texts(selector).join(" | ");
+}
+
+const NEW_PLUGIN_PATH = "C:\\plugins\\new-site-1.0.0.wasm";
+const NEW_PLUGIN_UPDATE_PATH = "C:\\plugins\\new-site-1.1.0.wasm";
+
+// ---------------------------------------------------------------------------
+// 首次安装 / 空画廊
+// ---------------------------------------------------------------------------
+
+test("空画廊：没有插件时给出引导，安装向导完成首次安装后站点出现在侧栏", async () => {
+  const host = makeHost({ plugins: [], pickFile: NEW_PLUGIN_PATH });
+  const app = await openApp(host);
+  await app.waitFor("text:空画廊");
+  expect(app.texts()).toContain("Vitrine");
+  expect(app.shows("id:empty-install")).toBe(true);
+  expect(joined(app)).toContain("Vitrine 本身不内置任何站点");
+  expect(host.state.plugins).toHaveLength(0);
+  expect(host.state.listCalls).toHaveLength(0);
+
+  // 空画廊的“安装插件…”直接跳到插件页并弹出文件选择器
+  await app.press("id:empty-install");
+  await app.waitFor("id:install-dialog");
+  expect(host.state.inspectCalls).toEqual([NEW_PLUGIN_PATH]);
+  const dialog = joined(app, "id:install-dialog");
+  expect(dialog).toContain("安装插件：新站点");
+  expect(dialog).toContain("v1.0.0");
+  expect(dialog).toContain("插件 API v1");
+  expect(dialog).toContain("作者 Tester");
+  expect(dialog).toContain("new-site-1.0.0.wasm");
+  expect(dialog).toContain("数据请求域名");
+  expect(dialog).toContain("new.fixture.test、api.new.fixture.test");
+  expect(dialog).toContain("cdn.new.fixture.test");
+  expect(dialog).toContain("媒体 Referer");
+  expect(dialog).toContain("本地存储配额");
+  expect(dialog).toContain("组件 sha256：00112233445566778899aabb");
+
+  // 确认安装
+  await app.press("id:install-confirm");
+  await app.waitFor("text:已安装「新站点」v1.0.0");
+  expect(host.state.plugins.map((p) => p.id)).toEqual([NEW_SITE_ID]);
+  expect(host.state.installCalls).toEqual([NEW_PLUGIN_PATH]);
+  await app.waitFor(`id:site-${NEW_SITE_ID}`);
+  expect(app.shows(`id:site-${NEW_SITE_ID}`)).toBe(true);
+  // 新站点没有帖子：浏览页展示空列表提示
+  await app.waitFor("text:这个站点还没有内容");
+  expect(app.shows("id:install-dialog")).toBe(false);
+});
+
+test("非法插件：检查失败给出具体原因且不写入插件列表", async () => {
+  const host = makeHost({ plugins: [], pickFile: "C:\\plugins\\bad-component.wasm" });
+  const app = await openApp(host);
+  await app.waitFor("text:空画廊");
+  await app.press("id:nav-plugins");
+  await app.waitFor("id:plugins-page");
+  expect(app.shows("text:还没有安装插件")).toBe(true);
+
+  await app.press("id:install-plugin");
+  await app.waitFor("id:inspect-error-dialog");
+  let texts = joined(app, "id:inspect-error-dialog");
+  expect(texts).toContain("无法安装插件");
+  expect(texts).toContain("不是合法的 WebAssembly 组件：缺少 vitrine:site/site-api 导出");
+  await app.press("text:知道了");
+  await app.waitFor("id:plugins-page");
+  expect(app.shows("id:inspect-error-dialog")).toBe(false);
+  expect(host.state.plugins).toHaveLength(0);
+
+  // 接口版本过新
+  host.state.pickFile = "C:\\plugins\\bad-api.wasm";
+  await app.press("id:install-plugin");
+  await app.waitFor("id:inspect-error-dialog");
+  texts = joined(app, "id:inspect-error-dialog");
+  expect(texts).toContain("插件接口版本不受支持");
+  expect(texts).toContain("宿主只支持 API v1");
+  await app.press("text:知道了");
+  expect(host.state.plugins).toHaveLength(0);
+  expect(host.state.installCalls).toEqual([]);
+
+  // 取消文件选择：什么都不发生
+  host.state.pickFile = null;
+  await app.press("id:install-plugin");
+  await app.wait(50);
+  expect(app.shows("id:install-dialog")).toBe(false);
+  expect(app.shows("id:inspect-error-dialog")).toBe(false);
+});
+
+test("更新与降级：预览展示已安装版本、版本变化与降级警告", async () => {
+  const host = makeHost({
+    plugins: [fixturePlugin(), fixturePlugin({ id: NEW_SITE_ID, name: "新站点", version: "1.0.0", enabled: true })],
+    pickFile: NEW_PLUGIN_UPDATE_PATH,
+  });
+  const app = await openApp(host);
+  await app.waitFor("id:browse-page");
+  await app.press("id:nav-plugins");
+  await app.waitFor(`id:plugin-${NEW_SITE_ID}`);
+
+  await app.press("id:install-plugin");
+  await app.waitFor("id:install-dialog");
+  let dialog = joined(app, "id:install-dialog");
+  expect(dialog).toContain("更新插件：新站点");
+  expect(dialog).toContain("已安装 v1.0.0，将更新为 v1.1.0。插件数据会保留。");
+  expect(dialog).toContain("版本变化");
+  expect(dialog).toContain("新增媒体主机 cdn.new.fixture.test");
+  expect(app.texts("id:install-confirm")).toContain("更新");
+
+  // 确认更新后版本刷新
+  await app.press("id:install-confirm");
+  await app.waitFor("text:已更新「新站点」v1.1.0");
+  expect(host.state.plugins.find((p) => p.id === NEW_SITE_ID)?.version).toBe("1.1.0");
+  await app.wait(30);
+  expect(app.shows("id:install-dialog")).toBe(false);
+
+  // 降级预览有单独警告与按钮文案
+  host.state.pickFile = "C:\\plugins\\new-site-legacy.wasm";
+  await app.press("id:install-plugin");
+  await app.waitFor("id:install-dialog");
+  dialog = joined(app, "id:install-dialog");
+  expect(dialog).toContain("更新插件：新站点");
+  expect(dialog).toContain("这是一次降级：已安装 v1.1.0，将替换为 v1.0.0。");
+  expect(dialog).toContain("降级为旧版本");
+  expect(app.texts("id:install-confirm")).toContain("降级安装");
+});
+
+// ---------------------------------------------------------------------------
+// 浏览：分类树、游标分页、搜索、空结果与限流重试
+// ---------------------------------------------------------------------------
+
+test("浏览：分类树、游标分页去重、搜索与清除筛选", async () => {
+  const host = makeHost();
+  const app = await openApp(host);
+  await app.waitFor("id:browse-page");
+  await app.waitFor("id:post-p-001");
+  expect(host.state.listCalls[0]).toMatchObject({
+    pluginId: SITE_ID,
+    cursor: null,
+    limit: 15,
+    query: null,
+    category: null,
+  });
+  expect(host.state.listCalls[0].seen).toEqual([]);
+
+  // 分类树：section 是分组标签不是按钮；分类/标签是带计数的可点条目
+  expect(app.shows(`id:cat-${SITE_ID}-sec-city`)).toBe(false);
+  expect(app.shows(`id:cat-${SITE_ID}-cat-night`)).toBe(true);
+  expect(app.shows(`id:cat-${SITE_ID}-cat-street`)).toBe(true);
+  expect(joined(app, `id:cat-${SITE_ID}-cat-night`)).toContain("夜景");
+  expect(joined(app, `id:cat-${SITE_ID}-cat-night`)).toContain("8");
+
+  // 第一页 15 条，还有下一页
+  expect(app.shows("id:post-p-001")).toBe(true);
+  expect(app.shows("id:post-p-015")).toBe(true);
+  expect(app.shows("id:post-p-016")).toBe(false);
+  expect(app.texts()).toContain("加载更多");
+
+  // 滚动到底触发加载更多；模拟“边界重复”的插件返回应按 id 去重
+  await app.scroll("id:browse-scroll", 4200);
+  await app.waitFor("text:已经到底了 · 共 18 篇");
+  expect(host.state.listCalls.length).toBeGreaterThanOrEqual(2);
+  const second = host.state.listCalls[1];
+  expect(second.cursor).toBe("cursor-15");
+  expect(second.seen).toEqual(["cursor-15"]);
+  expect(second.limit).toBe(15);
+  await app.waitFor("id:post-p-018");
+  expect(app.count("id:post-p-015")).toBe(1);
+  expect(app.shows("id:post-p-016")).toBe(true);
+
+  // 按分类筛选：只保留“夜景”（9 篇）
+  await app.press(`id:cat-${SITE_ID}-cat-night`);
+  await app.waitFor("text:已经到底了 · 共 8 篇");
+  expect(host.state.listCalls[host.state.listCalls.length - 1].category).toBe("cat-night");
+  expect(host.state.listCalls[host.state.listCalls.length - 1].cursor).toBeNull();
+  expect(app.shows("id:post-p-002")).toBe(false);
+  expect(app.shows("id:post-p-001")).toBe(true);
+  expect(joined(app)).toContain("分类：夜景");
+
+  // 搜索（320ms 防抖后再请求）：在“夜景”分类内搜“城市”只剩“城市夜景”一篇
+  await app.type("id:browse-search", "城市");
+  await app.wait(420);
+  await app.waitFor("text:搜索：城市");
+  const searchCall = host.state.listCalls[host.state.listCalls.length - 1];
+  expect(searchCall.query).toBe("城市");
+  expect(searchCall.category).toBe("cat-night"); // 分类 + 搜索可组合
+  await app.waitFor("id:post-p-001");
+  expect(app.shows("id:post-p-003")).toBe(false);
+  expect(joined(app)).toContain("分类：夜景");
+
+  // 清除全部筛选
+  await app.press("text:清除全部");
+  await app.wait(400);
+  const cleared = host.state.listCalls[host.state.listCalls.length - 1];
+  expect(cleared.query).toBe(null);
+  expect(cleared.category).toBe(null);
+  await app.waitFor("id:post-p-001");
+  expect(host.state.listCalls[host.state.listCalls.length - 1].cursor).toBeNull();
+
+  // 空结果：搜索不存在的内容 → 空态 + 清除筛选按钮
+  await app.type("id:browse-search", "不存在的关键词");
+  await app.wait(420);
+  await app.waitFor("text:没有匹配的图集");
+  expect(joined(app)).toContain("换一个关键词试试");
+  await app.press("text:清除筛选");
+  await app.wait(100);
+  await app.waitFor("id:post-p-001");
+  expect(app.value("id:browse-search")).toBe("");
+});
+
+test("浏览：限流错误展示等待建议，重试恢复", async () => {
+  const host = makeHost();
+  const app = await openApp(host);
+  await app.waitFor("id:post-p-001");
+
+  host.state.failList = { code: "rate-limited", message: "站点限流", retryAfterMs: 30000 };
+  await app.press("id:browse-refresh");
+  await app.waitFor("text:列表加载失败");
+  const text = joined(app);
+  expect(text).toContain("请求过于频繁，站点限制了访问速度");
+  expect(text).toContain("站点限流");
+  expect(text).toContain("建议等待约 30 秒后重试");
+
+  // 限流只触发一次，重试后恢复
+  await app.press("text:重试");
+  await app.waitFor("id:post-p-001");
+  expect(app.shows("text:列表加载失败")).toBe(false);
+});
+
+// ---------------------------------------------------------------------------
+// 详情、灯箱、密码帖、视频
+// ---------------------------------------------------------------------------
+
+test("详情与灯箱：媒体展示、缩放切换、键盘导航与 Esc 关闭", async () => {
+  const host = makeHost();
+  const app = await openApp(host);
+  await app.waitFor("id:post-p-001");
+
+  await app.press("id:post-p-001");
+  await app.waitFor("id:detail-page");
+  await app.waitFor("id:media-open-0");
+  let detail = joined(app, "id:detail-page");
+  expect(detail).toContain("城市夜景");
+  expect(detail).toContain("夜晚的城市灯光");
+  expect(detail).toContain("共 4 个媒体");
+  expect(detail).toContain("整帖 ZIP（网盘链接）");
+  expect(detail).toContain("解压密码：vitrine");
+  expect(detail).toContain("作者主页");
+  expect(app.shows("id:video-3")).toBe(true);
+  expect(app.shows("id:media-download-2")).toBe(true);
+  expect(app.shows("id:download-album")).toBe(true);
+  expect(app.shows("id:download-option-0")).toBe(true);
+  expect(app.shows("id:download-option-1")).toBe(true);
+
+  // 打开灯箱
+  await app.press("id:media-open-0");
+  await app.waitFor("id:viewer");
+  expect(app.shows("id:viewer-image")).toBe(true);
+  expect(joined(app)).toContain("1 / 4");
+  expect(app.texts("id:viewer-zoom-label")).toEqual(["100%"]);
+
+  // 缩放
+  await app.press("id:viewer-zoom-in");
+  expect(app.texts("id:viewer-zoom-label")).toEqual(["125%"]);
+  await app.press("id:viewer-actual");
+  expect(app.texts("id:viewer-zoom-label")).toEqual(["100%"]);
+  await app.press("id:viewer-zoom-out");
+  expect(app.texts("id:viewer-zoom-label")).toEqual(["80%"]);
+  await app.press("id:viewer-fit");
+  expect(app.texts("id:viewer-zoom-label")).toEqual(["100%"]);
+
+  // 切换媒体：第 4 项是视频，不显示图片缩放按钮
+  await app.press("id:viewer-next");
+  expect(joined(app)).toContain("2 / 4");
+  await app.press("id:viewer-next");
+  await app.press("id:viewer-next");
+  expect(joined(app)).toContain("4 / 4");
+  await app.waitFor("id:viewer-video");
+  expect(app.shows("id:viewer-image")).toBe(false);
+  expect(app.shows("id:viewer-zoom-in")).toBe(false);
+  expect(app.shows("id:viewer-fit")).toBe(false);
+
+  // 键盘导航
+  await app.keyboard.press("arrowleft");
+  expect(joined(app)).toContain("3 / 4");
+  expect(app.shows("id:viewer-image")).toBe(true);
+  await app.keyboard.press("arrowright");
+  expect(joined(app)).toContain("4 / 4");
+  await app.keyboard.press("arrowleft");
+  await app.keyboard.press("escape");
+  await app.wait(30);
+  expect(app.shows("id:viewer")).toBe(false);
+  expect(app.shows("id:detail-page")).toBe(true);
+
+  // 返回列表
+  await app.press("id:detail-back");
+  await app.wait(30);
+  expect(app.shows("id:detail-page")).toBe(false);
+  expect(app.shows("id:browse-page")).toBe(true);
+});
+
+test("密码帖：错误密码提示并保留输入，正确密码解锁正文与媒体", async () => {
+  const host = makeHost();
+  const app = await openApp(host);
+  await app.waitFor("id:post-p-003");
+
+  await app.press("id:post-p-003");
+  await app.waitFor("id:unlock-dialog");
+  let dialog = joined(app, "id:unlock-dialog");
+  expect(dialog).toContain("巷尾的灯");
+  expect(dialog).toContain("需要访问密码才能查看媒体与下载项");
+
+  // 错误密码
+  await app.type("id:unlock-input", "wrong-pass");
+  await app.press("id:unlock-submit");
+  await app.wait(50);
+  dialog = joined(app, "id:unlock-dialog");
+  expect(dialog).toContain("密码错误或无权访问");
+  expect(dialog).toContain("密码不正确，请再试一次");
+  expect(app.shows("id:unlock-dialog")).toBe(true);
+  expect(app.value("id:unlock-input")).toBe("wrong-pass");
+
+  // 正确密码
+  await app.clear("id:unlock-input");
+  await app.type("id:unlock-input", "vitrine");
+  await app.press("id:unlock-submit");
+  await app.waitFor("text:已解锁");
+  await app.wait(30);
+  expect(app.shows("id:unlock-dialog")).toBe(false);
+  await app.waitFor("id:detail-page");
+  const detail = joined(app, "id:detail-page");
+  expect(detail).toContain("巷尾的灯 解锁后的正文内容。");
+  expect(detail).toContain("共 2 个媒体");
+  expect(app.shows("id:media-open-0")).toBe(true);
+});
+
+test("视频详情：播放/暂停、进度与音量控件就位，无媒体帖给出说明", async () => {
+  const host = makeHost();
+  const app = await openApp(host);
+  await app.waitFor("id:post-p-004");
+
+  await app.press("id:post-p-004");
+  await app.waitFor("id:detail-page");
+  await app.waitFor("id:video-0");
+  expect(app.shows("id:video-0-play")).toBe(true);
+  expect(app.shows("id:video-0-seek")).toBe(true);
+  expect(app.shows("id:video-0-mute")).toBe(true);
+  expect(app.shows("id:video-0-volume")).toBe(true);
+  expect(app.shows("label:播放视频")).toBe(true);
+  expect(joined(app, "id:detail-page")).toContain("原始视频");
+
+  // 切换播放/暂停
+  await app.press("id:video-0-play");
+  await app.wait(30);
+  expect(app.shows("label:暂停视频")).toBe(true);
+  await app.press("id:video-0-play");
+  await app.wait(30);
+  expect(app.shows("label:播放视频")).toBe(true);
+
+  // 静音切换
+  await app.press("id:video-0-mute");
+  await app.wait(30);
+  expect(app.shows("label:取消静音")).toBe(true);
+
+  // 无媒体帖
+  await app.press("id:detail-back");
+  await app.waitFor("id:post-p-013");
+  await app.press("id:post-p-013");
+  await app.waitFor("id:detail-page");
+  expect(app.shows("label:下载图集 (ZIP)")).toBe(false);
+  expect(joined(app, "id:detail-page")).toContain("这个帖子没有媒体，也没有下载项。");
+  expect(joined(app, "id:detail-page")).toContain("该帖子没有可展示的媒体。");
+});
+
+test("详情加载失败：not-found 给出错误页并可返回列表", async () => {
+  const host = makeHost();
+  const app = await openApp(host);
+  await app.waitFor("id:post-p-002");
+  host.state.failDetail = { code: "not-found", message: "帖子不存在或已被删除" };
+  await app.press("id:post-p-002");
+  await app.waitFor("text:详情加载失败");
+  const text = joined(app, "id:detail-page");
+  expect(text).toContain("内容不存在");
+  expect(text).toContain("帖子不存在或已被删除");
+  await app.press("id:detail-back");
+  await app.wait(30);
+  expect(app.shows("id:detail-page")).toBe(false);
+  expect(app.shows("id:browse-page")).toBe(true);
+});
+
+// ---------------------------------------------------------------------------
+// 下载闭环
+// ---------------------------------------------------------------------------
+
+test("下载闭环：媒体/图集/网盘链接入队，轮询推进，完成后提示并带解压密码操作", async () => {
+  const host = makeHost();
+  const app = await openApp(host);
+  await app.waitFor("id:post-p-001");
+  await app.press("id:post-p-001");
+  await app.waitFor("id:media-download-0");
+
+  // 1) 单张媒体
+  await app.press("id:media-download-0");
+  await app.waitFor("text:已加入下载队列");
+  expect(host.state.tasks).toHaveLength(1);
+  expect(host.state.tasks[0]).toMatchObject({ kind: "single", postId: "p-001", status: "queued" });
+  // 侧栏“下载中心”徽标显示进行中数量
+  expect(joined(app, "id:nav-downloads")).toContain("1");
+
+  // 2) 整帖 ZIP
+  await app.press("id:download-album");
+  await app.waitFor("text:已加入下载队列：图集打包为 ZIP");
+  expect(host.state.tasks[1]).toMatchObject({ kind: "album", postId: "p-001" });
+  expect(host.state.tasks[1].title).toBe("城市夜景.zip");
+
+  // 3) 网盘下载项（非直链，带解压密码）
+  await app.press("id:download-option-0");
+  await app.waitFor("text:已加入下载队列：整帖 ZIP（网盘链接）");
+  expect(host.state.tasks[2]).toMatchObject({ kind: "external", password: "vitrine" });
+  const opt = JSON.parse(host.state.enqueueExternalOptions[0]) as Record<string, string>;
+  expect(opt.url).toBe("https://pan.fixture.test/s/city-night");
+  expect(opt.password).toBe("vitrine");
+  expect(opt.filename).toBe("城市夜景.zip");
+
+  // 4) 直链下载项
+  await app.press("id:download-option-1");
+  await app.waitFor("text:已加入下载队列：直链 ZIP");
+  expect(host.state.tasks[3]).toMatchObject({ kind: "external", password: null });
+  await app.wait(30);
+
+  // 打开下载中心
+  await app.press("id:nav-downloads");
+  await app.waitFor("id:downloads-page");
+  const ids = host.state.tasks.map((t) => t.id);
+  for (const id of ids) await app.waitFor(`id:task-${id}`);
+  expect(joined(app, "id:downloads-page")).toContain("共 4 个任务");
+  // 外部任务的解压密码直接展示
+  expect(joined(app, `id:task-${ids[2]}`)).toContain("解压密码：vitrine");
+
+  // 任务推进：轮询 500ms 后更新进度
+  setTask(host.state, ids[0], {
+    status: "running",
+    progress: 62,
+    bytesDone: 12000,
+    bytesTotal: 20480,
+    speedBps: 4096,
+  });
+  await app.wait(560);
+  await app.waitFor("text:62%");
+  const row = joined(app, `id:task-${ids[0]}`);
+  expect(row).toContain("下载中");
+  expect(row).toContain("11.7 KB / 20.0 KB");
+
+  // 完成：toast 带「复制密码」操作（有解压密码的任务）
+  setTask(host.state, ids[2], {
+    status: "done",
+    progress: 100,
+    filePath: "C:\\Users\\mock\\Downloads\\Vitrine\\城市夜景.zip",
+  });
+  await app.wait(560);
+  await app.waitFor("text:下载完成：整帖 ZIP（网盘链接）（解压密码：vitrine）");
+  const toastText = joined(app);
+  expect(toastText).toContain("解压密码：vitrine");
+  await app.press("text:复制密码");
+  await app.wait(30);
+  expect(app.clipboard()).toBe("vitrine");
+
+  // 已完成任务可打开所在文件夹
+  await app.press(`id:task-open-${ids[2]}`);
+  await app.wait(30);
+  expect(host.state.openedTasks).toContain(ids[2]);
+  expect(joined(app, `id:task-${ids[2]}`)).toContain("已完成");
+
+  // 取消排队任务
+  await app.press(`id:task-cancel-${ids[1]}`);
+  await app.wait(50);
+  expect(host.state.tasks[1].status).toBe("cancelled");
+  expect(joined(app, `id:task-${ids[1]}`)).toContain("已取消");
+
+  // 重试已取消任务
+  await app.press(`id:task-retry-${ids[1]}`);
+  await app.wait(50);
+  expect(host.state.tasks[1].status).toBe("queued");
+  expect(joined(app, `id:task-${ids[1]}`)).toContain("排队中");
+
+  // 失败任务：toast 含错误原因，可重试
+  setTask(host.state, ids[3], { status: "failed", error: "网络中断，请检查代理设置" });
+  await app.wait(560);
+  await app.waitFor("text:下载失败：直链 ZIP：网络中断，请检查代理设置");
+  expect(joined(app)).toContain("网络中断，请检查代理设置");
+  const failedRow = joined(app, `id:task-${ids[3]}`);
+  expect(failedRow).toContain("失败");
+  expect(app.shows(`id:task-retry-${ids[3]}`)).toBe(true);
+});
+
+test("下载中心：空态与打开下载目录按钮", async () => {
+  const host = makeHost();
+  const app = await openApp(host);
+  await app.waitFor("id:browse-page");
+  await app.press("id:nav-downloads");
+  await app.waitFor("id:downloads-page");
+  expect(app.shows("text:暂无下载任务")).toBe(true);
+  expect(app.texts("id:nav-downloads")).not.toContain("1");
+  await app.press("text:打开下载目录");
+  await app.wait(30);
+  expect(host.state.openDownloadDirCalls).toBe(1);
+});
+
+// ---------------------------------------------------------------------------
+// 插件管理
+// ---------------------------------------------------------------------------
+
+test("插件管理：权限摘要、停用/启用、日志与卸载确认", async () => {
+  const host = makeHost({
+    plugins: [fixturePlugin(), fixturePlugin({ id: "second.site", name: "第二站点", enabled: true })],
+  });
+  const app = await openApp(host);
+  await app.waitFor(`id:site-${SITE_ID}`);
+  expect(app.shows("id:site-second.site")).toBe(true);
+
+  await app.press("id:nav-plugins");
+  await app.waitFor(`id:plugin-${SITE_ID}`);
+  let card = joined(app, `id:plugin-${SITE_ID}`);
+  expect(card).toContain("示例站点");
+  expect(card).toContain("v0.1.0");
+  expect(card).toContain("已启用");
+  expect(card).toContain("本地演示用的示例图集站点");
+  expect(card).toContain("数据请求域名");
+  expect(card).toContain("127.0.0.1:8123");
+  expect(card).toContain("媒体 Referer");
+  expect(card).toContain("不启用");
+  expect(card).toContain("每插件");
+  expect(card).toContain("安装于 2025-12-29");
+  expect(card).toContain("sha256 abcdef012345");
+  for (const feature of ["搜索", "分类", "密码帖", "附加下载"]) {
+    expect(card).toContain(feature);
+  }
+
+  // 停用：侧栏站点消失，活动站点回退到另一个站点
+  await app.press(`id:plugin-switch-${SITE_ID}`);
+  await app.waitFor("text:已停用「示例站点」");
+  expect(host.state.plugins.find((p) => p.id === SITE_ID)?.enabled).toBe(false);
+  await app.wait(30);
+  expect(app.shows(`id:site-${SITE_ID}`)).toBe(false);
+  card = joined(app, `id:plugin-${SITE_ID}`);
+  expect(card).toContain("已停用");
+
+  // 启用：站点回到侧栏
+  await app.press(`id:plugin-switch-${SITE_ID}`);
+  await app.waitFor("text:已启用「示例站点」");
+  expect(host.state.plugins.find((p) => p.id === SITE_ID)?.enabled).toBe(true);
+  await app.waitFor(`id:site-${SITE_ID}`);
+
+  // 查看日志
+  await app.press(`id:plugin-logs-${SITE_ID}`);
+  await app.waitFor("id:logs-dialog");
+  const logs = joined(app, "id:logs-dialog");
+  expect(logs).toContain("插件日志：示例站点");
+  expect(logs).toContain("插件已启用，开始后台调度");
+  expect(logs).toContain("list-posts 第 2 页响应较慢（820ms）");
+
+  // 复制日志
+  await app.press("id:logs-copy");
+  await app.wait(30);
+  expect(app.clipboard()).toContain("插件已启用，开始后台调度");
+
+  // 清空日志
+  await app.press("id:logs-clear");
+  await app.waitFor("text:日志已清空");
+  expect(host.state.logs[SITE_ID]).toEqual([]);
+  expect(joined(app, "id:logs-dialog")).toContain("暂无日志。插件被调用、请求网络或出错时会记录在这里。");
+  await app.press("text:关闭");
+  await app.wait(30);
+  expect(app.shows("id:logs-dialog")).toBe(false);
+
+  // 卸载：需要二次确认
+  app.onDialog((d) => {
+    expect(d.title).toContain("卸载「示例站点」");
+    expect(d.buttons).toContain("取消");
+    return "卸载";
+  });
+  await app.press(`id:plugin-uninstall-${SITE_ID}`);
+  await app.waitFor("text:已卸载「示例站点」");
+  expect(host.state.uninstallCalls).toEqual([SITE_ID]);
+  expect(host.state.plugins.map((p) => p.id)).toEqual(["second.site"]);
+  await app.wait(30);
+  expect(app.shows(`id:site-${SITE_ID}`)).toBe(false);
+  expect(app.shows(`id:plugin-${SITE_ID}`)).toBe(false);
+  expect(app.shows("id:plugin-second.site")).toBe(true);
+});
+
+test("插件管理：取消卸载不会删除插件", async () => {
+  const host = makeHost();
+  const app = await openApp(host);
+  await app.waitFor("id:browse-page");
+  await app.press("id:nav-plugins");
+  await app.waitFor(`id:plugin-${SITE_ID}`);
+  app.onDialog(() => "取消");
+  await app.press(`id:plugin-uninstall-${SITE_ID}`);
+  await app.wait(60);
+  expect(host.state.uninstallCalls).toEqual([]);
+  expect(host.state.plugins).toHaveLength(1);
+  expect(app.shows(`id:plugin-${SITE_ID}`)).toBe(true);
+});
+
+// ---------------------------------------------------------------------------
+// 设置
+// ---------------------------------------------------------------------------
+
+/** 推进时钟让 toast 自然消失，避免遮挡下方控件的点击（手动时钟下真实耗时≈0）。 */
+async function clearToasts(app: App): Promise<void> {
+  await app.wait(7600);
+  await app.wait(60);
+}
+
+test("设置：下载目录、并发数、代理校验、主题切换、缓存清理、诊断与外链", async () => {
+  const host = makeHost({ pickFolder: "D:\\VitrineDownloads" });
+  const app = await openApp(host);
+  await app.waitFor("id:browse-page");
+  await app.press("id:nav-settings");
+  await app.waitFor("id:settings-page");
+
+  let page = joined(app, "id:settings-page");
+  expect(page).toContain("更改会立即生效并保存到本地数据目录");
+  expect(page).toContain("C:\\Users\\mock\\Downloads\\Vitrine");
+
+  // 下载目录
+  await app.press("id:settings-choose-dir");
+  await app.waitFor("text:下载目录已更新");
+  expect(host.state.settings.downloadDir).toBe("D:\\VitrineDownloads");
+  expect(joined(app, "id:settings-page")).toContain("D:\\VitrineDownloads");
+  await clearToasts(app);
+
+  // 打开下载目录
+  await app.press("id:settings-open-dir");
+  await app.wait(30);
+  expect(host.state.openDownloadDirCalls).toBe(1);
+
+  // 同时下载数：默认 3 → 选 2 个
+  expect(joined(app, "id:settings-concurrency")).toContain("3 个");
+  await app.press("id:settings-concurrency");
+  await app.wait(60);
+  await app.press("text:2 个");
+  await app.waitFor("text:同时下载数已设为 2");
+  expect(host.state.settings.downloadConcurrency).toBe(2);
+  await clearToasts(app);
+
+  // 代理：无效地址禁用保存并提示格式
+  await app.type("id:settings-proxy-url", "not-a-url");
+  await app.wait(30);
+  expect(joined(app, "id:settings-page")).toContain("格式应为 http://host:port 或 socks5://host:port");
+  expect(app.enabled("id:settings-proxy-save")).toBe(false);
+  await app.clear("id:settings-proxy-url");
+  await app.type("id:settings-proxy-url", "http://127.0.0.1:7890");
+  await app.wait(30);
+  expect(app.enabled("id:settings-proxy-save")).toBe(true);
+  await app.press("id:settings-proxy-save");
+  await app.waitFor("text:代理地址已保存");
+  expect(host.state.settings.proxyUrl).toBe("http://127.0.0.1:7890");
+  await clearToasts(app);
+
+  // 自定义模式（带地址）
+  await app.press("id:settings-proxy-mode-custom");
+  await app.waitFor("text:已启用自定义代理");
+  expect(host.state.settings.proxyMode).toBe("custom");
+  expect(joined(app, "id:settings-page")).toContain("当前生效：自定义代理");
+  await clearToasts(app);
+
+  // 切到直连模式
+  await app.press("id:settings-proxy-mode-direct");
+  await app.waitFor("text:已切换为不使用代理");
+  expect(host.state.settings.proxyMode).toBe("direct");
+  await clearToasts(app);
+
+  // 主题：深色立即生效并保存
+  await app.press("id:settings-theme-dark");
+  await app.waitFor("text:主题已切换为「深色」");
+  expect(host.state.settings.theme).toBe("dark");
+  await clearToasts(app);
+  // 回到浅色
+  await app.press("id:settings-theme-light");
+  await app.waitFor("text:主题已切换为「浅色」");
+  expect(host.state.settings.theme).toBe("light");
+  await clearToasts(app);
+
+  // 缓存统计与清理
+  await app.waitFor("text:12 个文件 · 占总上限 0%");
+  const usage = joined(app, "id:settings-cache-usage");
+  expect(usage).toContain("8.00 MB / 2.00 GB");
+  await app.press("id:settings-clear-cache");
+  await app.waitFor("text:媒体缓存已清空");
+  expect(host.state.cacheCleared).toBe(1);
+  await app.waitFor("id:settings-cache-usage");
+  await app.wait(50);
+  expect(joined(app, "id:settings-cache-usage")).toContain("0 B / 2.00 GB");
+  await clearToasts(app);
+
+  // 缓存上限修改 → 刷新统计后显示新上限
+  await app.press("id:settings-cache-limit");
+  await app.wait(60);
+  await app.press("text:8 GB");
+  await app.waitFor("text:缓存上限已更新");
+  expect(host.state.settings.cacheLimitBytes).toBe(8 * 1024 * 1024 * 1024);
+  await app.wait(50);
+  expect(joined(app, "id:settings-cache-usage")).toContain("/ 8.00 GB");
+  await clearToasts(app);
+
+  // 数据目录与诊断
+  await app.press("id:settings-open-data");
+  await app.wait(30);
+  expect(host.state.openDataDirCalls).toBe(1);
+  page = joined(app, "id:settings-page");
+  expect(page).toContain("C:\\Users\\mock\\AppData\\Vitrine");
+  expect(page).toContain("运行中的插件实例：1");
+  expect(page).toContain("宿主状态正常");
+
+  // 关于：版本与外链
+  expect(page).toContain("v0.1.0");
+  await app.press("id:settings-repo");
+  await app.wait(50);
+  expect(app.openedUrls()).toContain("https://github.com/tiramission/vitrine");
+  await app.press("id:settings-spec");
+  await app.wait(50);
+  expect(app.openedUrls().length).toBe(2);
+  expect(app.openedUrls()[1]).toContain("plugin-spec");
+
+  // 设置已逐次写入宿主
+  expect(host.state.settingsSaves.length).toBeGreaterThanOrEqual(6);
+});
+
+test("设置：保存失败时提示错误并保留旧值", async () => {
+  const host = makeHost();
+  const app = await openApp(host);
+  await app.waitFor("id:browse-page");
+  await app.press("id:nav-settings");
+  await app.waitFor("id:settings-page");
+  host.state.failSettingsSave = "磁盘只读，无法写入设置";
+  await app.press("id:settings-theme-dark");
+  await app.waitFor("text:保存设置失败：磁盘只读，无法写入设置");
+  expect(joined(app)).toContain("磁盘只读，无法写入设置");
+  expect(host.state.settings.theme).toBe("system");
+});
+
+test("组件总览页可打开并返回设置", async () => {
+  const host = makeHost();
+  const app = await openApp(host);
+  await app.waitFor("id:browse-page");
+  await app.press("id:nav-settings");
+  await app.waitFor("id:settings-page");
+  await app.press("id:settings-open-gallery");
+  await app.waitFor("id:gallery-page");
+  expect(joined(app)).toContain("组件总览");
+  await app.press("id:gallery-back");
+  await app.waitFor("id:settings-page");
 });
