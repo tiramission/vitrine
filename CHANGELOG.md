@@ -16,7 +16,7 @@
 
 - **CI 合理拆分**：`.github/workflows/ci.yml` 只保留 `check` 与 `test`（PR / main，文档、官网、截图改动不触发）；新增 `.github/workflows/release.yml` 承担 tag 的 `package-windows` / `package-android` / `release`，并支持 `workflow_dispatch` 手动触发打包验证
 - **CI 提速与 Action 更新**：
-  - `nsh test` 与打包 job 用 `actions/cache@v6` 缓存 NSH 0.12 真正的 rustc 内容寻址缓存 `~/.nsh/cache/rustc`（替换此前无效的 `target/runner`、`.nsh/rust/.built` 路径），Windows 与 Android 分键并保留 restore key
+  - `nsh test` 与打包 job 用 `actions/cache@v6` 缓存 NSH 0.12 真正的 rustc 内容寻址缓存 `~/.nsh/cache/rustc`（替换此前无效的 `target/runner`、`.nsh/rust/.built` 路径），测试、Windows 打包、Android 打包各自独立键并保留 restore key，发布打包可复用自身缓存
   - Windows 打包一次 `nsh package --target windows --format msix` 同时产出便携 zip、安装器、带版本号更新归档与 MSIX
   - Android SDK 改用 `android-actions/setup-android@v4`，证书/keystore 解码改用 `timheuer/base64-to-file@v2`，Release 发布改用 `softprops/action-gh-release@v3`，发布说明提取使用 `actions/github-script@v9`；全部 action 保持最新主版本，移除手写长脚本
 
