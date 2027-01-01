@@ -47,8 +47,8 @@
 
 1. 从 [Releases v0.3.1](https://github.com/tiramission/vitrine/releases/tag/v0.3.1) 下载：
    - `Vitrine-setup.exe` 安装包，或 `Vitrine.zip` 便携包解压后运行 `Vitrine/Vitrine.exe`；
-   - `Vitrine.msix`：MSIX 包（适合提交 Microsoft Store，或在配置受信任证书后侧载；未签名 MSIX 不能直接在普通桌面安装）。
-   - 安装包、便携包与未签名 MSIX 未做商业代码签名：首次运行若出现 SmartScreen 提示，选择“更多信息 → 仍要运行”。
+   - `Vitrine.msix`：自签名 MSIX 包，适合 Windows 侧载安装或企业内分发。首次安装前需信任随 Release 提供的公开证书 `Vitrine-msix-sign.cer`（管理员 PowerShell 运行 `scripts/install-msix-cert.ps1`，或双击证书安装到“本地计算机 → 受信任人”），再双击 `Vitrine.msix` 安装。
+   - `Vitrine-setup.exe` / `Vitrine.zip` 未做商业代码签名，首次运行若出现 SmartScreen 提示，选择“更多信息 → 仍要运行”；MSIX 使用项目自签名证书签名，签名主体为 `CN=Vitrine`。
    - 运行需要 Windows 10 1809+ x64。安装版与便携版均支持应用内自更新（设置 → 关于与更新）。
 2. 首次启动是空画廊。在 **插件管理 → 安装插件…**（或空画廊引导按钮）选择 `.wasm` 文件，核对清单与权限后确认安装（安装过程有「校验 → 写入 → 完成」分阶段进度）。
 3. 试用示例：下载仓库里的 [`examples/dist/fixture.wasm`](examples/dist/fixture.wasm)，并启动随仓库提供的示例站点（需要 Python 3）：
@@ -129,7 +129,7 @@ cargo clippy --manifest-path ext/vitrine-native/Cargo.toml --all-targets -- -D w
 cargo test --manifest-path ext/vitrine-native/Cargo.toml
 
 nsh package --target windows   # 产出 .nsh/out/Vitrine/、Vitrine.zip、Vitrine-setup.exe 与带版本号的更新归档
-nsh package --target windows --format msix   # 另产出 .nsh/out/Vitrine.msix（可选 --sign cert.pfx，密码在 NSH_WINDOWS_CERT_PASSWORD）
+nsh package --target windows --format msix --sign cert.pfx   # 产出并签名 .nsh/out/Vitrine.msix（密码在 NSH_WINDOWS_CERT_PASSWORD；证书 Subject 需为 CN=Vitrine）
 nsh package --target android --abi arm64-v8a   # 产出 .nsh/out/Vitrine.apk（需 Android SDK/NDK/JDK 与 Rust aarch64-linux-android 目标）
 nsh update-manifest .nsh/out/Vitrine-*-windows-*.zip .nsh/out/Vitrine-*-android-*.apk \
   --notes CHANGELOG.md --key keys/update.secret \
@@ -141,7 +141,7 @@ Android 打包前置（本机或 CI）：NSH `nsh component add android android-
 > CI 拆分为两条流水线：
 >
 > - `.github/workflows/ci.yml`（PR / main 质量门禁，文档、官网、截图变动不触发）：`check`（fmt / clippy / `nsh check` / `nsh build`）与 `test`（`nsh test`，含 Rust 单测/e2e 与 TSX 无头测试）并行；`test` 用 `actions/cache@v6` 缓存 NSH 0.12 的 `~/.nsh/cache/rustc`。
-> - `.github/workflows/release.yml`（`v*` 标签，或 `workflow_dispatch` 手动仅打包验证）：`package-windows` 与 `package-android` 并行，再 `release` 汇总。Windows job 一次 `nsh package --target windows --format msix` 产出便携包、安装器、带版本号更新归档与 MSIX（配置 `WINDOWS_CERT_*` 时签名）；Android job 用 `native-shell/setup-nsh@v1`（`components: android, android-link-kit`）、`actions/setup-java@v6`、`android-actions/setup-android@v4` 安装 SDK/NDK，用 `timheuer/base64-to-file@v2` 解码 keystore 后 `nsh package --target android --abi arm64-v8a`（配置 `ANDROID_KEYSTORE_*` 时用发布密钥签名）。
+> - `.github/workflows/release.yml`（`v*` 标签，或 `workflow_dispatch` 手动仅打包验证）：`package-windows` 与 `package-android` 并行，再 `release` 汇总。Windows job 一次 `nsh package --target windows --format msix --sign` 产出便携包、安装器、带版本号更新归档与自签名 MSIX，并校验签名主体为 `CN=Vitrine`；Android job 用 `native-shell/setup-nsh@v1`（`components: android, android-link-kit`）、`actions/setup-java@v6`、`android-actions/setup-android@v4` 安装 SDK/NDK，用 `timheuer/base64-to-file@v2` 解码 keystore 后 `nsh package --target android --abi arm64-v8a`（配置 `ANDROID_KEYSTORE_*` 时用发布密钥签名）。
 > - `release` job 用 `actions/github-script@v9` 从 `CHANGELOG.md` 只提取当前 tag 的版本章节写入 `release-notes.md`，`nsh update-manifest` 用它生成并签名 `latest.json` / `latest.json.sig`，再由 `softprops/action-gh-release@v3` 发布（Release 正文与更新说明都只含当前版本）。
 > - 缓存：`Swatinem/rust-cache@v2` 缓存 `vitrine-native` Cargo target，`actions/cache@v6` 缓存 `~/.nsh/cache/rustc`（测试、Windows 打包、Android 打包各自独立键，键含 NSH 版本与锁文件哈希）；打包 job 用 `CARGO_PROFILE_RUNNER_LTO=thin`、`CARGO_PROFILE_RUNNER_CODEGEN_UNITS=16` 覆盖 runner 的 fat LTO 配置，测试与检查关闭调试符号（`CARGO_PROFILE_DEV_DEBUG=0`）。所有 action 保持最新主版本。
 >
@@ -150,7 +150,7 @@ Android 打包前置（本机或 CI）：NSH `nsh component add android android-
 > **发布所需 GitHub Secrets**：
 > - `UPDATE_SECRET`（必需）：`nsh keygen keys/update` 生成的更新私钥内容，与 `nsh.json` 的 `updater.publicKey` 配对；
 > - `ANDROID_KEYSTORE_BASE64`、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS`（推荐）：固定 Android 发布签名密钥（PKCS12/JKS 的 Base64），未配置时回退 debug key；
-> - `WINDOWS_CERT_PFX_BASE64`、`WINDOWS_CERT_PASSWORD`（可选）：MSIX 代码签名证书的 PKCS#12 与密码，证书 Subject 需与 `nsh.json` 的 `windows.publisher` 一致；未配置时产出未签名 MSIX。
+> - `WINDOWS_CERT_PFX_BASE64`、`WINDOWS_CERT_PASSWORD`（必需）：MSIX 自签名代码签名证书（Subject `CN=Vitrine`）的 PKCS#12 Base64 与密码；缺失时 Windows 打包 job 直接失败，不再产出未签名 MSIX。仓库仅提交公开证书 `keys/vitrine-msix-sign.cer`，Release 同时附带 `Vitrine-msix-sign.cer`。
 >
 > 本地密钥备份位于已忽略的 `vitrine-keys/` 目录；任何私钥文件都不要提交到仓库。
 
@@ -186,7 +186,7 @@ python scripts/gen_fixture_site.py  # 生成 examples/fixture-site/posts.json �
 | 3 | 桌面端不用原生标题栏 | `nsh.json` `window.titleBar.style = "hidden"` + `AppTitleBar`；TSX 测试断言标题栏与路由上下文；`DESIGN.md` §10 |
 | 4 | 图集下载链接前移 | `DetailPage` 下载区位于标题/摘要之后、正文与媒体之前；TSX 测试断言节点顺序 |
 | 5 | 应用内自更新 | `src/update.ts` 状态机 + `UpdatePanel` + 侧栏提示；TSX 测试覆盖静默发现、下载进度、退出时安装、立即安装、已是最新、失败重试与移动端流程；CI 生成并签名 `latest.json` |
-| 6 | MSIX 打包 | `package-windows` 产出 `Vitrine.msix` 并随 Release 发布（可选证书签名） |
+| 6 | MSIX 打包 | `package-windows` 产出并自签名的 `Vitrine.msix` 随 Release 发布（附公开证书 `Vitrine-msix-sign.cer`；配置 `WINDOWS_CERT_*` 后强制签名并校验） |
 | 7 | 产品官网 | `website/index.html` 部署到 <https://tiramission.github.io/vitrine/>（Pages workflow） |
 | 8 | 隐私与文档 | `PRIVACY.md`、`CHANGELOG.md` v0.3.0、`DESIGN.md` v0.3.0 动效清单、`docs/PRD.md` §17、README |
 

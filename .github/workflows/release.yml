@@ -29,7 +29,7 @@ env:
 
 jobs:
   # ---------------------------------------------------------------------------
-  # Windows 打包：安装包 / 便携 zip / 带版本号的更新归档 / MSIX（配置证书时签名）
+  # Windows 打包：安装包 / 便携 zip / 带版本号的更新归档 / 自签证书签名的 MSIX
   # ---------------------------------------------------------------------------
   package-windows:
     name: Package · Windows x64
@@ -61,25 +61,48 @@ jobs:
           restore-keys: |
             nsh-rustc-windows-package-${{ env.NSH_VERSION }}-
 
-      - name: Prepare MSIX signing certificate (optional)
+      - name: Prepare MSIX signing certificate
         id: cert
-        if: env.WINDOWS_CERT_PFX_BASE64 != ''
         uses: timheuer/base64-to-file@v2
         with:
           fileName: vitrine-sign.pfx
           encodedString: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
 
-      - name: Package Windows (MSIX, unsigned)
-        if: steps.cert.outputs.filePath == ''
-        run: nsh package --target windows --format msix
+      - name: Require MSIX signing certificate
+        shell: pwsh
+        env:
+          SIGN_PFX: ${{ steps.cert.outputs.filePath }}
+        run: |
+          if (-not $env:SIGN_PFX -or -not (Test-Path -LiteralPath $env:SIGN_PFX) -or (Get-Item -LiteralPath $env:SIGN_PFX).Length -lt 1) {
+            throw "缺少 WINDOWS_CERT_PFX_BASE64，MSIX 必须使用自签名证书签名"
+          }
+
+      - name: Ensure Windows SDK signtool
+        shell: pwsh
+        run: |
+          if (Get-Command signtool.exe -ErrorAction SilentlyContinue) { exit 0 }
+          $kits = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\bin'
+          $dir = Get-ChildItem -LiteralPath $kits -Directory -ErrorAction SilentlyContinue |
+            Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'x64\signtool.exe') } |
+            Sort-Object Name -Descending | Select-Object -First 1
+          if (-not $dir) { throw "未找到 signtool.exe，请确认 windows-latest 已安装 Windows SDK" }
+          Join-Path $dir.FullName 'x64' | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
 
       - name: Package Windows (MSIX, signed)
-        if: steps.cert.outputs.filePath != ''
         shell: pwsh
         env:
           NSH_WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
           SIGN_PFX: ${{ steps.cert.outputs.filePath }}
         run: nsh package --target windows --format msix --sign "$env:SIGN_PFX"
+
+      - name: Verify MSIX signature
+        shell: pwsh
+        run: |
+          $sig = Get-AuthenticodeSignature -LiteralPath '.nsh/out/Vitrine.msix'
+          if (-not $sig.SignerCertificate -or $sig.SignerCertificate.Subject -ne 'CN=Vitrine') {
+            throw "MSIX 签名校验失败：签名主体为 '$($sig.SignerCertificate.Subject)'，期望 CN=Vitrine"
+          }
+          "MSIX signed by $($sig.SignerCertificate.Subject) (thumbprint $($sig.SignerCertificate.Thumbprint))" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
 
       - name: Upload Windows package
         uses: actions/upload-artifact@v7
@@ -207,6 +230,10 @@ jobs:
         with:
           name: vitrine-android-arm64
           path: dist
+
+      - name: Include MSIX public certificate
+        shell: bash
+        run: cp keys/vitrine-msix-sign.cer dist/Vitrine-msix-sign.cer
 
       - name: Extract release notes for this tag
         id: notes
