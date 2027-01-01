@@ -86,11 +86,14 @@ jobs:
 
   # ---------------------------------------------------------------------------
   # Windows 打包：与 check / test 并行，不再串行等待
+  # 产出：安装包 / 便携 zip / 带版本号的更新归档 / MSIX（配置证书时签名）
   # ---------------------------------------------------------------------------
   package-windows:
     name: Package · Windows x64
     runs-on: windows-latest
     timeout-minutes: 45
+    env:
+      WINDOWS_CERT_PFX_BASE64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
     steps:
       - uses: actions/checkout@v7
 
@@ -116,8 +119,27 @@ jobs:
           restore-keys: |
             nsh-runner-windows-${{ env.NSH_VERSION }}-
 
+      - name: Prepare MSIX signing certificate (optional)
+        if: env.WINDOWS_CERT_PFX_BASE64 != ''
+        shell: pwsh
+        run: |
+          $path = Join-Path $env:RUNNER_TEMP "vitrine-sign.pfx"
+          [IO.File]::WriteAllBytes($path, [Convert]::FromBase64String($env:WINDOWS_CERT_PFX_BASE64))
+          "SIGN_PFX=$path" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
       - name: Package (Windows x64)
-        run: nsh package --target windows
+        shell: pwsh
+        env:
+          NSH_WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+        run: |
+          nsh package --target windows
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $msixArgs = @("package", "--target", "windows", "--format", "msix")
+          if ($env:SIGN_PFX) { $msixArgs += @("--sign", $env:SIGN_PFX) }
+          nsh @msixArgs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path ".nsh/out/Vitrine.msix")) { throw "Vitrine.msix 未生成" }
+          Get-ChildItem .nsh/out | Select-Object Name, Length
 
       - name: Upload Windows package
         uses: actions/upload-artifact@v7
@@ -127,10 +149,13 @@ jobs:
             .nsh/out/Vitrine.zip
             .nsh/out/Vitrine-setup.exe
             .nsh/out/Vitrine-windows.map
+            .nsh/out/Vitrine.msix
+            .nsh/out/Vitrine-*-windows-*.zip
           if-no-files-found: error
 
   # ---------------------------------------------------------------------------
   # Android 打包：arm64-v8a APK（与 Windows 打包并行）
+  # 配置 ANDROID_KEYSTORE_* 时用同一把发布密钥签名，保证应用内自更新可覆盖安装
   # ---------------------------------------------------------------------------
   package-android:
     name: Package · Android (arm64-v8a)
@@ -138,6 +163,7 @@ jobs:
     timeout-minutes: 60
     env:
       ANDROID_NDK_VERSION: 27.2.12479018
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
     steps:
       - uses: actions/checkout@v7
 
@@ -192,8 +218,27 @@ jobs:
           restore-keys: |
             nsh-runner-android-${{ env.NSH_VERSION }}-
 
+      - name: Prepare Android release keystore (optional)
+        if: env.ANDROID_KEYSTORE_BASE64 != ''
+        shell: pwsh
+        run: |
+          $path = Join-Path $env:RUNNER_TEMP "vitrine-release.p12"
+          [IO.File]::WriteAllBytes($path, [Convert]::FromBase64String($env:ANDROID_KEYSTORE_BASE64))
+          "ANDROID_KEYSTORE_FILE=$path" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
       - name: Package (Android arm64-v8a)
-        run: nsh package --target android --abi arm64-v8a
+        shell: pwsh
+        env:
+          NSH_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          $nshArgs = @("package", "--target", "android", "--abi", "arm64-v8a")
+          if ($env:ANDROID_KEYSTORE_FILE) {
+            $nshArgs += @("--keystore", $env:ANDROID_KEYSTORE_FILE, "--key-alias", $env:ANDROID_KEY_ALIAS)
+          }
+          nsh @nshArgs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem .nsh/out | Select-Object Name, Length
 
       - name: Upload Android package
         uses: actions/upload-artifact@v7
@@ -202,10 +247,11 @@ jobs:
           path: |
             .nsh/out/Vitrine.apk
             .nsh/out/Vitrine-android.map
+            .nsh/out/Vitrine-*-android-*.apk
           if-no-files-found: error
 
   # ---------------------------------------------------------------------------
-  # 标签发布：汇总 Windows + Android 产物
+  # 标签发布：汇总 Windows + Android 产物，生成并签名更新清单（latest.json / .sig）
   # ---------------------------------------------------------------------------
   release:
     name: GitHub Release (tag)
@@ -216,6 +262,10 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v7
+
+      - uses: native-shell/setup-nsh@v1
+        with:
+          version: ${{ env.NSH_VERSION }}
 
       - name: Download Windows package
         uses: actions/download-artifact@v8
@@ -229,12 +279,43 @@ jobs:
           name: vitrine-android-arm64
           path: dist
 
+      - name: Build signed update manifest
+        shell: bash
+        env:
+          UPDATE_SECRET: ${{ secrets.UPDATE_SECRET }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          key="$RUNNER_TEMP/update.secret"
+          printf '%s' "$UPDATE_SECRET" > "$key"
+          chmod 600 "$key"
+          shopt -s nullglob
+          archives=(dist/Vitrine-*-windows-*.zip dist/Vitrine-*-android-*.apk)
+          if [ ${#archives[@]} -eq 0 ]; then
+            echo "没有找到带版本号的更新归档" >&2
+            exit 1
+          fi
+          nsh update-manifest "${archives[@]}" \
+            --notes CHANGELOG.md \
+            --key "$key" \
+            --base-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}" \
+            -o dist
+          rm -f "$key"
+          ls -lh dist
+
       - name: Create or update GitHub Release
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          assets=(dist/Vitrine.zip dist/Vitrine-setup.exe dist/Vitrine-windows.map dist/Vitrine.apk dist/Vitrine-android.map)
+          set -euo pipefail
+          shopt -s nullglob
+          assets=(dist/*)
+          if [ ${#assets[@]} -eq 0 ]; then
+            echo "dist 为空" >&2
+            exit 1
+          fi
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --clobber
           else

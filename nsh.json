@@ -1,8 +1,8 @@
 {
   "name": "Vitrine",
   "id": "io.github.tiramission.vitrine",
-  "version": "0.2.0",
-  "build": 2,
+  "version": "0.3.0",
+  "build": 3,
   "entry": "App.tsx",
   "icon": "assets/icon.svg",
   "appearance": "system",
@@ -17,8 +17,16 @@
       "path": "ext/vitrine-native"
     }
   },
+  "updater": {
+    "github": "tiramission/vitrine",
+    "publicKey": "hZJkG/c+5DbQ4Ft4/1BXasFWCioXsAyFyS+NRfwX0Yo="
+  },
   "window": {
     "title": "Vitrine",
+    "titleBar": {
+      "style": "hidden",
+      "height": 40
+    },
     "defaultSize": {
       "width": 1240,
       "height": 780

@@ -26,6 +26,7 @@ import { Skeleton } from "../ui/Feedback";
 import { cx, FOCUS_RING, RADIUS, SIDEBAR_WIDTH } from "../ui/tokens";
 import { motionClass } from "../ui/motion";
 import { isTouch, pick, safeInsets } from "../ui/responsive";
+import { hasPendingUpdate, updateState } from "../update";
 
 function CategoryLeaf(props: {
   pluginId: string;
@@ -358,9 +359,34 @@ export function Sidebar(props: { drawer?: boolean }) {
         />
       </View>
 
-      <View class="px-4 py-2.5 border-t border-sidebar-border flex-row items-center justify-between">
+      <View class="px-4 py-2.5 border-t border-sidebar-border flex-row items-center justify-between gap-2">
         <Text class="text-[11px] text-muted-foreground">{`Vitrine v${appVersionLabel()}`}</Text>
-        <Text class="text-[11px] text-muted-foreground">本地优先</Text>
+        {() => {
+          if (!hasPendingUpdate()) {
+            return <Text class="text-[11px] text-muted-foreground">本地优先</Text>;
+          }
+          return (
+            <View
+              class={cx(
+                "flex-row items-center gap-1 px-2 py-0.5 rounded-full bg-brass/15",
+                FOCUS_RING,
+                motionClass("instant", "colors"),
+                "hover:bg-brass/25",
+              )}
+              role="button"
+              focusable
+              accessibilityLabel="发现新版本，前往设置更新"
+              testID="sidebar-update"
+              onPress={() => {
+                closeDrawer();
+                navigate({ name: "settings" });
+              }}
+            >
+              <Icon name="download" size={11} tone="brass" />
+              <Text class="text-[11px] font-medium text-brass">{`发现 v${updateState().update?.version ?? ""}`}</Text>
+            </View>
+          );
+        }}
       </View>
     </View>
   );

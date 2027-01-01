@@ -40,6 +40,7 @@ import {
 } from "./api";
 import { errorText, formatDuration, normalizeQuery } from "./format";
 import { toast } from "./ui/Toast";
+import { startupUpdateCheck } from "./update";
 import type {
   BrowseSession,
   CacheStats,
@@ -105,7 +106,7 @@ export function applyTheme(theme: string) {
 
 // 应用信息（版本 / 仓库 / 数据目录）：启动时向宿主读取一次，供侧栏与设置页展示。
 const appInfoSig = signal<{ version: string; repoUrl: string; dataDir: string }>({ version: "", repoUrl: "", dataDir: "" });
-export const appVersionLabel = () => appInfoSig().version || "0.1.0";
+export const appVersionLabel = () => appInfoSig().version || "0.3.0";
 export const appRepoUrlLabel = () => appInfoSig().repoUrl || "https://github.com/tiramission/vitrine";
 
 let initialized = false;
@@ -133,6 +134,8 @@ export async function initApp() {
     await pollDownloads(true);
     startDownloadPolling();
     bootingSig.set(false);
+    // 启动后的静默更新检查：不阻塞界面，发现新版本时在侧栏给出提示。
+    startupUpdateCheck();
   } catch (e) {
     bootErrorSig.set(parseError(e));
     bootingSig.set(false);

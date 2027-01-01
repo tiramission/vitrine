@@ -1,5 +1,5 @@
 // 插件管理：安装 / 更新（先检查 .wasm 并展示权限摘要）、启用 / 停用、卸载、日志查看。
-import { effect, Scroll, signal, Text, View, windowSize } from "nsh";
+import { createMotion, effect, Scroll, signal, Text, View, windowSize } from "nsh";
 import { Picker } from "nsh";
 import { FileDialog } from "nsh/desktop";
 import { parseError } from "../api";
@@ -21,7 +21,7 @@ import {
 } from "../store";
 import type { InstallPreview, LogEntry, PluginMeta } from "../types";
 import { PageTop } from "../components/PageTop";
-import { Badge, Banner, EmptyState, ErrorState, Skeleton, Spinner, Surface } from "../ui/Feedback";
+import { Badge, Banner, EmptyState, ErrorState, ProgressBar, Skeleton, Spinner, Surface } from "../ui/Feedback";
 import { Button, IconButton } from "../ui/Button";
 import { Switch } from "../ui/Switch";
 import { Dialog, confirmAction } from "../ui/Dialog";
@@ -38,6 +38,61 @@ const MAX_PLUGIN_BYTES = 32 * 1024 * 1024;
 let handledInstallRequest = 0;
 /** 移动端文件选择器选中的插件字节（桌面走 FileDialog 的临时路径，不需要这份缓存）。 */
 let pickedBytes: { name: string; bytes: Uint8Array } | null = null;
+
+/** 安装过渡动画的阶段：校验清单 → 写入并注册 → 完成（勾选弹出，短暂停留后关闭对话框）。 */
+type InstallStage = "idle" | "preparing" | "installing" | "done";
+
+/** 完成态徽标：挂载时用 NSH 原生 popIn 动效弹入（尊重“减少动态效果”）。 */
+function InstallDoneBadge() {
+  const pop = createMotion({ enter: "popIn" });
+  return (
+    <View class="size-14 items-center justify-center rounded-full bg-success/15" style={pop.style} testID="install-done">
+      <Icon name="circle-check" size={30} tone="success" />
+    </View>
+  );
+}
+
+function InstallProgressPanel(props: { name: string; version: string; stage: InstallStage; progress: number }) {
+  const label = () => {
+    if (props.stage === "preparing") return "正在校验插件清单与组件…";
+    if (props.stage === "installing") return "正在写入插件并注册站点…";
+    return "安装完成，正在刷新画廊…";
+  };
+  const pct = () => (props.stage === "done" ? 100 : Math.max(0, Math.min(100, props.progress)));
+  return (
+    <View class="gap-4 py-2" testID="install-progress">
+      <View class="items-center gap-3 py-2">
+        <If when={props.stage === "done"}>
+          <InstallDoneBadge />
+        </If>
+        <If when={props.stage !== "done"}>
+          <View class="size-14 items-center justify-center rounded-full bg-brass/15">
+            <Spinner size={26} tone="brass" />
+          </View>
+        </If>
+        <View class="items-center gap-1">
+          <Text class="text-sm font-semibold text-foreground" testID="install-progress-label">
+            {label()}
+          </Text>
+          <Text class="text-[11px] text-muted-foreground">{`${props.name} v${props.version}`}</Text>
+        </View>
+      </View>
+      <View class="gap-1.5">
+        <ProgressBar
+          value={pct() / 100}
+          tone={props.stage === "done" ? "success" : "brass"}
+          testID="install-progress-bar"
+        />
+        <View class="flex-row items-center justify-between">
+          <Text class="text-[11px] text-muted-foreground" style={{ fontVariant: ["tabular-nums"] }}>{`${pct()}%`}</Text>
+          <Text class="text-[11px] text-muted-foreground">
+            {props.stage === "done" ? "即将完成" : "请稍候，不要关闭窗口"}
+          </Text>
+        </View>
+      </View>
+    </View>
+  );
+}
 
 function baseName(path: string): string {
   const parts = path.split(/[\\/]/);
@@ -201,7 +256,23 @@ export function PluginsPage() {
   const inspectError = signal<string | null>(null);
   const installBusy = signal(false);
   const installError = signal<string | null>(null);
+  const installStage = signal<InstallStage>("idle");
+  const installProgress = signal(0);
+  let installStageTimer: number | null = null;
   const busyPluginId = signal<string | null>(null);
+
+  function clearInstallStageTimer() {
+    if (installStageTimer !== null) {
+      clearTimeout(installStageTimer);
+      installStageTimer = null;
+    }
+  }
+
+  function resetInstallAnim() {
+    clearInstallStageTimer();
+    installStage.set("idle");
+    installProgress.set(0);
+  }
 
   const logsFor = signal<PluginMeta | null>(null);
   const logEntries = signal<LogEntry[]>([]);
@@ -283,15 +354,34 @@ export function PluginsPage() {
     if (!pv || installBusy()) return;
     installBusy.set(true);
     installError.set(null);
+    installStage.set("preparing");
+    installProgress.set(20);
+    clearInstallStageTimer();
+    // 真实安装耗时通常超过 160ms：先展示“校验中”，随后切到“写入并注册”。
+    installStageTimer = setTimeout(() => {
+      installStageTimer = null;
+      if (installStage() === "preparing") {
+        installStage.set("installing");
+        installProgress.set(68);
+      }
+    }, 160);
+    const picked = pickedBytes && pickedBytes.name === pv.path ? pickedBytes : null;
     try {
-      const picked = pickedBytes && pickedBytes.name === pv.path ? pickedBytes : null;
       const meta = picked ? await installPluginBytes(picked.name, picked.bytes) : await installPluginFile(pv.path);
+      clearInstallStageTimer();
+      installStage.set("done");
+      installProgress.set(100);
+      // 完成态停留片刻，让进度条走完、勾选徽标弹入；随后收起对话框并提示结果。
+      await new Promise<void>((resolve) => setTimeout(resolve, 420));
       if (picked) pickedBytes = null;
       preview.set(null);
+      resetInstallAnim();
       toast.success(`${pv.existingVersion ? "已更新" : "已安装"}「${meta.name}」v${meta.version}`);
     } catch (e) {
+      resetInstallAnim();
       installError.set(errorText(parseError(e)));
     } finally {
+      clearInstallStageTimer();
       installBusy.set(false);
     }
   }
@@ -425,6 +515,7 @@ export function PluginsPage() {
           if (!open && !installBusy()) {
             preview.set(null);
             pickedBytes = null;
+            resetInstallAnim();
           }
         }}
         title={
@@ -432,33 +523,70 @@ export function PluginsPage() {
             ? `更新插件：${preview()?.name ?? ""}`
             : `安装插件：${preview()?.name ?? ""}`
         }
-        description="请确认插件来源与它申请的权限。插件只能访问下列域名与本地存储配额。"
+        description={
+          installStage() !== "idle"
+            ? "正在安装插件，请稍候。"
+            : "请确认插件来源与它申请的权限。插件只能访问下列域名与本地存储配额。"
+        }
         widthClass="w-[560px]"
         testID="install-dialog"
         footer={
           <>
-            <Button label="取消" variant="outline" disabled={installBusy()} onPress={() => preview.set(null)} />
-            <Button
-              label={
-                installBusy()
-                  ? "安装中…"
-                  : preview()?.existingVersion
-                    ? preview()?.downgrade
-                      ? "降级安装"
-                      : "更新"
-                    : "安装"
-              }
-              icon="check"
-              loading={installBusy()}
-              onPress={() => void confirmInstall()}
-              testID="install-confirm"
-            />
+            <If when={!installBusy() && installStage() === "idle"}>
+              <Button
+                label="取消"
+                variant="outline"
+                onPress={() => {
+                  preview.set(null);
+                  pickedBytes = null;
+                }}
+              />
+            </If>
+            <If when={installStage() === "done"}>
+              <View
+                class="flex-row items-center gap-1.5 h-9 px-3.5 rounded-(--radius) bg-success/15 border border-success/30"
+                testID="install-done-footer"
+              >
+                <Icon name="circle-check" size={16} tone="success" />
+                <Text class="text-sm font-medium text-success">安装完成</Text>
+              </View>
+            </If>
+            <If when={installStage() !== "done"}>
+              <Button
+                label={
+                  installBusy()
+                    ? installStage() === "installing"
+                      ? "正在安装…"
+                      : "正在校验…"
+                    : preview()?.existingVersion
+                      ? preview()?.downgrade
+                        ? "降级安装"
+                        : "更新"
+                      : "安装"
+                }
+                icon="check"
+                loading={installBusy()}
+                disabled={installBusy()}
+                onPress={() => void confirmInstall()}
+                testID="install-confirm"
+              />
+            </If>
           </>
         }
       >
         {() => {
           const pv = preview();
           if (!pv) return null;
+          if (installStage() !== "idle") {
+            return (
+              <InstallProgressPanel
+                name={pv.name}
+                version={pv.version}
+                stage={installStage()}
+                progress={installProgress()}
+              />
+            );
+          }
           return (
             <View class="gap-3">
               <View class="gap-1.5 px-3 py-2.5 rounded-(--radius) bg-muted/50 border border-border">

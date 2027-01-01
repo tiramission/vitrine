@@ -4,9 +4,38 @@ import { Text, View } from "nsh";
 import { Icon, type IconName } from "./Icon";
 import { Button } from "./Button";
 import { cx, RADIUS, type Tone } from "./tokens";
+import { motionClass } from "./motion";
 
 export function Spinner(props: { size?: number; tone?: Tone; class?: string }) {
   return <Icon name="loader-circle" size={props.size ?? 16} tone={props.tone ?? "muted"} class={cx("animate-spin", props.class)} />;
+}
+
+/** 进度条：value 为 0..1；为 null 时显示不确定进度（脉冲占满条）。 */
+export function ProgressBar(props: {
+  value: number | null;
+  tone?: "brass" | "success";
+  class?: string;
+  testID?: string;
+}) {
+  const pct = () => (props.value == null ? null : Math.max(0, Math.min(100, Math.round(props.value * 100))));
+  const fillStyle = (): { width: `${number}%` } | undefined => {
+    const v = pct();
+    return v == null ? undefined : { width: `${v}%` };
+  };
+  return (
+    <View class={cx("h-1.5 w-full rounded-full bg-muted overflow-hidden", props.class)} testID={props.testID}>
+      <View
+        class={cx(
+          "h-full rounded-full",
+          props.tone === "success" ? "bg-success" : "bg-brass",
+          motionClass("base", "all"),
+          pct() == null ? "w-full opacity-60 animate-pulse" : undefined,
+        )}
+        style={fillStyle()}
+        testID={props.testID ? `${props.testID}-fill` : undefined}
+      />
+    </View>
+  );
 }
 
 export function Skeleton(props: { class?: string }) {
@@ -133,6 +162,7 @@ export function Banner(props: {
   message: string;
   children?: JSX.Element;
   class?: string;
+  testID?: string;
 }) {
   const tone = () => {
     switch (props.tone ?? "info") {
@@ -147,7 +177,7 @@ export function Banner(props: {
     }
   };
   return (
-    <View class={cx("flex-row items-start gap-2.5 px-3 py-2.5 border", RADIUS.control, tone().root, props.class)}>
+    <View class={cx("flex-row items-start gap-2.5 px-3 py-2.5 border", RADIUS.control, tone().root, props.class)} testID={props.testID}>
       <View class="mt-0.5">
         <Icon name={tone().name} size={15} tone={tone().icon} />
       </View>

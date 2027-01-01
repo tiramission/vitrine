@@ -2,6 +2,35 @@
 
 本项目的所有重要变更都记录在此文件。格式参照 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [v0.3.0] - 2027-01-01
+
+**产品化版本**：修复 Android 分类加载崩溃，补齐桌面自绘标题栏、图集下载区前移、安装过渡动画、应用内自更新、MSIX 打包、产品官网与签名发布流水线。
+
+### 修复
+
+- **Android 启动分类加载 panic**：根因是 `reqwest` 默认的 `rustls-platform-verifier` 在 Android 上需要 JNI/Dalvik 初始化，而 NSH Android 宿主未提供该初始化，导致请求线程 panic（界面显示「后台任务失败：task 6 panicked with message "event loop thread panicked"」）。`ext/vitrine-native` 新增 `webpki-roots` 直接依赖，`HttpEngine` 改为显式预配置 rustls client：内置 Mozilla 根证书、固定 ring 加密提供者、设置 `h2` / `http/1.1` ALPN，不再依赖平台证书校验器；User-Agent 改为 `Vitrine/<version> (+https://github.com/tiramission/vitrine)`。新增单测校验三种 TLS profile 的 client 构建与 ALPN 配置
+- **桌面端不再使用系统原生标题栏**：`nsh.json` 设置 `window.titleBar.style = "hidden"`（高 40）；新增 `AppTitleBar`，基于 NSH `TitleBar` 实现拖拽、双击最大化与系统按钮避让，显示应用图标、当前路由上下文（浏览/站点名/图集详情/下载中心/插件管理/设置/组件总览）与版本徽标
+- **图集帖自带下载链接前移**：详情页在标题、元信息与摘要之后立即展示「图集下载（N）」区块（直链/非直链、解压密码与一键复制），正文、媒体与相关链接排在其后
+
+### 新增
+
+- **应用内自更新**
+  - `nsh.json` 配置 `updater.github = tiramission/vitrine` 与 Ed25519 公钥（`keys/update.pub`）；私钥不入库，保存为 GitHub Secret `UPDATE_SECRET`
+  - `src/update.ts` 单一状态机：`idle → checking → available → downloading → ready → installing / latest / error`；启动静默检查一次（失败不打扰），支持手动检查、带进度与字节数的下载、桌面「立即安装并重启」/「退出时安装」、Android 下载 APK 后拉起系统安装器并提示、失败重试与中文错误映射
+  - 设置页「关于与更新」面板：版本/build/NSH 版本信息、更新状态徽章、更新说明、进度条、操作按钮；侧栏底部在发现新版本时出现 `sidebar-update` 提示；官网、仓库、插件规范与隐私政策入口
+  - CI 发布流水线在 tag 构建后运行 `nsh update-manifest` 生成并签名 `latest.json` / `latest.json.sig`，连同各平台带版本号归档与安装包一起上传 GitHub Release
+- **Android 发布签名与自更新**：CI 通过 GitHub Secrets `ANDROID_KEYSTORE_BASE64` / `ANDROID_KEYSTORE_PASSWORD` / `ANDROID_KEY_ALIAS` 使用固定发布密钥签名 APK（未配置时回退 debug key 并提示），保证应用内自更新可覆盖安装；本仓库的 v0.3.0 起使用项目发布密钥
+- **MSIX 打包**：Windows 打包额外执行 `nsh package --target windows --format msix` 产出 `Vitrine.msix`；配置 `WINDOWS_CERT_PFX_BASE64` / `WINDOWS_CERT_PASSWORD` 时自动签名，未配置时产出未签名 MSIX 供 Microsoft Store 提交或后续签名
+- **产品官网与 Pages**：新增 `website/` 单页官网（产品定位、特性、16 张界面截图与筛选/放大、Windows/Android 下载、插件开发规范示例、自更新与隐私、响应式导航）与 `.github/workflows/pages.yml`（`actions/configure-pages@v6`、`upload-pages-artifact@v5`、`deploy-pages@v5`），部署到 GitHub Pages
+- **产品化文档**：新增 [`PRIVACY.md`](PRIVACY.md)、更新 `DESIGN.md` 动效清单与 `docs/PRD.md` v0.3.0 产品化章节、README 与更新日志
+- **交互细节打磨**：移动端侧栏抽屉滑入/淡入动效；插件安装对话框「校验 → 写入 → 完成」分阶段进度面板、完成徽标弹入与完成态页脚；设置页关于区重排；下载区在详情页前移
+
+### 质量门禁
+
+- `nsh check`、`nsh test`（63 项：36 项 Rust 单测 + 2 项 Rust 端到端验收 + 25 条 TSX 无头测试，含桌面标题栏、更新全流程、移动端更新与安装过渡态用例）全部通过
+- Rust：`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings` 全部通过
+- Android TLS 修复与发布签名由 CI `package-android` 在 `v*` 标签构建验证；Windows 安装包、MSIX、Android APK、签名更新清单由 `release` job 汇总发布
+
 ## [v0.2.0] - 2027-01-01
 
 **移动端适配（先支持 Android）+ CI 提速**。桌面界面与交互保持原样，同一套 TSX 代码在手机上获得完整的看图、看视频、下载图集体验。

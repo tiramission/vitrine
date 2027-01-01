@@ -21,7 +21,11 @@ pub const MAX_REDIRECTS: usize = 10;
 /// Upper bound for plugin-supplied request headers.
 pub const MAX_HEADERS: usize = 64;
 /// Default UA for the `default` and `raw` TLS profiles.
-pub const DEFAULT_UA: &str = "Vitrine/0.1 (+https://github.com/tiramission/vitrine)";
+pub const DEFAULT_UA: &str = concat!(
+    "Vitrine/",
+    env!("CARGO_PKG_VERSION"),
+    " (+https://github.com/tiramission/vitrine)"
+);
 /// Browser-like UA used by the `browser` profile.
 pub const BROWSER_UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
@@ -263,6 +267,37 @@ fn error_chain(err: &dyn std::error::Error) -> String {
     parts.join(": ")
 }
 
+/// The ring-backed crypto provider (chosen over aws-lc-rs for simple cross-compilation to Android).
+#[allow(deprecated)]
+fn ring_provider() -> std::sync::Arc<rustls::crypto::CryptoProvider> {
+    std::sync::Arc::new(rustls::crypto::ring::default_provider())
+}
+
+/// Builds a self-contained rustls configuration from the compiled-in Mozilla root store.
+///
+/// We deliberately do not use reqwest's default `rustls-platform-verifier`: on Android it
+/// calls into a JNI bridge that the embedding app has to initialise. NSH's Android host does
+/// not, so constructing a client panicked inside reqwest's event-loop thread and every request
+/// surfaced as `后台任务失败：task N panicked with message "event loop thread panicked"`.
+/// A bundled root store behaves identically on Windows, Linux and Android and needs no host
+/// integration. ALPN is set explicitly because a preconfigured config bypasses reqwest's defaults.
+fn tls_config() -> Result<rustls::ClientConfig, String> {
+    ensure_crypto_provider();
+    let mut roots = rustls::RootCertStore::empty();
+    roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+    if roots.is_empty() {
+        return Err("内置 TLS 根证书为空".into());
+    }
+    let provider = ring_provider();
+    let mut config = rustls::ClientConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .map_err(|e| format!("初始化 TLS 协议版本失败: {e}"))?
+        .with_root_certificates(roots)
+        .with_no_client_auth();
+    config.alpn_protocols = vec![b"h2".to_vec(), b"http/1.1".to_vec()];
+    Ok(config)
+}
+
 fn build_client(proxy: &ProxySettings) -> Result<Client, HttpFail> {
     ensure_crypto_provider();
     let mode = proxy.mode.clone();
@@ -275,7 +310,8 @@ fn build_client(proxy: &ProxySettings) -> Result<Client, HttpFail> {
                 .redirect(Policy::none())
                 .connect_timeout(Duration::from_secs(10))
                 .pool_max_idle_per_host(4)
-                .tcp_keepalive(Duration::from_secs(30));
+                .tcp_keepalive(Duration::from_secs(30))
+                .use_preconfigured_tls(tls_config()?);
             builder = match mode.as_str() {
                 "direct" => builder.no_proxy(),
                 "custom" => {
@@ -646,5 +682,27 @@ mod tests {
             resolve_location("https://a.com/x/y.jpg", "https://b.com/q").unwrap(),
             "https://b.com/q"
         );
+    }
+
+    #[test]
+    fn build_client_uses_bundled_roots_without_platform_verifier() {
+        // Regression test for the Android panic: the client must build on any platform
+        // without relying on rustls-platform-verifier's JNI bridge.
+        let cfg = tls_config().expect("bundled roots build a TLS config");
+        assert!(cfg.alpn_protocols.iter().any(|p| p == b"h2"));
+        assert!(cfg.alpn_protocols.iter().any(|p| p == b"http/1.1"));
+
+        for mode in ["direct", "custom", "system"] {
+            let proxy = ProxySettings {
+                mode: mode.into(),
+                url: if mode == "custom" {
+                    "http://127.0.0.1:7890".into()
+                } else {
+                    String::new()
+                },
+            };
+            let client = build_client(&proxy).unwrap_or_else(|e| panic!("{mode}: {e:?}"));
+            drop(client);
+        }
     }
 }

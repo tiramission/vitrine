@@ -1,6 +1,6 @@
 # Vitrine 设计系统（DESIGN）
 
-> 适用版本：v0.1.0 · 目标平台：Windows 桌面（键盘 + 鼠标，窗口 1240×780，最小 960×600）
+> 适用版本：v0.3.0 · 目标平台：Windows 桌面（键盘 + 鼠标，窗口 1240×780，最小 960×600）与 Android 移动端
 > 主题令牌：[`theme/vitrine.json`](theme/vitrine.json) · TS 侧令牌：[`src/ui/tokens.ts`](src/ui/tokens.ts) / [`src/ui/motion.ts`](src/ui/motion.ts)
 
 ## 1. 设计主张
@@ -62,7 +62,8 @@
 | `Slider` | `Slider` + `Progress` | 查看器缩放/视频进度与音量；进度指示 `transition-all duration-300 ease-out`，滑块 `hover:scale-110` |
 | `Dialog` / `AlertDialog` | `Dialog` / `AlertDialog` | 解锁密码、安装确认、卸载确认、插件日志；底座自带焦点圈定、Esc 关闭、遮罩过渡 |
 | `Toast` | `Toast` | 右下角堆叠，最多保留 4 条；`present → ending` 200ms 内 `opacity-100 translate-y-0 → opacity-0 translate-y-2`；`role="status"`、可带操作按钮（复制密码/打开所在文件夹） |
-| `Feedback` | — | `Spinner`（`animate-spin`）、`Skeleton`（`animate-pulse`）、`EmptyState`、`ErrorState`（错误 + 重试） |
+| `Feedback` | — | `Spinner`（`animate-spin`）、`Skeleton`（`animate-pulse`）、`ProgressBar`（`value` 0–1 填充宽度过渡；`null` 为脉冲不确定态；`tone` neutral/brass/success）、`EmptyState`、`ErrorState`（错误 + 重试）、`Banner`（可带 `testID`） |
+| `AppTitleBar` | `nsh/base` 的 `TitleBar` | v0.3.0 桌面自绘标题栏：高 40pt，拖拽移动 / 双击最大化 / 自动为系统窗口按钮留白；左起应用图标、`Vitrine`、分隔线、路由上下文（浏览 / 浏览 · 站点名 / 图集详情 / 下载中心 / 插件管理 / 设置 / 组件总览），右侧「本地画廊 · v0.3.0」。仅在 `titleBar.style = "hidden"` 且桌面平台渲染，覆盖层（抽屉/灯箱/对话框/toast）位于标题栏之下，不遮挡窗口控制区 |
 | `Icon` | SVG 资源 | 单一图标族 Lucide（`assets/icons/lucide/*.svg`），按 `tone` 取语义色；不使用字符/emoji |
 
 ## 5. 动效令牌
@@ -79,12 +80,13 @@
 
 - `motionClass(speed, kind)` 统一产出 `transition-{all|colors|transform|opacity} duration-[Nms] ease-out`；**`reduceMotion()` 为真时返回 `transition-none`**，所有过渡瞬时完成。
 - 底座动效：`Dialog`、`AlertDialog`、`Toast`、`Tooltip` 的进入/离开由 `nsh/base` 的原生过渡完成，尊重系统“减少动态效果”；`Toast` 离开时由 `transitionStatus="ending"` + 自身过渡叠一层位移淡出。
+- `createMotion`（NSH 0.12）：抽屉滑入、安装完成徽标采用 `createMotion` 声明式关键帧；自动尊重系统“减少动态效果”（为真时直接落到终点）。
 - 不加装饰性环境动画；只有帮助理解状态变化的动效。
 
 ## 6. 动效清单（按屏幕）
 
 > 每行写清：变化 → 工具与令牌 → 减少动态效果时的行为 → 验证方式。
-> 验证记号：**[截图]** = 真机 1860×1170 截图逐屏核对（`screenshots/01`–`15`、`00`）；**[测试]** = `nsh test` 无头用例覆盖（16 条 TSX + 37 条 Rust）；**[类]** = 由 `src/ui/` 统一类名/底座动效提供。
+> 验证记号：**[截图]** = 真机 1860×1170 截图逐屏核对（`screenshots/01`–`15`、`00`，v0.2.0 拍摄）；**[测试]** = `nsh test` 无头用例覆盖（25 条 TSX + 36 条 Rust 单测 + 2 条 e2e）；**[类]** = 由 `src/ui/` 统一类名/底座动效提供；**[走查]** = v0.3.0 代码与设计走查（截图待重拍）。
 
 ### 6.1 全局壳层（App / Sidebar / Toast 宿主）
 
@@ -95,6 +97,9 @@
 | 下载中心角标计数变化 | 纯文本更新，无动画（数值每秒可能变，不做跳动） | 不变 | [测试] 下载闭环 |
 | Toast 出现 | `nsh/base` Toast 进入过渡 + `fast`（180ms）自下 8pt 淡入（`translate-y-2 → 0`）；最多堆叠 4 条 | 瞬时出现 | [截图] 06/11；[测试] |
 | Toast 离开 | `transitionStatus="ending"`，`fast` 180ms `opacity-0 translate-y-2`，200ms 后出队 | 瞬时消失 | [类] |
+| 桌面自绘标题栏（v0.3.0） | `nsh/base` `TitleBar` 原生拖拽与双击最大化；路由上下文切换为文字即时替换，无动画 | 不变 | [测试] 桌面端自绘标题栏；[走查] |
+| 移动端侧栏抽屉（v0.3.0） | `createMotion`：scrim 淡入 `fadeIn` 180ms；面板 `translateX [-(drawerWidth+24), 0]` 260ms `easeOut`；关闭直接收起（不排队退场） | 直接显示/收起（到终点） | [测试] 移动端抽屉与返回键；[走查] |
+| 侧栏新版本提示（v0.3.0） | `sidebar-update` pill 在待安装更新出现时直接显示，点击关闭抽屉并跳到设置页；无脉冲/闪烁 | 不变 | [测试] 应用内更新流程 |
 
 ### 6.2 空画廊与浏览页（BrowsePage）
 
@@ -168,6 +173,7 @@
 | 卸载确认（`AlertDialog`） | 原生过渡；确认按钮 `danger` | 瞬时 | [测试] 取消卸载 |
 | 日志对话框 | `Dialog` 原生过渡；新日志直接追加（高频文本不加动画） | 瞬时 | [截图] 09；[测试] |
 | 安装插件按钮 | 悬停水洗，按压 `active:scale-[0.98]` | 瞬时 | [截图] 08；[类] |
+| 插件安装过渡（v0.3.0） | 确认后对话框内容区替换为 `InstallProgressPanel`：阶段状态机 `preparing`（20%，「正在校验插件清单与组件…」）→ 160ms 后 `installing`（68%，「正在写入插件并注册站点…」）→ 成功 `done`（100%，「安装完成，正在刷新画廊…」）；`ProgressBar` 填充 `transition-all`；`done` 阶段圆形徽标 `InstallDoneBadge` 以 `createMotion({enter:"popIn"})` 弹入；完成态停留 420ms 后收起对话框并弹 toast；出错立即重置并显示原错误 Banner | 阶段仍依次切换（文案与进度为状态反馈），`popIn` 直接到终点；停留时间不变 | [测试] 空画廊首次安装（挂起宿主返回逐阶段断言文案与 68%）；[走查] |
 
 ### 6.9 设置页（SettingsPage）与组件总览（GalleryPage）
 
@@ -179,6 +185,17 @@
 | 保存代理地址 / 清理缓存 | 按钮 `loading` 旋转图标 → 成功/失败 toast | 旋转保留 | [测试] |
 | 设置保存失败 | 错误 toast（`danger` 色标），表单保留用户输入与旧值提示 | 瞬时 | [测试] 保存失败 |
 | 组件总览入口 | 整页覆盖层即时打开/返回 | 不变 | [测试] 组件总览 |
+
+### 6.10 设置页「关于与更新」（v0.3.0）
+
+| 变化 | 动效 | 减少动态效果 | 验证 |
+| --- | --- | --- | --- |
+| 更新状态徽章 | `idle / checking / available / downloading / ready / latest / installing / error` 状态直接切换徽章文字与色调，无跳动 | 不变 | [测试] 更新全流程与失败重试 |
+| 检查中 / 下载中 | 检查按钮 `loading` 旋转 `loader-circle`；`update-downloading` 显示 `ProgressBar`（`value = received / total`，总量未知为脉冲不确定态）与字节数/百分比 `tabular-nums` | 旋转保留；进度条即时 | [测试] 下载进度（42/100 → 100/100） |
+| 下载完成 | 进入 `update-ready`，显示 `update-ready-banner` / `update-notice`；桌面提供「立即安装并重启」与「退出时安装」，移动端仅「安装更新」；无额外弹窗打断 | 不变 | [测试] 桌面与移动端更新流程 |
+| 安装程序已打开 | 安装后回到 `ready` 并在 `update-notice` Banner 显示「安装程序已打开，请按系统提示完成更新。」 | 不变 | [测试] 桌面与移动端更新流程 |
+| 失败与重试 | `update-error` Banner（`destructive` 色调）+ 中文原因映射 + `update-retry` 按钮；重试直接进入 `checking` | 不变 | [测试] 失败重试 |
+| 详情页下载区（v0.3.0） | 静态布局调整：下载区前移到标题/摘要之后，直接呈现，不做展开/折叠动画 | 不变 | [测试] 节点顺序断言 |
 
 ## 7. 可访问性
 
@@ -200,7 +217,9 @@
 | 四态 | 通过：浏览/详情/下载/插件/设置都有 加载中（Spinner/Skeleton）/ 空 / 错误可重试 / 成功；无白屏 |
 | 动效 | 通过：本文件 §6 清单逐屏列出；`reduceMotion` 全量退化；无装饰性环境动画 |
 | 本轮真机修复 | ① 灯箱 `scrim` 由 97% 半透明改为不透明 `#0c0a08`/`#070605`，消除底页透出（重拍 03）；② 视频事件单位为秒，`VideoPlayer` 统一换算为毫秒，真机时长从 `0:00 / 0:00` 修复为 `0:02`（重拍 04） |
-| 截图验收 | 通过：`screenshots/00`–`15` 共 16 张浅/深色真机截图（1860×1170）逐张核对 |
+| 截图验收 | 通过：`screenshots/00`–`15` 共 16 张浅/深色真机截图（1860×1170）逐张核对（v0.2.0 拍摄） |
+| v0.3.0 产品化打磨 | 通过：自绘标题栏（`AppTitleBar` + `TitleBar` 避让系统按钮）；图集下载区前移至详情首屏（铜色强调与解压密码芯片不变）；插件安装分阶段进度与完成徽标；抽屉滑入动效；设置页「关于与更新」信息层级（版本徽章 → 构建信息 → 更新面板 → 链接按钮）；安装/更新/下载错误都有中文原因与可操作按钮 |
+| v0.3.0 待重拍 | 旧 16 张截图尚未包含自绘标题栏、前移后的下载区与「关于与更新」面板；官网已标注 v0.3.0 视觉变化，后续版本重拍并替换 |
 
 ## 9. 移动端与紧凑布局（v0.2.0，Android）
 
@@ -213,3 +232,36 @@
 - **平台动作差异**：触控端设置页用「复制目录路径 / 复制数据目录路径」（toast 确认）替代“更改/打开下载目录、打开数据目录”；下载中心隐藏“打开所在文件夹 / 打开下载目录”；插件安装走系统文档选择器（`Picker.pickFiles`，无 `FileDialog`）。
 - **返回键**：`BackHandler.on("press")` 仅非桌面平台注册，顺序：灯箱 → 解锁框 → 抽屉 → 详情 → 组件总览（回设置）→ 其他页（回浏览）→ `false`（交系统退出）。
 - **可访问性延续**：菜单按钮与关闭侧栏按钮均有 `accessibilityLabel`；抽屉 scrim 可点击并有名称；所有触控目标保留焦点环与对比度要求；`reduceMotion` 不因平台变化。
+
+## 10. v0.3.0：产品化与桌面自绘标题栏
+
+### 10.1 桌面窗口与自绘标题栏
+
+- **窗口配置**：`nsh.json` 的 `window.titleBar = { style: "hidden", height: 40 }`，系统原生标题栏不再显示，窗口拖拽、双击最大化、缩放与系统窗口按钮（最小化/最大化/关闭）仍由 NSH 宿主与 `nsh/base` 的 `TitleBar` 提供；`TitleBar` 在控件与系统按钮重叠时自动留出左右内边距，标题栏内容不与系统按钮打架。
+- **壳层结构**：`App.tsx` 根节点为纵向布局 `flex-col`；桌面端先渲染 40pt 的 `AppTitleBar`，其下是 `app-body`（`flex-1 relative flex-row overflow-hidden`）。侧栏、主区与所有覆盖层（抽屉、灯箱、解锁框、toast）都在 `app-body` 内，因此不会遮住标题栏与窗口按钮。
+- **内容层级**：左侧应用图标 + 「Vitrine」/ 分隔线 / 当前路由上下文（随导航即时更新：浏览、浏览 · 站点名、图集详情、下载中心、插件管理、设置、组件总览）；右侧弱化显示「本地画廊 · v0.3.0」。标题栏高度 40pt，介于 `sm` 控件 32pt 与常规 44pt 触控目标之间，桌面鼠标场景下保持紧凑。
+- **移动端**：Android 不使用自绘标题栏，沿用系统状态栏与各页安全区顶栏（v0.2.0 规则不变）。
+
+### 10.2 详情页下载区前移
+
+- **顺序**：标题与元信息（作者、时间、分类、标签）→ 摘要 → **「图集下载（N）」区** → 来源/原帖按钮 → 正文 → 媒体区 → 相关链接。
+- **信息密度**：下载区标题后带数量角标，说明文案为「原帖提供的下载链接，可直接下载或跳转解析；附带解压密码」；每条下载项保留直链/非直链徽标、文件名或链接、解压密码（等宽字体）与一键复制按钮。铜色只用于主下载动作、密码与进度，不扩展到整块底色。
+
+### 10.3 设置页「关于与更新」信息层级
+
+1. 应用图标 + 应用名 + 版本徽章（`v0.3.0`）；
+2. 构建与运行环境：`build 3`、`NSH 0.12.0`（异步读取 `shellInfo()`，读取中显示占位）；
+3. `UpdatePanel`：更新状态徽章 → 更新说明 → 操作按钮 / 进度条 / 错误 Banner；
+4. 外链按钮：产品官网（`globe` 图标）、GitHub 仓库、插件规范、隐私政策。
+
+### 10.4 产品化材质与状态清单（v0.3.0）
+
+| 项目 | 处理 |
+| --- | --- |
+| 自绘标题栏 | `AppTitleBar`（`TitleBar` + 路由上下文 + 版本标识），无原生标题栏 |
+| 更新状态 | 单一状态机 + 状态徽章 + 进度条 + 动作按钮 + 错误/重试；侧栏 `sidebar-update` 提示 |
+| 安装过渡 | `InstallProgressPanel` 三段文案与百分比 + `InstallDoneBadge` 弹入 + 完成态页脚 |
+| 抽屉动效 | scrim `fadeIn` 180ms；panel `translateX` 260ms `easeOut`；`createMotion` |
+| 错误文案 | 权限不足 / 尚未下载 / 平台不支持 / 网络失败均有中文解释与下一步动作 |
+| 隐私 | 无账号、无遥测；`PRIVACY.md` 说明本地数据、网络范围、权限与删除方式 |
+| 官网 | `website/index.html` 单文件 + 本地截图资源，暖白画廊视觉延续应用设计系统 |

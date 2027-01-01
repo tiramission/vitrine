@@ -7,22 +7,27 @@
 **Vitrine（橱窗）** 是一个基于 [NSH（Native Shell）](https://nsh.dev) 0.12.0 的 Windows 桌面 / Android 画廊应用，**TSX 优先**；WASM 插件宿主、网络、下载、存储等系统能力在 Rust nshm（`ext/vitrine-native`）里。应用本体是空的——所有站点能力都来自用户安装的 WebAssembly Component 插件（`.wasm`）。
 
 - 仓库：<https://github.com/tiramission/vitrine>
-- 最新版本：v0.2.0（见 [Releases](https://github.com/tiramission/vitrine/releases/tag/v0.2.0)）
-- 文档：[PRD](docs/PRD.md) · [插件规范](docs/plugin-spec.md) · [插件契约 WIT](wit/site-plugin.wit) · [设计系统](DESIGN.md) · [更新日志](CHANGELOG.md)
+- 产品官网：<https://tiramission.github.io/vitrine/>
+- 最新版本：v0.3.0（见 [Releases](https://github.com/tiramission/vitrine/releases/tag/v0.3.0)）
+- 文档：[PRD](docs/PRD.md) · [插件规范](docs/plugin-spec.md) · [插件契约 WIT](wit/site-plugin.wit) · [设计系统](DESIGN.md) · [隐私政策](PRIVACY.md) · [更新日志](CHANGELOG.md)
 
 ## 特性
 
 - **空壳画廊**：首次启动只有一扇干净的空橱窗，没有任何内置站点、爬虫规则或内容源。
 - **插件即站点**：从本地选择 `.wasm`，先看清单（名称、版本、作者、权限：可访问主机、媒体主机、后台频率、16 MiB 存储配额、特性）再确认安装；同 id 更新走更新流程（权限扩大/降级需确认），停用即时生效，卸载清理插件目录、KV、缓存与未完成任务。
 - **浏览**：侧栏站点与分类树（section 分组不可点、category/tag 可筛选），帖子卡片网格，游标分页自动加载并去重，300ms 防抖搜索与竞态保护；从详情返回保留滚动位置、已加载页与筛选。
-- **详情与媒体**：正文、媒体区、下载项、相关链接；图片灯箱（适应窗口 / 1:1 / 放大缩小 / 上一张下一张 / Esc / Ctrl+滚轮）；内嵌视频播放器（播放暂停、进度拖拽、时长、音量）；密码帖（密文输入、错误保留输入、回车提交）。
+- **详情与媒体**：正文、媒体区、相关链接；**图集帖自带的下载区（直链/非直链解析与解压密码）放在标题与摘要之后、正文与媒体之前**；图片灯箱（适应窗口 / 1:1 / 放大缩小 / 上一张下一张 / Esc / Ctrl+滚轮）；内嵌视频播放器（播放暂停、进度拖拽、时长、音量）；密码帖（密文输入、错误保留输入、回车提交）。
 - **下载**：单张媒体（`<标题>_<序号>.<扩展名>`）、整帖图集（ZIP，失败项自动重试 2 次）、附加下载项（直链或 `resolve-download` 解析的非直链）；**图集帖的解压密码**在下载项旁、下载中心任务行与完成 toast 中展示并可一键复制；下载中心支持取消/重试/打开所在文件夹；目录 `<下载目录>/<插件名>/<帖子标题>/`，重名自动追加 ` (2)`；并发 1–4 可调。
 - **隔离与诊断**：插件调用串行队列 + 墙钟超时 + 内存上限，trap/死循环销毁重建，不影响主程序与其他插件；每个插件保留最近 500 条日志，可复制/清空。
-- **设置**：下载目录、并发数、代理（跟随系统/直连/自定义 HTTP·SOCKS5，对插件请求、媒体与下载全部生效）、媒体缓存上限（默认 2 GiB）与清理、主题（跟随系统/浅色/深色）、诊断、关于。
-- **移动端（Android，v0.2.0）**：同一套 TSX 代码在手机上使用紧凑布局——侧栏收进左侧抽屉（宽度 84% 且 ≤ 300dp、scrim 点击收起），各页顶栏菜单按钮，安全区避让，触控控件 ≥ 40–48dp；系统返回键依次关灯箱/解锁框/抽屉、退页面；灯箱支持双指捏合缩放（1–4×）、双击放大、放大后拖动、左右滑动切换，缩放控件移到底部缩放条；插件安装走系统文档选择器（`Picker.pickFiles`，32 MiB 上限）并直接提交字节给宿主检查/安装；设置与下载中心以“复制目录路径”替代桌面文件夹动作。
+- **设置**：下载目录、并发数、代理（跟随系统/直连/自定义 HTTP·SOCKS5，对插件请求、媒体与下载全部生效）、媒体缓存上限（默认 2 GiB）与清理、主题（跟随系统/浅色/深色）、诊断、**关于与更新**。
+- **桌面自绘标题栏（v0.3.0）**：隐藏系统原生标题栏，改由应用绘制 40pt 高的标题栏（拖拽移动、双击最大化、为系统窗口按钮留白），显示应用图标、当前路由上下文（浏览/站点名/图集详情/下载中心/插件管理/设置/组件总览）与版本徽标。
+- **应用内自更新（v0.3.0）**：`nsh.json` 配置 GitHub 更新源与 Ed25519 公钥；启动后静默检查一次新版本，设置页「关于与更新」支持手动检查、查看更新说明、带进度下载、桌面「立即安装并重启」/「退出时安装」、Android 拉起系统安装器、失败重试与中文错误提示；发现新版本时侧栏底部出现提示。更新清单 `latest.json` 由发布流水线私钥签名，客户端校验公钥。
+- **移动端（Android，v0.2.0 起）**：同一套 TSX 代码在手机上使用紧凑布局——侧栏收进左侧抽屉（宽度 84% 且 ≤ 300dp、scrim 点击收起，带滑入/淡入动效），各页顶栏菜单按钮，安全区避让，触控控件 ≥ 40–48dp；系统返回键依次关灯箱/解锁框/抽屉、退页面；灯箱支持双指捏合缩放（1–4×）、双击放大、放大后拖动、左右滑动切换，缩放控件移到底部缩放条；插件安装走系统文档选择器（`Picker.pickFiles`，32 MiB 上限）并直接提交字节给宿主检查/安装；设置与下载中心以“复制目录路径”替代桌面文件夹动作。**v0.3.0 修复 Android 上请求线程 TLS 初始化 panic（改用内置 webpki-roots + 预配置 rustls），分类加载恢复正常。**
 - **设计**：暖白画廊 + 中性暗房两套语义主题令牌，`src/ui/` 控件层，Lucide SVG 图标，浅/深色跟随系统，完整动效清单并尊重“减少动态效果”；响应式判定集中在 `src/ui/responsive.ts`（断点 760）。
 
 ## 截图（真机 1860×1170）
+
+> 以下 16 张为 v0.2.0 真机验收截图；v0.3.0 新增的自绘标题栏、详情页下载区前移与「关于与更新」面板见官网预览与 `nsh test` 无头用例，截图将在后续版本重拍。
 
 | 场景 | 浅色 | 深色 |
 | --- | --- | --- |
@@ -40,10 +45,12 @@
 
 ## 快速开始（Windows x64）
 
-1. 从 [Releases v0.2.0](https://github.com/tiramission/vitrine/releases/tag/v0.2.0) 下载安装包 `Vitrine-setup.exe` 安装，或下载 `Vitrine.zip` 解压后运行 `Vitrine/Vitrine.exe`。
-   - 安装包与便携包均未签名：首次运行若出现 SmartScreen 提示，选择“更多信息 → 仍要运行”。
-   - 运行需要 Windows 10 1809+ x64。
-2. 首次启动是空画廊。在 **插件管理 → 安装插件…**（或空画廊引导按钮）选择 `.wasm` 文件，核对清单与权限后确认安装。
+1. 从 [Releases v0.3.0](https://github.com/tiramission/vitrine/releases/tag/v0.3.0) 下载：
+   - `Vitrine-setup.exe` 安装包，或 `Vitrine.zip` 便携包解压后运行 `Vitrine/Vitrine.exe`；
+   - `Vitrine.msix`：MSIX 包（适合提交 Microsoft Store，或在配置受信任证书后侧载；未签名 MSIX 不能直接在普通桌面安装）。
+   - 安装包、便携包与未签名 MSIX 未做商业代码签名：首次运行若出现 SmartScreen 提示，选择“更多信息 → 仍要运行”。
+   - 运行需要 Windows 10 1809+ x64。安装版与便携版均支持应用内自更新（设置 → 关于与更新）。
+2. 首次启动是空画廊。在 **插件管理 → 安装插件…**（或空画廊引导按钮）选择 `.wasm` 文件，核对清单与权限后确认安装（安装过程有「校验 → 写入 → 完成」分阶段进度）。
 3. 试用示例：下载仓库里的 [`examples/dist/fixture.wasm`](examples/dist/fixture.wasm)，并启动随仓库提供的示例站点（需要 Python 3）：
 
    ```sh
@@ -52,11 +59,11 @@
 
    安装 `fixture.wasm` 后侧栏出现“示例画廊（Fixture）”：14 篇帖子、6 个分类、搜索、密码帖（`p-003` 密码 `vitrine`、`p-014` 密码 `winter-pass`）、视频帖、直链/网盘解析下载与解压密码（`vitrine`）。
 
-### Android（v0.2.0）
+### Android（v0.3.0）
 
-1. 从 [Releases v0.2.0](https://github.com/tiramission/vitrine/releases/tag/v0.2.0) 下载 `Vitrine.apk`（arm64-v8a，minSdk 26 / Android 8.0+，targetSdk 36）。APK 使用 NSH 默认 debug key 签名，安装时需允许“安装未知来源应用”。
-2. 首次启动同样是空画廊：点菜单按钮 → 插件管理（或空画廊引导按钮）→ 安装插件…，由系统文档选择器选择 `.wasm` 文件，核对清单与权限后安装。
-3. 手机端交互：左右滑动切换灯箱图片，双指捏合或双击放大，底部缩放条提供缩小/百分比/放大/适应/1:1；系统返回键依次关闭灯箱、解锁框、抽屉或退回上一页；设置页可复制下载目录路径（默认在应用数据目录的 `downloads/` 下，可用系统文件管理器查看）。
+1. 从 [Releases v0.3.0](https://github.com/tiramission/vitrine/releases/tag/v0.3.0) 下载 `Vitrine.apk`（arm64-v8a，minSdk 26 / Android 8.0+，targetSdk 36）。CI 使用项目固定的 Android 发布密钥（Secrets `ANDROID_KEYSTORE_*`）签名，可覆盖升级并通过应用内自更新下载新 APK；首次安装需允许“安装未知来源应用”。
+2. 首次启动同样是空画廊：点菜单按钮 → 插件管理（或空画廊引导按钮）→ 安装插件…，由系统文档选择器选择 `.wasm` 文件，核对清单与权限后安装。v0.3.0 修复了 Android 请求线程的 TLS 初始化 panic，插件网络请求改用内置根证书，分类与列表可正常加载。
+3. 手机端交互：左右滑动切换灯箱图片，双指捏合或双击放大，底部缩放条提供缩小/百分比/放大/适应/1:1；系统返回键依次关闭灯箱、解锁框、抽屉或退回上一页；设置页可复制下载目录路径（默认在应用数据目录的 `downloads/` 下，可用系统文件管理器查看）；「关于与更新」中下载 APK 后按系统提示完成安装。
 
 ## 插件规范（v1）
 
@@ -88,8 +95,8 @@
 - **目录结构**：
 
   ```text
-  App.tsx / App.test.tsx      TSX 入口与 21 条无头界面测试（16 条桌面 + 5 条移动端/窄窗）
-  src/                        TSX 界面层（api / store / types / format / ui / components / pages）；src/ui/responsive.ts 负责响应式与安全区判定
+  App.tsx / App.test.tsx      TSX 入口与 25 条无头界面测试（含桌面标题栏、更新流程、移动端/窄窗）
+  src/                        TSX 界面层（api / store / types / update / format / ui / components / pages）；src/ui/responsive.ts 负责响应式与安全区判定
   theme/vitrine.json          主题令牌（浅/深两套）
   assets/                     应用图标与 Lucide SVG 图标（assets/icons/lucide）
   ext/vitrine-native/         Rust nshm：WASM 插件宿主、网络、缓存、下载、KV、设置
@@ -97,9 +104,12 @@
   examples/fixture-plugin/    示例插件源码（Rust + WIT）
   examples/fixture-site/      示例静态站点（posts.json 与媒体文件）
   examples/dist/*.wasm        示例插件与坏插件样例（非组件/缺导出/坏清单/坏 import/坏 api-version/spin/trap）
+  website/                    产品官网静态站（GitHub Pages，单文件 index.html + 截图资源）
   scripts/                    fixture 插件与站点生成脚本
   screenshots/                真机浅/深色验收截图
+  keys/update.pub             应用内更新验签公钥（私钥 keys/update.secret 已 gitignore）
   docs/                       PRD、插件规范
+  PRIVACY.md                  隐私政策
   ```
 
 ## 开发
@@ -109,7 +119,7 @@
 ```sh
 nsh check       # Rust cargo check + TSX 类型检查
 nsh build       # 打包 TSX 与资源到 .nsh/out
-nsh test        # cargo test（35 单测 + 2 e2e）+ 21 条 TSX 无头测试（含 5 条移动端/窄窗）
+nsh test        # cargo test（36 单测 + 2 e2e）+ 25 条 TSX 无头测试（含移动端与更新流程）
 nsh test --filter 移动端      # 只跑移动端用例（Android 390×844 + 安全区）
 nsh run         # 在 Windows 原生宿主中运行
 nsh test App.tsx --target windows --headless   # 真机宿主无头脚本模式（见下）
@@ -118,13 +128,26 @@ cargo fmt --manifest-path ext/vitrine-native/Cargo.toml --all -- --check
 cargo clippy --manifest-path ext/vitrine-native/Cargo.toml --all-targets -- -D warnings
 cargo test --manifest-path ext/vitrine-native/Cargo.toml
 
-nsh package --target windows   # 产出 .nsh/out/Vitrine/ 与 .nsh/out/Vitrine.zip
+nsh package --target windows   # 产出 .nsh/out/Vitrine/、Vitrine.zip、Vitrine-setup.exe 与带版本号的更新归档
+nsh package --target windows --format msix   # 另产出 .nsh/out/Vitrine.msix（可选 --sign cert.pfx，密码在 NSH_WINDOWS_CERT_PASSWORD）
 nsh package --target android --abi arm64-v8a   # 产出 .nsh/out/Vitrine.apk（需 Android SDK/NDK/JDK 与 Rust aarch64-linux-android 目标）
+nsh update-manifest .nsh/out/Vitrine-*-windows-*.zip .nsh/out/Vitrine-*-android-*.apk \
+  --notes CHANGELOG.md --key keys/update.secret \
+  --base-url https://github.com/tiramission/vitrine/releases/download/v0.3.0 -o dist   # 生成 latest.json 与 latest.json.sig
 ```
 
 Android 打包前置（本机或 CI）：NSH `nsh component add android android-link-kit`、JDK 17、Android SDK（`platform-tools`、`platforms;android-36`、`build-tools;36.0.0`、`ndk;27.2.12479018`，`ANDROID_NDK_HOME` 指向 NDK）、`rustup target add aarch64-linux-android`。
 
-> CI（`.github/workflows/ci.yml`）拆为并行 job：`check`（fmt / clippy / `nsh check` / `nsh build`）、`test`（`nsh test`）、`package-windows`、`package-android`；`v*` 标签由 `release` 汇总发布 Windows 与 Android 产物。NSH 安装用 `native-shell/setup-nsh@v1`（Android job 附带 `android, android-link-kit` 组件并缓存），其余 action 使用最新主版本；打包 job 用 `CARGO_PROFILE_RUNNER_LTO=thin`、`CARGO_PROFILE_RUNNER_CODEGEN_UNITS=16` 覆盖 runner 的 fat LTO 配置，并缓存 `target/runner` 与 `.nsh/rust/.built`（键仅含 Rust 输入）。
+> CI（`.github/workflows/ci.yml`）拆为并行 job：`check`（fmt / clippy / `nsh check` / `nsh build`）、`test`（`nsh test`）、`package-windows`（安装包 + 便携包 + 带版本号更新归档 + MSIX）、`package-android`（arm64-v8a APK，优先用发布密钥签名）；`v*` 标签由 `release` 汇总产物，运行 `nsh update-manifest` 生成并签名 `latest.json` / `latest.json.sig` 后创建 GitHub Release。NSH 安装用 `native-shell/setup-nsh@v1`（Android job 附带 `android, android-link-kit` 组件并缓存），其余 action 使用最新主版本；打包 job 用 `CARGO_PROFILE_RUNNER_LTO=thin`、`CARGO_PROFILE_RUNNER_CODEGEN_UNITS=16` 覆盖 runner 的 fat LTO 配置，并缓存 `target/runner` 与 `.nsh/rust/.built`（键仅含 Rust 输入）。
+>
+> `.github/workflows/pages.yml` 在 `website/**` 变更时用 `actions/configure-pages@v6`、`upload-pages-artifact@v5`、`deploy-pages@v5` 部署产品官网到 GitHub Pages。
+>
+> **发布所需 GitHub Secrets**：
+> - `UPDATE_SECRET`（必需）：`nsh keygen keys/update` 生成的更新私钥内容，与 `nsh.json` 的 `updater.publicKey` 配对；
+> - `ANDROID_KEYSTORE_BASE64`、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS`（推荐）：固定 Android 发布签名密钥（PKCS12/JKS 的 Base64），未配置时回退 debug key；
+> - `WINDOWS_CERT_PFX_BASE64`、`WINDOWS_CERT_PASSWORD`（可选）：MSIX 代码签名证书的 PKCS#12 与密码，证书 Subject 需与 `nsh.json` 的 `windows.publisher` 一致；未配置时产出未签名 MSIX。
+>
+> 本地密钥备份位于已忽略的 `vitrine-keys/` 目录；任何私钥文件都不要提交到仓库。
 
 重新生成 fixture 插件（需要 `wasm32-wasip2` 目标）与示例站点：
 
@@ -148,6 +171,19 @@ python scripts/gen_fixture_site.py  # 生成 examples/fixture-site/posts.json �
 | 7 | 停用后站点消失；卸载清理插件目录、KV、缓存 | Rust 单测 + e2e + TSX 测试“插件管理：停用/启用、日志与卸载确认” |
 | 8 | 设置修改立即生效并持久化 | TSX 测试“设置：下载目录、并发、代理校验、主题、缓存清理、诊断与外链”“保存失败”；`settings.json` 原子写单测 |
 | 9 | 质量门禁与浅/深色真机截图验收 | `nsh check` / `nsh build` / `nsh test`、`cargo fmt --check` / `clippy -D warnings` / `cargo test` 全通过；16 张真机截图；CI 每次提交重复执行 |
+
+## 验收对照（v0.3.0 产品化）
+
+| # | 验收项 | 证据 |
+| --- | --- | --- |
+| 1 | Android 分类加载不再 panic | Rust 单测 `http_engine::tests::build_client_uses_bundled_roots_without_platform_verifier`；客户端改用内置 webpki-roots + 预配置 rustls + ALPN，CI 构建 v0.3.0 APK |
+| 2 | 插件安装过渡动画 | `PluginsPage` 分阶段进度面板（校验 → 写入 → 完成）、`ProgressBar`、完成徽标弹入；TSX 测试挂起宿主返回逐阶段断言文案与百分比 |
+| 3 | 桌面端不用原生标题栏 | `nsh.json` `window.titleBar.style = "hidden"` + `AppTitleBar`；TSX 测试断言标题栏与路由上下文；`DESIGN.md` §10 |
+| 4 | 图集下载链接前移 | `DetailPage` 下载区位于标题/摘要之后、正文与媒体之前；TSX 测试断言节点顺序 |
+| 5 | 应用内自更新 | `src/update.ts` 状态机 + `UpdatePanel` + 侧栏提示；TSX 测试覆盖静默发现、下载进度、退出时安装、立即安装、已是最新、失败重试与移动端流程；CI 生成并签名 `latest.json` |
+| 6 | MSIX 打包 | `package-windows` 产出 `Vitrine.msix` 并随 Release 发布（可选证书签名） |
+| 7 | 产品官网 | `website/index.html` 部署到 <https://tiramission.github.io/vitrine/>（Pages workflow） |
+| 8 | 隐私与文档 | `PRIVACY.md`、`CHANGELOG.md` v0.3.0、`DESIGN.md` v0.3.0 动效清单、`docs/PRD.md` §17、README |
 
 ## 许可
 

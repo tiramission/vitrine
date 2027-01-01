@@ -2,6 +2,7 @@
 import type { JSX } from "nsh";
 import { effect, Scroll, signal, Text, View } from "nsh";
 import { FileDialog } from "nsh/desktop";
+import type { ShellInfo } from "nsh/updater";
 import { parseError } from "../api";
 import { errorText, formatBytes } from "../format";
 import {
@@ -21,17 +22,21 @@ import {
 } from "../store";
 import type { CacheStats, Diagnostics, Settings } from "../types";
 import { PageTop } from "../components/PageTop";
+import { UpdatePanel } from "../components/UpdatePanel";
 import { Badge, Banner, Skeleton, Surface } from "../ui/Feedback";
 import { Button } from "../ui/Button";
 import { Field, Input } from "../ui/Input";
 import { Select } from "../ui/Select";
 import { Segmented } from "../ui/Segmented";
-import { Icon, type IconName } from "../ui/Icon";
+import { AppIcon, Icon, type IconName } from "../ui/Icon";
 import { toast } from "../ui/Toast";
-import { cx, RADIUS } from "../ui/tokens";
+import { cx } from "../ui/tokens";
 import { isCompact, isTouch, safeBottom } from "../ui/responsive";
+import { getShellInfo } from "../update";
 
 const SPEC_URL = "https://github.com/tiramission/vitrine/blob/main/docs/plugin-spec.md";
+const WEBSITE_URL = "https://tiramission.github.io/vitrine/";
+const PRIVACY_URL = "https://github.com/tiramission/vitrine/blob/main/PRIVACY.md";
 const MB = 1024 * 1024;
 const GB = 1024 * MB;
 
@@ -97,6 +102,7 @@ export function SettingsPage() {
   const diagnostics = signal<Diagnostics | null>(null);
   const statsError = signal<string | null>(null);
   const urlDraft = signal<string | null>(null);
+  const shell = signal<ShellInfo | null>(null);
 
   const settings = (): Settings => settingsState() ?? DEFAULT_SETTINGS;
   const proxyUrlText = () => urlDraft() ?? settings().proxyUrl;
@@ -129,6 +135,7 @@ export function SettingsPage() {
   effect(() => {
     void loadStats(false);
     void loadDiag(false);
+    void getShellInfo().then((info) => shell.set(info));
   });
 
   async function patch(partial: Partial<Settings>, okMessage?: string): Promise<boolean> {
@@ -425,25 +432,38 @@ export function SettingsPage() {
             }}
           </Section>
 
-          {/* 关于 */}
-          <Section icon="info" title="关于">
+          {/* 关于与更新 */}
+          <Section icon="info" title="关于与更新">
             <View class="flex-row items-center gap-3">
-              <View class={cx("size-11 items-center justify-center bg-brass/15 shrink-0", RADIUS.card)}>
-                <Icon name="images" size={22} tone="brass" />
-              </View>
-              <View class="flex-1 gap-0.5">
-                <View class="flex-row items-center gap-2">
+              <AppIcon size={40} />
+              <View class="flex-1 gap-1">
+                <View class="flex-row items-center gap-2 flex-wrap">
                   <Text class="text-[15px] font-semibold text-foreground">Vitrine</Text>
                   <Badge tone="brass" label={`v${appVersionLabel()}`} />
+                  {() => {
+                    const sh = shell();
+                    if (!sh) return null;
+                    return (
+                      <View class="flex-row items-center gap-2 flex-wrap">
+                        <If when={sh.build != null}>
+                          <Badge tone="neutral" label={`build ${sh.build ?? ""}`} />
+                        </If>
+                        <Badge tone="neutral" icon="cpu" label={`NSH ${sh.nshVersion}`} />
+                      </View>
+                    );
+                  }}
                 </View>
                 <Text class="text-xs text-muted-foreground" style={{ lineHeight: 18 }}>
                   本地优先的 WASM 插件画廊：不内置站点，看图、看视频、下载图集。
                 </Text>
               </View>
             </View>
+            <UpdatePanel />
             <View class="flex-row items-center gap-2 flex-wrap">
+              <Button label="产品官网" variant="outline" size="sm" icon="globe" onPress={() => void openExternal(WEBSITE_URL)} testID="settings-website" />
               <Button label="GitHub 仓库" variant="outline" size="sm" icon="external-link" onPress={() => void openExternal(appRepoUrlLabel())} testID="settings-repo" />
               <Button label="插件规范文档" variant="outline" size="sm" icon="file-text" onPress={() => void openExternal(SPEC_URL)} testID="settings-spec" />
+              <Button label="隐私说明" variant="ghost" size="sm" icon="shield-check" onPress={() => void openExternal(PRIVACY_URL)} testID="settings-privacy" />
             </View>
           </Section>
         </View>

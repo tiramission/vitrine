@@ -1,6 +1,6 @@
 [package]
 name = "vitrine-native"
-version = "0.1.0"
+version = "0.3.0"
 edition = "2024"
 publish = false
 
@@ -14,6 +14,9 @@ nsh-core = "0.12.0"
 wasmtime = { version = "36.0", default-features = false, features = ["cranelift", "component-model", "runtime", "std", "wat", "gc", "gc-drc"] }
 reqwest = { version = "0.13", default-features = false, features = ["blocking", "rustls-no-provider", "http2", "gzip", "brotli", "deflate", "system-proxy", "socks"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+# Built-in Mozilla root store: reqwest's default `rustls-platform-verifier` path panics on
+# Android unless the embedding app initialises its JNI bridge (which the NSH host does not).
+webpki-roots = "1.0"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 sha2 = "0.10"

@@ -31,6 +31,7 @@ import iFileText from "../../assets/icons/lucide/file-text.svg";
 import iFilm from "../../assets/icons/lucide/film.svg";
 import iFolder from "../../assets/icons/lucide/folder.svg";
 import iFolderOpen from "../../assets/icons/lucide/folder-open.svg";
+import iGlobe from "../../assets/icons/lucide/globe.svg";
 import iHardDrive from "../../assets/icons/lucide/hard-drive.svg";
 import iImage from "../../assets/icons/lucide/image.svg";
 import iImages from "../../assets/icons/lucide/images.svg";
@@ -101,6 +102,7 @@ export const ICONS = {
   film: iFilm,
   folder: iFolder,
   "folder-open": iFolderOpen,
+  globe: iGlobe,
   "hard-drive": iHardDrive,
   image: iImage,
   images: iImages,

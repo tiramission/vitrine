@@ -61,8 +61,17 @@ test("空画廊：没有插件时给出引导，安装向导完成首次安装�
   expect(dialog).toContain("本地存储配额");
   expect(dialog).toContain("组件 sha256：00112233445566778899aabb");
 
-  // 确认安装
-  await app.press("id:install-confirm");
+  // 确认安装：挂起宿主返回，验证「校验 → 写入 → 完成收起」的过渡态确实出现
+  host.state.holdInstall = true;
+  const pressing = app.press("id:install-confirm");
+  await app.waitFor("id:install-progress");
+  expect(joined(app, "id:install-progress")).toContain("正在校验插件清单与组件");
+  await app.wait(220);
+  const installing = joined(app, "id:install-progress");
+  expect(installing).toContain("正在写入插件并注册站点");
+  expect(installing).toContain("68%");
+  host.state.releaseInstall?.();
+  await pressing;
   await app.waitFor("text:已安装「新站点」v1.0.0");
   expect(host.state.plugins.map((p) => p.id)).toEqual([NEW_SITE_ID]);
   expect(host.state.installCalls).toEqual([NEW_PLUGIN_PATH]);
@@ -268,6 +277,13 @@ test("详情与灯箱：媒体展示、缩放切换、键盘导航与 Esc 关闭
   expect(detail).toContain("整帖 ZIP（网盘链接）");
   expect(detail).toContain("解压密码：vitrine");
   expect(detail).toContain("作者主页");
+  // 原帖自带的下载链接与解压密码排在正文和媒体之前
+  const dlPos = detail.indexOf("图集下载（2）");
+  const contentPos = detail.indexOf("夜晚的城市灯光");
+  const mediaPos = detail.indexOf("媒体（4）");
+  expect(dlPos).toBeGreaterThanOrEqual(0);
+  expect(contentPos).toBeGreaterThan(dlPos);
+  expect(mediaPos).toBeGreaterThan(contentPos);
   expect(app.shows("id:video-3")).toBe(true);
   expect(app.shows("id:media-download-2")).toBe(true);
   expect(app.shows("id:download-album")).toBe(true);
@@ -641,6 +657,7 @@ test("设置：下载目录、并发数、代理校验、主题切换、缓存�
   await app.waitFor("id:browse-page");
   await app.press("id:nav-settings");
   await app.waitFor("id:settings-page");
+  await app.waitFor("text:NSH 0.12.0");
 
   let page = joined(app, "id:settings-page");
   expect(page).toContain("更改会立即生效并保存到本地数据目录");
@@ -736,8 +753,10 @@ test("设置：下载目录、并发数、代理校验、主题切换、缓存�
   expect(page).toContain("运行中的插件实例：1");
   expect(page).toContain("宿主状态正常");
 
-  // 关于：版本与外链
-  expect(page).toContain("v0.1.0");
+  // 关于：版本、更新面板与外链
+  expect(page).toContain("v0.3.0");
+  expect(page).toContain("NSH 0.12.0");
+  expect(page).toContain("build 3");
   await app.press("id:settings-repo");
   await app.wait(50);
   expect(app.openedUrls()).toContain("https://github.com/tiramission/vitrine");
@@ -745,6 +764,12 @@ test("设置：下载目录、并发数、代理校验、主题切换、缓存�
   await app.wait(50);
   expect(app.openedUrls().length).toBe(2);
   expect(app.openedUrls()[1]).toContain("plugin-spec");
+  await app.press("id:settings-website");
+  await app.wait(50);
+  expect(app.openedUrls()).toContain("https://tiramission.github.io/vitrine/");
+  await app.press("id:settings-privacy");
+  await app.wait(50);
+  expect(app.openedUrls().some((u) => u.includes("PRIVACY.md"))).toBe(true);
 
   // 设置已逐次写入宿主
   expect(host.state.settingsSaves.length).toBeGreaterThanOrEqual(6);
@@ -777,6 +802,117 @@ test("组件总览页可打开并返回设置", async () => {
 });
 
 // ---------------------------------------------------------------------------
+// 桌面自绘标题栏与应用内更新（v0.3.0 产品化）
+// ---------------------------------------------------------------------------
+
+test("桌面端：自绘标题栏替代原生标题栏，并随路由更新上下文", async () => {
+  const host = makeHost();
+  const app = await openApp(host);
+  await app.waitFor("id:app-title-bar");
+  await app.waitFor("id:post-p-001");
+  expect(joined(app, "id:app-title-bar")).toContain("浏览 · 示例站点");
+  expect(joined(app, "id:app-title-bar")).toContain("Vitrine");
+
+  await app.press("id:post-p-001");
+  await app.waitFor("id:detail-page");
+  await app.wait(30);
+  expect(joined(app, "id:titlebar-context")).toContain("图集详情");
+
+  await app.press("id:detail-back");
+  await app.waitFor("id:browse-page");
+  await app.wait(30);
+  expect(joined(app, "id:titlebar-context")).toContain("浏览 · 示例站点");
+});
+
+test("应用内更新：启动静默发现新版本，下载、退出时安装与立即安装", async () => {
+  const host = makeHost({
+    updateResult: {
+      version: "0.4.0",
+      notes: "· 全新的下载体验\n· 修复若干问题",
+      url: "https://github.com/tiramission/vitrine/releases/download/v0.4.0/Vitrine-0.4.0-windows-x86_64.zip",
+      canInstall: true,
+      shell: false,
+    },
+  });
+  const app = await openApp(host);
+  await app.waitFor("id:sidebar-update");
+  expect(joined(app, "id:sidebar-update")).toContain("发现 v0.4.0");
+  expect(host.state.updateCheckCalls).toBe(1);
+
+  await app.press("id:nav-settings");
+  await app.waitFor("id:update-available");
+  const panel = joined(app, "id:update-panel");
+  expect(panel).toContain("发现新版本 v0.4.0");
+  expect(panel).toContain("全新的下载体验");
+  expect(panel).toContain("下载并安装");
+  expect(panel).toContain("已签名");
+  expect(app.shows("id:update-check")).toBe(false);
+
+  await app.press("id:update-download");
+  await app.waitFor("id:update-ready-banner");
+  await app.wait(30);
+  expect(host.state.updateDownloadCalls).toBe(1);
+  const ready = joined(app, "id:update-panel");
+  expect(ready).toContain("已下载并通过完整性校验");
+  expect(ready).toContain("立即安装并重启");
+  expect(app.shows("id:update-on-quit")).toBe(true);
+
+  await app.press("id:update-on-quit");
+  await app.waitFor("id:update-notice");
+  await app.wait(30);
+  expect(joined(app, "id:update-notice")).toContain("退出时安装");
+  expect(host.state.updateInstallOnQuitCalls).toBe(1);
+
+  await app.press("id:update-install");
+  await app.wait(30);
+  expect(joined(app, "id:update-notice")).toContain("安装程序已打开");
+  expect(host.state.updateInstallCalls).toBe(1);
+});
+
+test("应用内更新：已是最新、手动检查、前往发布页与失败重试", async () => {
+  const host = makeHost();
+  const app = await openApp(host);
+  await app.waitFor("id:browse-page");
+  await app.wait(50);
+  expect(host.state.updateCheckCalls).toBe(1);
+
+  await app.press("id:nav-settings");
+  await app.waitFor("id:update-panel");
+  await app.press("id:update-check");
+  await app.waitFor("id:update-latest");
+  expect(joined(app, "id:update-latest")).toContain("已是最新版本");
+  expect(host.state.updateCheckCalls).toBe(2);
+
+  // 无应用内安装能力（例如商店版本）：提供前往发布页
+  host.state.updateResult = {
+    version: "0.4.1",
+    notes: null,
+    url: "https://example.test/vitrine-0.4.1.apk",
+    canInstall: false,
+    shell: false,
+  };
+  await app.press("id:update-check");
+  await app.waitFor("id:update-available");
+  expect(app.shows("id:update-download")).toBe(false);
+  await app.press("id:update-open-url");
+  await app.wait(40);
+  expect(app.openedUrls()).toContain("https://example.test/vitrine-0.4.1.apk");
+  await app.press("id:update-dismiss");
+  await app.wait(40);
+  expect(app.shows("id:update-available")).toBe(false);
+
+  // 检查失败 → 重试后恢复
+  host.state.updateResult = null;
+  host.state.failUpdateCheck = "network unreachable";
+  await app.press("id:update-check");
+  await app.waitFor("id:update-error");
+  expect(joined(app, "id:update-error")).toContain("network unreachable");
+  await app.press("id:update-retry");
+  await app.waitFor("id:update-latest");
+  expect(host.state.updateCheckCalls).toBe(5);
+});
+
+// ---------------------------------------------------------------------------
 // 移动端（Android）：紧凑布局、抽屉、系统返回键、灯箱手势、文件选择器与设置
 // ---------------------------------------------------------------------------
 
@@ -798,6 +934,7 @@ test("移动端：侧栏收进抽屉，系统返回键依次关抽屉、退页�
 
   // 侧栏不常驻，顶栏出现菜单按钮，并让出顶部安全区（32 + 12 内边距 = 44）
   expect(app.shows("id:sidebar")).toBe(false);
+  expect(app.shows("id:app-title-bar")).toBe(false);
   expect(app.shows("id:menu-button")).toBe(true);
   const menu = app.layout("id:menu-button");
   expect(menu).toBeTruthy();
@@ -992,6 +1129,36 @@ test("移动端：设置页用复制路径替代打开文件夹，下载中心�
   const downloads = joined(app, "id:downloads-page");
   expect(downloads).not.toContain("打开所在文件夹");
   expect(downloads).not.toContain("打开下载目录");
+});
+
+test("移动端：更新面板下载后显示「安装更新」，不提供退出时安装", async () => {
+  const host = makeHost({
+    updateResult: {
+      version: "0.4.0",
+      notes: "移动端更新",
+      url: "https://example.test/vitrine-0.4.0.apk",
+      canInstall: true,
+      shell: false,
+    },
+  });
+  const app = await openApp(host, PHONE);
+  await app.waitFor("id:browse-page");
+  await app.press("id:menu-button");
+  await app.waitFor("id:sidebar-drawer");
+  await app.waitFor("id:sidebar-update");
+  await app.press("id:sidebar-update");
+  await app.waitFor("id:update-available");
+  expect(app.shows("id:settings-page")).toBe(true);
+  await app.press("id:update-download");
+  await app.waitFor("id:update-ready-banner");
+  expect(app.shows("id:update-on-quit")).toBe(false);
+  const ready = joined(app, "id:update-ready");
+  expect(ready).toContain("安装更新");
+  expect(ready).not.toContain("立即安装并重启");
+  await app.press("id:update-install");
+  await app.wait(30);
+  expect(joined(app, "id:update-notice")).toContain("安装程序已打开");
+  expect(host.state.updateInstallCalls).toBe(1);
 });
 
 test("桌面窄窗：同样进入紧凑布局，但保留触控不相关的桌面动作", async () => {

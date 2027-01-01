@@ -246,6 +246,16 @@ function DetailContent(props: { pluginId: string; detail: PostDetail }) {
           </If>
         </View>
 
+        {/* 原帖自带的下载链接（直链或待解析）放在最前面：用户常常就是奔着网盘链接与解压密码来的。 */}
+        <If when={d().downloads.length > 0}>
+          <View class="gap-3" testID="detail-downloads">
+            <SectionTitle title={`图集下载（${d().downloads.length}）`} hint="原帖提供的下载链接，可直接下载或跳转解析；附带解压密码" />
+            <Each of={d().downloads} key={(opt, i) => `${i}-${opt.url}`}>
+              {(opt, i) => <DownloadRow pluginId={props.pluginId} detail={d()} option={opt()} index={i()} />}
+            </Each>
+          </View>
+        </If>
+
         <View class="flex-row items-center gap-2 flex-wrap">
           <If when={summary().sourceUrl}>
             <Button
@@ -310,15 +320,6 @@ function DetailContent(props: { pluginId: string; detail: PostDetail }) {
             </Each>
           </View>
         </View>
-
-        <If when={d().downloads.length > 0}>
-          <View class="gap-3">
-            <SectionTitle title={`下载项（${d().downloads.length}）`} hint="可包含直链或需要解析的非直链下载" />
-            <Each of={d().downloads} key={(opt, i) => `${i}-${opt.url}`}>
-              {(opt, i) => <DownloadRow pluginId={props.pluginId} detail={d()} option={opt()} index={i()} />}
-            </Each>
-          </View>
-        </If>
 
         <If when={d().links.length > 0}>
           <View class="gap-3">

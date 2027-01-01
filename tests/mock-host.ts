@@ -156,10 +156,30 @@ export interface MockState {
   inspectPreview: ((path: string, existingVersion: string | null) => InstallPreview) | null;
   /** 下一次 Settings.update 抛出的错误文本（用于失败路径）。 */
   failSettingsSave: string | null;
+  /** 安装插件时挂起宿主返回，便于测试安装过渡态；调用 releaseInstall() 继续。 */
+  holdInstall: boolean;
+  releaseInstall: (() => void) | null;
   /** 下一次 Site.list 抛出的错误（{code,message,retryAfterMs}）。 */
   failList: { code: string; message: string; retryAfterMs?: number } | null;
   /** 插件读取是否抛错（模拟插件 trap 隔离后的错误呈现）。 */
   failDetail: { code: string; message: string } | null;
+  /** 应用更新（nsh/updater 测试替身）：下一次 checkForUpdate 的结果。 */
+  updateResult: MockUpdate | null;
+  updateCheckCalls: number;
+  updateDownloadCalls: number;
+  updateInstallCalls: number;
+  updateInstallOnQuitCalls: number;
+  failUpdateCheck: string | null;
+  failUpdateDownload: string | null;
+  failUpdateInstall: string | null;
+}
+
+export interface MockUpdate {
+  version: string;
+  notes?: string | null;
+  url: string;
+  canInstall: boolean;
+  shell: boolean;
 }
 
 export interface HostOptions {
@@ -170,6 +190,7 @@ export interface HostOptions {
   tasks?: DownloadTask[];
   settings?: Partial<Settings>;
   inspectPreview?: (path: string, existingVersion: string | null) => InstallPreview;
+  updateResult?: MockUpdate | null;
 }
 
 export function makeState(options?: HostOptions): MockState {
@@ -212,8 +233,18 @@ export function makeState(options?: HostOptions): MockState {
     openDownloadDirCalls: 0,
     inspectPreview: options?.inspectPreview ?? null,
     failSettingsSave: null,
+    holdInstall: false,
+    releaseInstall: null,
     failList: null,
     failDetail: null,
+    updateResult: options?.updateResult ?? null,
+    updateCheckCalls: 0,
+    updateDownloadCalls: 0,
+    updateInstallCalls: 0,
+    updateInstallOnQuitCalls: 0,
+    failUpdateCheck: null,
+    failUpdateDownload: null,
+    failUpdateInstall: null,
   };
 }
 
@@ -503,7 +534,7 @@ export function makeHost(options?: HostOptions): MockHost {
 
   const native: Record<string, {} | null | ((...args: any[]) => unknown)> = {
     // ---- 应用信息 ----
-    "AppInfo.version": () => "0.1.0",
+    "AppInfo.version": () => "0.3.0",
     "AppInfo.repoUrl": () => "https://github.com/tiramission/vitrine",
     "AppInfo.dataDir": () => "C:\\Users\\mock\\AppData\\Vitrine",
 
@@ -576,7 +607,15 @@ export function makeHost(options?: HostOptions): MockHost {
     },
     "Plugins.install": (path: string) => {
       state.installCalls.push(path);
-      return json(installFromPreview(previewFor(state, path)));
+      const meta = json(installFromPreview(previewFor(state, path)));
+      if (!state.holdInstall) return meta;
+      state.holdInstall = false;
+      return new Promise((resolve) => {
+        state.releaseInstall = () => {
+          state.releaseInstall = null;
+          resolve(meta);
+        };
+      });
     },
     "Plugins.inspectBytes": (name: string, bytes: Uint8Array) => {
       state.inspectBytesCalls.push(`${name}:${byteLengthOf(bytes)}`);
@@ -752,10 +791,46 @@ export function makeHost(options?: HostOptions): MockHost {
     "FileDialog.saveFile": () => null,
   };
 
+  // nsh/updater 测试替身：验证检查 → 下载 → 安装 / 退出时安装 / 前往发布页的完整流程。
+  const updater: Record<string, {} | null | ((...args: any[]) => unknown)> = {
+    checkForUpdate: async (_options?: unknown) => {
+      state.updateCheckCalls += 1;
+      if (state.failUpdateCheck) {
+        const msg = state.failUpdateCheck;
+        state.failUpdateCheck = null;
+        throw new Error(msg);
+      }
+      return state.updateResult;
+    },
+    downloadUpdate: async (onProgress?: ((p: { received: number; total?: number | null }) => void) | null) => {
+      state.updateDownloadCalls += 1;
+      if (state.failUpdateDownload) {
+        const msg = state.failUpdateDownload;
+        state.failUpdateDownload = null;
+        throw new Error(msg);
+      }
+      onProgress?.({ received: 42, total: 100 });
+      onProgress?.({ received: 100, total: 100 });
+    },
+    installAndRestart: async () => {
+      state.updateInstallCalls += 1;
+      if (state.failUpdateInstall) {
+        const msg = state.failUpdateInstall;
+        state.failUpdateInstall = null;
+        throw new Error(msg);
+      }
+    },
+    installOnQuit: async () => {
+      state.updateInstallOnQuitCalls += 1;
+    },
+    shellInfo: () => ({ version: "0.3.0", build: 3, nshVersion: "0.12.0", packages: false }),
+  };
+
   return {
     modules: {
       "vitrine-native": native,
       "nsh/desktop": desktop,
+      "nsh/updater": updater,
     },
     state,
   };

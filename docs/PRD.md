@@ -326,3 +326,38 @@
 - **Android 打包 job**：`native-shell/setup-nsh@v1`（`components: android, android-link-kit`，连同 NSH 安装一起缓存）、Temurin JDK 17、使用 `windows-latest` 预装 Android SDK 并以 `sdkmanager` 安装（`platform-tools`、`platforms;android-36`、`build-tools;36.0.0`、`ndk;27.2.12479018`）、Rust `aarch64-linux-android` 目标；产物 `Vitrine.apk` 与 `Vitrine-android.map` 上传并随 Release 发布。
 - **Action 版本**：统一使用各官方 action 的最新主版本（`actions/checkout@v7`、`actions/cache@v6`、`actions/upload-artifact@v7`、`actions/download-artifact@v8`、`actions/setup-java@v6`、`Swatinem/rust-cache@v2`、`dtolnay/rust-toolchain@stable`、`native-shell/setup-nsh@v1`），不再手写 `install.ps1` 安装 NSH。
 - **Release**：附加 Windows（`Vitrine.zip`、`Vitrine-setup.exe`、`Vitrine-windows.map`）与 Android（`Vitrine.apk`、`Vitrine-android.map`）产物；`gh release upload --clobber` 支持更新既有 Release。
+
+## 17. v0.3.0：产品化与质量修复
+
+### 17.1 目标
+
+把 v0.1/v0.2 的原型能力收口为可分发、可升级、可解释的产品：修复 Android 真实阻断问题，补齐桌面窗口与安装/更新体验，建立官网、MSIX 分发与签名发布流水线。
+
+### 17.2 问题修复
+
+| # | 问题 | 方案 | 验收 |
+| --- | --- | --- | --- |
+| 1 | Android 启动分类加载失败：`task 6 panicked with message "event loop thread panicked"` | 根因是 `reqwest` 的默认 `rustls-platform-verifier` 在 Android 依赖宿主 JNI 初始化。`HttpEngine` 改为预配置 rustls：`webpki-roots` 内置根证书、ring 加密提供者、显式 `h2` / `http/1.1` ALPN；UA 带应用版本 | Rust 单测构建 direct/custom/system 三种 client 并校验 ALPN；`nsh test` 全过；CI 产出 v0.3.0 APK |
+| 2 | 安装插件缺少过渡动画 | 确认安装后进入 `preparing → installing → done` 分阶段进度面板，成功徽标弹入并停留后收起 | TSX 测试挂起宿主返回，逐阶段断言文案与 68% |
+| 3 | 桌面端不要原生标题栏 | `window.titleBar.style = "hidden"`，自绘 `AppTitleBar`（`nsh/base` `TitleBar`）承载拖拽/双击最大化/系统按钮避让与路由上下文 | TSX 测试标题栏、上下文随路由更新与移动端不渲染 |
+| 4 | 图集自带的下载链接应放在前面 | 详情页将 `downloads` 区移到标题/摘要之后、正文与媒体之前 | TSX 测试断言「图集下载（2）」< 正文 < 媒体（4） |
+
+### 17.3 产品化功能需求
+
+| 模块 | 需求 |
+| --- | --- |
+| 应用内自更新 | `nsh.json` 配置 `updater.github` 与 Ed25519 公钥；启动静默检查一次；设置页手动检查、更新说明、带进度下载、桌面立即安装并重启 / 退出时安装、Android 系统安装器、失败重试；侧栏待安装提示；开发运行不请求更新 |
+| 更新发布流水线 | tag 构建后运行 `nsh update-manifest` 生成 `latest.json` 与 `latest.json.sig`，与带版本号归档一起上传 Release；`UPDATE_SECRET` 仅存于 GitHub Secrets |
+| Android 发布签名 | 固定 release keystore（Secrets `ANDROID_KEYSTORE_BASE64` / `ANDROID_KEYSTORE_PASSWORD` / `ANDROID_KEY_ALIAS`），每次发布同一密钥，保证应用内自更新可覆盖安装；未配置时回退 debug key |
+| MSIX | `nsh package --target windows --format msix` 产出 `Vitrine.msix`；可选证书（`WINDOWS_CERT_PFX_BASE64` / `WINDOWS_CERT_PASSWORD`）签名；未签名包用于 Store 提交或后续签名 |
+| 产品官网 | `website/` 单页站点：产品定位、特性、界面截图筛选与灯箱、Windows/Android 下载、插件规范示例、自更新与隐私；`pages.yml` 部署 GitHub Pages |
+| 文档 | 新增 `PRIVACY.md`；更新 `CHANGELOG.md`、`README.md`、`DESIGN.md` 动效与收尾清单 |
+
+### 17.4 验收（v0.3.0）
+
+- `nsh check`、`nsh build`、`nsh test`（63 项：36 项 Rust 单测 + 2 项 e2e + 25 条 TSX）全部通过；`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings` 通过。
+- Windows 打包产出 `Vitrine.zip`、`Vitrine-setup.exe`、`Vitrine-windows.map`、`Vitrine.msix` 与带版本号更新归档 `Vitrine-0.3.0-windows-x86_64.zip`。
+- Android 打包产出 `Vitrine.apk`（release keystore 签名）与 `Vitrine-0.3.0-android-aarch64.apk`。
+- v0.3.0 Release 附带 `latest.json`、`latest.json.sig`；线上 `https://github.com/tiramission/vitrine/releases/latest/download/latest.json` 可被应用读取并通过验签。
+- 产品官网部署至 `https://tiramission.github.io/vitrine/`。
+- 安全：`keys/update.secret`、`vitrine-keys/` 不入库；仓库只提交 `keys/update.pub`。
