@@ -388,14 +388,14 @@
           <p class="lede">Vitrine（橱窗）是一个<strong>不内置任何站点</strong>的自定义站点画廊。所有来源都以 <code>.wasm</code> 插件的形式由你安装：看图、看视频、下载图集。你的画廊，只摆你选择的内容。</p>
           <div class="cta-row">
             <a class="btn btn-primary" href="#download">
-              下载 v0.4.3
+              下载 v0.4.4
               <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
             </a>
             <a class="btn btn-outline" href="https://github.com/tiramission/vitrine/blob/main/docs/plugin-spec.md">阅读插件规范</a>
             <a class="btn btn-ghost" href="#gallery">先看看界面</a>
           </div>
           <div class="hero-meta">
-            <span><i class="dot"></i> v0.4.3 已发布</span>
+            <span><i class="dot"></i> v0.4.4 已发布</span>
             <span>Windows 10 1809+ x64</span>
             <span>Android 8.0+（arm64-v8a）</span>
             <span>MIT 开源 · 无遥测</span>
@@ -409,7 +409,7 @@
               <b>Vitrine</b>
               <span class="sep"></span>
               <span>浏览 · 示例画廊</span>
-              <span class="right">本地画廊 · v0.4.3</span>
+              <span class="right">本地画廊 · v0.4.4</span>
             </div>
             <img class="shot" src="assets/screenshots/prism/desktop-browse-light.png" alt="Vitrine 方案 C · 棱镜 Prism 桌面浏览页截图：顶部导航、Bento 首屏焦点图集与蓝橙统计磁贴" width="2040" height="1290">
           </div>
@@ -510,7 +510,7 @@
           <div class="section-head reveal">
             <span class="eyebrow">界面巡礼</span>
             <h2>棱镜成相，蓝橙有度。</h2>
-            <p>方案 C · 棱镜 Prism：雾白纸面或墨黑夜幕作底，电光钴蓝承担主操作，橘红只留给强调与提醒；大圆角卡片与胶囊控件替代旧版侧栏。点击任意截图可放大查看（截图为 v0.4.3 正式版 Prism 界面）。</p>
+            <p>方案 C · 棱镜 Prism：雾白纸面或墨黑夜幕作底，电光钴蓝承担主操作，橘红只留给强调与提醒；大圆角卡片与胶囊控件替代旧版侧栏。点击任意截图可放大查看（截图为 v0.4.3 Prism 界面；v0.4.4 在此基础收紧全端布局密度、优化筛选与视频播放器，并将更新说明改为 Markdown 渲染）。</p>
           </div>
           <div class="filters" role="group" aria-label="按主题筛选截图">
             <button type="button" data-filter="all" aria-pressed="true">全部</button>
@@ -585,7 +585,7 @@
     <section class="section" id="download">
       <div class="wrap">
         <div class="section-head reveal">
-          <span class="eyebrow">下载 Vitrine v0.4.3</span>
+          <span class="eyebrow">下载 Vitrine v0.4.4</span>
           <h2>选一个平台，开始布置你的橱窗。</h2>
           <p>所有安装包都发布在 GitHub Releases。Windows 与 Android 共用同一份代码与同一套插件。</p>
         </div>
@@ -623,7 +623,7 @@
                 <h3>Android <small>arm64-v8a · Android 8.0+（API 26）</small></h3>
               </div>
             </div>
-            <p>手机上的完整画廊：同一套 TSX 紧凑布局、白色浮动胶囊 Dock、底部圆角筛选弹层、安全区避让、连续触控手势灯箱、下载中心任务管理与系统文件选择器安装插件。v0.4.0 修复 Android 视频播放失败（本地路径转 file:// URI），并重做移动端布局与触控尺寸；Prism 改版（v0.4.3）重做了 Dock 导航与全部紧凑页面，尚待 Android 真机验证。</p>
+            <p>手机上的完整画廊：同一套 TSX 紧凑布局、白色浮动胶囊 Dock、底部圆角筛选弹层、安全区避让、连续触控手势灯箱、下载中心任务管理与系统文件选择器安装插件。v0.4.0 起修复 Android 视频播放失败；v0.4.4 补强 <code>content:// → file://</code> 自动回退与 15 秒无进度超时兜底，修复下载页面滚动异常、收紧布局密度并重做视频播放器，尚待 Android 真机验证。</p>
             <div class="dl-actions">
               <a class="btn btn-primary" href="https://github.com/tiramission/vitrine/releases/latest" data-asset-suffix="-android-aarch64.apk">
                 下载 APK <span style="font-weight:500;opacity:.75">arm64-v8a</span>

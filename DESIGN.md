@@ -158,6 +158,6 @@
 
 ## 11. 版本记录
 
-- **整体体验优化（v0.4.3 后续反馈，待发布）**：设置页更新说明改用 `TextView` 渲染 Markdown；修复下载中心移动端 `Scroll` 被轮询重建导致滚动位置重置与 effect 重入；修复解锁、插件日志与插件并发操作竞态；桌面顶栏 / Dock / 按钮 / 输入框 / 页面边距 / Bento / 卡片密度统一收紧，浏览宽屏 5 列。
-- **v0.4.3 反馈修复（Issue #18，待发布）**：浏览页移除常驻筛选胶囊，改为桌面 `BrowseToolbar` + `SourceOverlay` + 居中 `FilterOverlay`、紧凑 `CompactFilterBar` + 底部 `FilterOverlay`；`ViewerImageStage` 隔离图片节点并关闭加载淡入修复大图闪烁；`VideoPlayer` 重做舞台浮层、16:9 视频卡与深色媒体控制条，新增 15 秒无进度超时兜底与自动 `content:// → file://` 回退；`mediaFileUri` 支持 Android FilesProvider `content://`，`videoErrorText` 支持 `media error <what> (<extra>)` 映射。
+- **整体体验优化（v0.4.4，Issue #20 / PR #21）**：设置页更新说明改用 `TextView` 渲染 Markdown；修复下载中心移动端 `Scroll` 被轮询重建导致滚动位置重置与 effect 重入；修复解锁、插件日志与插件并发操作竞态；桌面顶栏 / Dock / 按钮 / 输入框 / 页面边距 / Bento / 卡片密度统一收紧，浏览宽屏 5 列。
+- **v0.4.3 反馈修复（v0.4.4，Issue #18 / PR #19）**：浏览页移除常驻筛选胶囊，改为桌面 `BrowseToolbar` + `SourceOverlay` + 居中 `FilterOverlay`、紧凑 `CompactFilterBar` + 底部 `FilterOverlay`；`ViewerImageStage` 隔离图片节点并关闭加载淡入修复大图闪烁；`VideoPlayer` 重做舞台浮层、16:9 视频卡与深色媒体控制条，新增 15 秒无进度超时兜底与自动 `content:// → file://` 回退；`mediaFileUri` 支持 Android FilesProvider `content://`，`videoErrorText` 支持 `media error <what> (<extra>)` 映射。
 - **Prism（v0.4.3，Issue #16）**：全量替换旧版暖白画廊设计系统与侧栏 / 抽屉导航；新增 `AppNav`（TopNav / MobileDock / UpdateHint）与 `BrowseFilters`（SitePills / CategoryPills）；重写全部页面与 `src/ui/` 控件层。旧版设计文档（画廊主题、旧侧栏动效清单等）可通过 Git 历史查看，不再作为实现依据。
