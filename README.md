@@ -8,8 +8,8 @@
 
 - 仓库：<https://github.com/tiramission/vitrine>
 - 产品官网：<https://tiramission.github.io/vitrine/>
-- 最新版本：v0.4.0（见 [Releases](https://github.com/tiramission/vitrine/releases/tag/v0.4.0)）
-- 文档：[PRD](docs/PRD.md) · [插件规范](docs/plugin-spec.md) · [插件契约 WIT](wit/site-plugin.wit) · [设计系统](DESIGN.md) · [隐私政策](PRIVACY.md) · [更新日志](CHANGELOG.md)
+- 最新版本：v0.4.1（见 [Releases](https://github.com/tiramission/vitrine/releases/tag/v0.4.1)）
+- 文档：[插件规范](docs/plugin-spec.md) · [插件契约 WIT](wit/site-plugin.wit) · [设计系统](DESIGN.md) · [隐私政策](PRIVACY.md) · [更新日志](CHANGELOG.md)
 
 ## 特性
 
@@ -45,10 +45,11 @@
 
 ## 快速开始（Windows x64）
 
-1. 从 [Releases v0.4.0](https://github.com/tiramission/vitrine/releases/tag/v0.4.0) 下载：
-   - `Vitrine-setup.exe` 安装包，或 `Vitrine.zip` 便携包解压后运行 `Vitrine/Vitrine.exe`；
-   - `Vitrine.msix`：自签名 MSIX 包，适合 Windows 侧载安装或企业内分发。首次安装前需信任随 Release 提供的公开证书 `Vitrine-msix-sign.cer`（管理员 PowerShell 运行 `scripts/install-msix-cert.ps1`，或双击证书安装到“本地计算机 → 受信任人”），再双击 `Vitrine.msix` 安装。
-   - `Vitrine-setup.exe` / `Vitrine.zip` 未做商业代码签名，首次运行若出现 SmartScreen 提示，选择“更多信息 → 仍要运行”；MSIX 使用项目自签名证书签名，签名主体为 `CN=Vitrine`。
+1. 从 [Releases v0.4.1](https://github.com/tiramission/vitrine/releases/tag/v0.4.1) 下载。发布资产统一命名为 `Vitrine-<版本>-<平台>-<架构>[-角色].<扩展名>`：
+   - `Vitrine-0.4.1-windows-x86_64-setup.exe` 安装包，或 `Vitrine-0.4.1-windows-x86_64.zip` 便携包解压后运行 `Vitrine/Vitrine.exe`（该 zip 同时是应用内更新归档，不另发重复的便携包）；
+   - `Vitrine-0.4.1-windows-x86_64.msix`：自签名 MSIX 包，适合 Windows 侧载安装或企业内分发。首次安装前需信任随 Release 提供的公开证书 `Vitrine-msix-sign.cer`（管理员 PowerShell 运行 `scripts/install-msix-cert.ps1`，或双击证书安装到“本地计算机 → 受信任人”），再双击 MSIX 安装；
+   - `Vitrine-0.4.1-bundle.map` 是 JS source map；`latest.json` / `latest.json.sig` 是带签名的应用内更新清单；公开证书固定叫 `Vitrine-msix-sign.cer`（跨版本通用）。
+   - 安装包与便携版未做商业代码签名，首次运行若出现 SmartScreen 提示，选择“更多信息 → 仍要运行”；MSIX 使用项目自签名证书签名，签名主体为 `CN=Vitrine`。
    - 运行需要 Windows 10 1809+ x64。安装版与便携版均支持应用内自更新（设置 → 关于与更新）。
 2. 首次启动是空画廊。在 **插件管理 → 安装插件…**（或空画廊引导按钮）选择 `.wasm` 文件，核对清单与权限后确认安装（安装过程有「校验 → 写入 → 完成」分阶段进度）。
 3. 试用示例：下载仓库里的 [`examples/dist/fixture.wasm`](examples/dist/fixture.wasm)，并启动随仓库提供的示例站点（需要 Python 3）：
@@ -59,9 +60,9 @@
 
    安装 `fixture.wasm` 后侧栏出现“示例画廊（Fixture）”：14 篇帖子、6 个分类、搜索、密码帖（`p-003` 密码 `vitrine`、`p-014` 密码 `winter-pass`）、视频帖、直链/网盘解析下载与解压密码（`vitrine`）。
 
-### Android（v0.4.0）
+### Android（v0.4.1）
 
-1. 从 [Releases v0.4.0](https://github.com/tiramission/vitrine/releases/tag/v0.4.0) 下载 `Vitrine.apk`（arm64-v8a，minSdk 26 / Android 8.0+，targetSdk 36）。CI 使用项目固定的 Android 发布密钥（Secrets `ANDROID_KEYSTORE_*`）签名，可覆盖升级并通过应用内自更新下载新 APK；首次安装需允许“安装未知来源应用”。
+1. 从 [Releases v0.4.1](https://github.com/tiramission/vitrine/releases/tag/v0.4.1) 下载 `Vitrine-0.4.1-android-aarch64.apk`（arm64-v8a，minSdk 26 / Android 8.0+，targetSdk 36；同一文件也是应用内更新归档）。CI 使用项目固定的 Android 发布密钥（Secrets `ANDROID_KEYSTORE_*`）签名，可覆盖升级并通过应用内自更新下载新 APK；首次安装需允许“安装未知来源应用”。
 2. 首次启动同样是空画廊：点菜单按钮 → 插件管理（或空画廊引导按钮）→ 安装插件…，由系统文档选择器选择 `.wasm` 文件，核对清单与权限后安装。v0.3.0 修复了 Android 请求线程的 TLS 初始化 panic，插件网络请求改用内置根证书，分类与列表可正常加载。
 3. 手机端交互：左右滑动切换灯箱图片，双指捏合或双击放大，底部缩放条提供缩小/百分比/放大/适应/1:1；系统返回键依次关闭灯箱、解锁框、抽屉或退回上一页；设置页可复制下载目录路径（默认在应用数据目录的 `downloads/` 下，可用系统文件管理器查看）；下载中心可筛选、暂停/继续、删除已完成文件与清理记录；「关于与更新」中下载 APK 后按系统提示完成安装。**v0.4.0 修复 Android 视频播放失败 `media error -2147483648`（本地路径转 `file://` URI）、重做移动端布局与触控尺寸、灯箱缩放改为原生连续驱动。**
 
@@ -108,7 +109,7 @@
   scripts/                    fixture 插件与站点生成脚本
   screenshots/                真机浅/深色验收截图
   keys/update.pub             应用内更新验签公钥（私钥 keys/update.secret 已 gitignore）
-  docs/                       PRD、插件规范
+  docs/                       插件规范
   PRIVACY.md                  隐私政策
   ```
 
@@ -119,7 +120,7 @@
 ```sh
 nsh check       # Rust cargo check + TSX 类型检查
 nsh build       # 打包 TSX 与资源到 .nsh/out
-nsh test        # cargo test（36 单测 + 2 e2e）+ 25 条 TSX 无头测试（含移动端与更新流程）
+nsh test        # cargo test（37 单测 + 2 e2e）+ 27 条 TSX 无头测试（含移动端与更新流程）
 nsh test --filter 移动端      # 只跑移动端用例（Android 390×844 + 安全区）
 nsh run         # 在 Windows 原生宿主中运行
 nsh test App.tsx --target windows --headless   # 真机宿主无头脚本模式（见下）
@@ -133,7 +134,7 @@ nsh package --target windows --format msix --sign cert.pfx   # 产出并签名 .
 nsh package --target android --abi arm64-v8a   # 产出 .nsh/out/Vitrine.apk（需 Android SDK/NDK/JDK 与 Rust aarch64-linux-android 目标）
 nsh update-manifest .nsh/out/Vitrine-*-windows-*.zip .nsh/out/Vitrine-*-android-*.apk \
   --notes CHANGELOG.md --key keys/update.secret \
-  --base-url https://github.com/tiramission/vitrine/releases/download/v0.4.0 -o dist   # 生成 latest.json 与 latest.json.sig
+  --base-url https://github.com/tiramission/vitrine/releases/download/v0.4.1 -o dist   # 生成 latest.json 与 latest.json.sig
 ```
 
 Android 打包前置（本机或 CI）：NSH `nsh component add android android-link-kit`、JDK 17、Android SDK（`platform-tools`、`platforms;android-36`、`build-tools;36.0.0`、`ndk;27.2.12479018`，`ANDROID_NDK_HOME` 指向 NDK）、`rustup target add aarch64-linux-android`。
@@ -142,7 +143,7 @@ Android 打包前置（本机或 CI）：NSH `nsh component add android android-
 >
 > - `.github/workflows/ci.yml`（PR / main 质量门禁，文档、官网、截图变动不触发）：`check`（fmt / clippy / `nsh check` / `nsh build`）与 `test`（`nsh test`，含 Rust 单测/e2e 与 TSX 无头测试）并行；`test` 用 `actions/cache@v6` 缓存 NSH 0.12 的 `~/.nsh/cache/rustc`。
 > - `.github/workflows/release.yml`（`v*` 标签，或 `workflow_dispatch` 手动仅打包验证）：`package-windows` 与 `package-android` 并行，再 `release` 汇总。Windows job 一次 `nsh package --target windows --format msix --sign` 产出便携包、安装器、带版本号更新归档与自签名 MSIX，并校验签名主体为 `CN=Vitrine`；Android job 用 `native-shell/setup-nsh@v1`（`components: android, android-link-kit`）、`actions/setup-java@v6`、`android-actions/setup-android@v4` 安装 SDK/NDK，用 `timheuer/base64-to-file@v2` 解码 keystore 后 `nsh package --target android --abi arm64-v8a`（配置 `ANDROID_KEYSTORE_*` 时用发布密钥签名）。
-> - `release` job 用 `actions/github-script@v9` 从 `CHANGELOG.md` 只提取当前 tag 的版本章节写入 `release-notes.md`，`nsh update-manifest` 用它生成并签名 `latest.json` / `latest.json.sig`，再由 `softprops/action-gh-release@v3` 发布（Release 正文与更新说明都只含当前版本）。
+> - `release` job 用 `actions/github-script@v9` 从 `CHANGELOG.md` 只提取当前 tag 的版本章节写入 `release-notes.md`，`nsh update-manifest` 用带版本号的 `Vitrine-<版本>-windows-x86_64.zip` / `Vitrine-<版本>-android-aarch64.apk` 生成并签名 `latest.json` / `latest.json.sig`，再由 `softprops/action-gh-release@v3` 发布（Release 正文与更新说明都只含当前版本）。打包 job 会把安装器/MSIX/source map 统一改名为 `Vitrine-<版本>-windows-x86_64-setup.exe`、`Vitrine-<版本>-windows-x86_64.msix` 与单一 `Vitrine-<版本>-bundle.map`，不再重复上传无版本号的同名副本。
 > - 缓存：`Swatinem/rust-cache@v2` 缓存 `vitrine-native` Cargo target，`actions/cache@v6` 缓存 `~/.nsh/cache/rustc`（测试、Windows 打包、Android 打包各自独立键，键含 NSH 版本与锁文件哈希）；打包 job 用 `CARGO_PROFILE_RUNNER_LTO=thin`、`CARGO_PROFILE_RUNNER_CODEGEN_UNITS=16` 覆盖 runner 的 fat LTO 配置，测试与检查关闭调试符号（`CARGO_PROFILE_DEV_DEBUG=0`）。所有 action 保持最新主版本。
 >
 > `.github/workflows/pages.yml` 在 `website/**` 变更时用 `actions/configure-pages@v6`、`upload-pages-artifact@v5`、`deploy-pages@v5` 部署产品官网到 GitHub Pages。
@@ -163,7 +164,7 @@ python scripts/gen_fixture_site.py  # 生成 examples/fixture-site/posts.json �
 
 > 注意：Rust e2e 测试（`ext/vitrine-native/tests/fixture_e2e.rs`）会在进程内占用 `127.0.0.1:8123` 提供 `examples/fixture-site`；同时手动运行 `python -m http.server 8123` 会导致 e2e 端口冲突。
 
-## 验收对照（PRD §11）
+## 验收对照（核心功能）
 
 | # | 验收项 | 证据 |
 | --- | --- | --- |
@@ -188,7 +189,7 @@ python scripts/gen_fixture_site.py  # 生成 examples/fixture-site/posts.json �
 | 5 | 应用内自更新 | `src/update.ts` 状态机 + `UpdatePanel` + 侧栏提示；TSX 测试覆盖静默发现、下载进度、退出时安装、立即安装、已是最新、失败重试与移动端流程；CI 生成并签名 `latest.json` |
 | 6 | MSIX 打包 | `package-windows` 产出并自签名的 `Vitrine.msix` 随 Release 发布（附公开证书 `Vitrine-msix-sign.cer`；配置 `WINDOWS_CERT_*` 后强制签名并校验） |
 | 7 | 产品官网 | `website/index.html` 部署到 <https://tiramission.github.io/vitrine/>（Pages workflow） |
-| 8 | 隐私与文档 | `PRIVACY.md`、`CHANGELOG.md` v0.3.0、`DESIGN.md` v0.3.0 动效清单、`docs/PRD.md` §17、README |
+| 8 | 隐私与文档 | `PRIVACY.md`、`CHANGELOG.md` v0.3.0、`DESIGN.md` v0.3.0 动效清单、README |
 
 ## 验收对照（v0.3.1 体验修补与 CI）
 

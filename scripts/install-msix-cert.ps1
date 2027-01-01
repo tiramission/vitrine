@@ -15,4 +15,4 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
 $resolved = (Resolve-Path -LiteralPath $CertificatePath).Path
 $cert = Import-Certificate -FilePath $resolved -CertStoreLocation 'Cert:\LocalMachine\TrustedPeople'
 Write-Host "已信任 Vitrine MSIX 自签名证书：$($cert.Subject)（指纹 $($cert.Thumbprint)）"
-Write-Host '现在可以双击 Vitrine.msix 安装，或运行：Add-AppxPackage .\Vitrine.msix'
+Write-Host '现在可以双击下载的 Vitrine-<版本>-windows-x86_64.msix 安装，或运行：Add-AppxPackage .\Vitrine-<版本>-windows-x86_64.msix'

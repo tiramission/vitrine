@@ -387,14 +387,14 @@
           <p class="lede">Vitrine（橱窗）是一个<strong>不内置任何站点</strong>的自定义站点画廊。所有来源都以 <code>.wasm</code> 插件的形式由你安装：看图、看视频、下载图集。你的画廊，只摆你选择的内容。</p>
           <div class="cta-row">
             <a class="btn btn-primary" href="#download">
-              下载 v0.4.0
+              下载 v0.4.1
               <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
             </a>
             <a class="btn btn-outline" href="https://github.com/tiramission/vitrine/blob/main/docs/plugin-spec.md">阅读插件规范</a>
             <a class="btn btn-ghost" href="#gallery">先看看界面</a>
           </div>
           <div class="hero-meta">
-            <span><i class="dot"></i> v0.4.0 已发布</span>
+            <span><i class="dot"></i> v0.4.1 已发布</span>
             <span>Windows 10 1809+ x64</span>
             <span>Android 8.0+（arm64-v8a）</span>
             <span>MIT 开源 · 无遥测</span>
@@ -408,7 +408,7 @@
               <b>Vitrine</b>
               <span class="sep"></span>
               <span>浏览 · 示例画廊</span>
-              <span class="right">本地画廊 · v0.4.0</span>
+              <span class="right">本地画廊 · v0.4.1</span>
             </div>
             <img class="shot" src="assets/screenshots/01-browse-light-v031.png" alt="Vitrine v0.3.1 浏览页真机截图：自绘标题栏、侧栏分类树与三列帖子卡片网格" width="1860" height="1172">
           </div>
@@ -592,7 +592,7 @@
     <section class="section" id="download">
       <div class="wrap">
         <div class="section-head reveal">
-          <span class="eyebrow">下载 Vitrine v0.4.0</span>
+          <span class="eyebrow">下载 Vitrine v0.4.1</span>
           <h2>选一个平台，开始布置你的橱窗。</h2>
           <p>所有安装包都发布在 GitHub Releases。Windows 与 Android 共用同一份代码与同一套插件。</p>
         </div>
@@ -609,15 +609,15 @@
             </div>
             <p>三种分发形式，任选其一。桌面端使用自绘标题栏，设置里可检查更新、下载并在重启时安装新版本。</p>
             <div class="dl-actions">
-              <a class="btn btn-primary" href="https://github.com/tiramission/vitrine/releases/latest/download/Vitrine-setup.exe">
+              <a class="btn btn-primary" href="https://github.com/tiramission/vitrine/releases/latest" data-asset-suffix="-windows-x86_64-setup.exe">
                 下载安装包 <span style="font-weight:500;opacity:.75">.exe</span>
               </a>
-              <a class="btn btn-outline" href="https://github.com/tiramission/vitrine/releases/latest/download/Vitrine.zip">便携版 .zip</a>
-              <a class="btn btn-outline" href="https://github.com/tiramission/vitrine/releases/latest/download/Vitrine.msix">MSIX 包（自签名）</a>
+              <a class="btn btn-outline" href="https://github.com/tiramission/vitrine/releases/latest" data-asset-suffix="-windows-x86_64.zip">便携版 .zip</a>
+              <a class="btn btn-outline" href="https://github.com/tiramission/vitrine/releases/latest" data-asset-suffix="-windows-x86_64.msix">MSIX 包（自签名）</a>
               <a class="btn btn-outline" href="https://github.com/tiramission/vitrine/releases/latest/download/Vitrine-msix-sign.cer">下载信任证书</a>
             </div>
             <div class="req">
-              <b>说明：</b>安装包与便携版未做商业代码签名；首次运行若出现 SmartScreen 提示，请选择「更多信息 → 仍要运行」。MSIX 使用项目自签名证书（主体 <code>CN=Vitrine</code>）签名，首次安装前请先下载 <code>Vitrine-msix-sign.cer</code>，以管理员 PowerShell 运行 <code>scripts/install-msix-cert.ps1</code>（或把证书安装到「本地计算机 → 受信任人」），再双击 <code>Vitrine.msix</code> 安装。应用内更新包由 NSH 的更新私钥签名，下载时自动校验。
+              <b>说明：</b>安装包与便携版未做商业代码签名；首次运行若出现 SmartScreen 提示，请选择「更多信息 → 仍要运行」。MSIX 使用项目自签名证书（主体 <code>CN=Vitrine</code>）签名，首次安装前请先下载 <code>Vitrine-msix-sign.cer</code>，以管理员 PowerShell 运行 <code>scripts/install-msix-cert.ps1</code>（或把证书安装到「本地计算机 → 受信任人」），再双击 <code>Vitrine-&lt;版本&gt;-windows-x86_64.msix</code> 安装。所有平台产物统一命名为 <code>Vitrine-&lt;版本&gt;-&lt;平台&gt;-&lt;架构&gt;[-角色].&lt;扩展名&gt;</code>（如 <code>-windows-x86_64-setup.exe</code>、<code>-windows-x86_64.zip</code>、<code>-android-aarch64.apk</code>）；应用内更新包由 NSH 的更新私钥签名，下载时自动校验。
             </div>
           </article>
 
@@ -632,7 +632,7 @@
             </div>
             <p>手机上的完整画廊：抽屉导航、安全区避让、连续触控手势灯箱、下载中心任务管理与系统文件选择器安装插件。v0.4.0 修复 Android 视频播放失败（本地路径转 file:// URI），并重做移动端布局与触控尺寸。</p>
             <div class="dl-actions">
-              <a class="btn btn-primary" href="https://github.com/tiramission/vitrine/releases/latest/download/Vitrine.apk">
+              <a class="btn btn-primary" href="https://github.com/tiramission/vitrine/releases/latest" data-asset-suffix="-android-aarch64.apk">
                 下载 APK <span style="font-weight:500;opacity:.75">arm64-v8a</span>
               </a>
               <a class="btn btn-outline" href="https://github.com/tiramission/vitrine/releases/latest">查看 Release 说明</a>
@@ -767,7 +767,7 @@
             </ul>
             <div class="panel-links">
               <a class="tag-link" href="https://github.com/tiramission/vitrine/blob/main/PRIVACY.md">隐私政策</a>
-              <a class="tag-link" href="https://github.com/tiramission/vitrine/blob/main/docs/PRD.md">PRD</a>
+              <a class="tag-link" href="https://github.com/tiramission/vitrine/blob/main/docs/plugin-spec.md">插件规范</a>
               <a class="tag-link" href="https://github.com/tiramission/vitrine/blob/main/DESIGN.md">设计系统</a>
             </div>
           </article>
@@ -782,8 +782,8 @@
         <h2>你的橱窗，由你决定摆什么。</h2>
         <p>下载 Vitrine，安装第一个 .wasm 站点插件。没有账号，没有预置源，没有遥测。</p>
         <div class="cta-row">
-          <a class="btn btn-primary" href="https://github.com/tiramission/vitrine/releases/latest/download/Vitrine-setup.exe">下载 Windows 安装包</a>
-          <a class="btn btn-outline" href="https://github.com/tiramission/vitrine/releases/latest/download/Vitrine.apk">下载 Android APK</a>
+          <a class="btn btn-primary" href="https://github.com/tiramission/vitrine/releases/latest" data-asset-suffix="-windows-x86_64-setup.exe">下载 Windows 安装包</a>
+          <a class="btn btn-outline" href="https://github.com/tiramission/vitrine/releases/latest" data-asset-suffix="-android-aarch64.apk">下载 Android APK</a>
           <a class="btn btn-ghost" href="https://github.com/tiramission/vitrine">在 GitHub 查看源码</a>
         </div>
       </div>
@@ -870,6 +870,24 @@
       });
       document.getElementById("lbClose").addEventListener("click", function () { dlg.close(); });
       dlg.addEventListener("click", function (e) { if (e.target === dlg) dlg.close(); });
+
+      // 发布资产带版本号：按 GitHub 最新 Release 的资产后缀解析下载地址，失败时保留 Releases 页回退链接
+      var assetLinks = document.querySelectorAll("a[data-asset-suffix]");
+      if (assetLinks.length && window.fetch) {
+        fetch("https://api.github.com/repos/tiramission/vitrine/releases/latest")
+          .then(function (res) { if (!res.ok) throw new Error("HTTP " + res.status); return res.json(); })
+          .then(function (release) {
+            var assets = Array.isArray(release.assets) ? release.assets : [];
+            assetLinks.forEach(function (link) {
+              var suffix = link.getAttribute("data-asset-suffix");
+              var asset = assets.find(function (item) {
+                return typeof item.name === "string" && item.name.length > suffix.length && item.name.slice(-suffix.length) === suffix;
+              });
+              if (asset && asset.browser_download_url) link.href = asset.browser_download_url;
+            });
+          })
+          .catch(function () { /* 保留指向 Releases 页的链接 */ });
+      }
 
       // Code tabs
       var tabs = document.querySelectorAll(".code-tabs button");
