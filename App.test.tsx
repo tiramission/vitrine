@@ -636,6 +636,40 @@ test("下载闭环：媒体/图集/网盘链接入队，轮询推进，完成后
   expect(app.shows(`id:task-retry-${ids[3]}`)).toBe(true);
 });
 
+test("移动端：下载中心列表滚动位置在轮询刷新后保持稳定", async () => {
+  const host = makeHost();
+  for (let i = 1; i <= 16; i++) {
+    addTask(host.state, `t${String(i).padStart(2, "0")}`, {
+      title: `长列表任务 ${i}.zip`,
+      kind: "album",
+      status: "running",
+      progress: 30,
+      bytesDone: 2048,
+      bytesTotal: 10240,
+      createdAtMs: 1767200000000 + i * 1000,
+    });
+  }
+  const app = await openApp(host, PHONE);
+  await app.waitFor("id:post-p-001");
+  await app.press("id:nav-downloads");
+  await app.waitFor("id:downloads-page");
+  await app.waitFor("id:task-t01");
+  const before = app.layout("id:task-t10");
+  expect(before).toBeTruthy();
+  await app.scroll("id:downloads-scroll", 520);
+  await app.wait(80);
+  const scrolled = app.layout("id:task-t10");
+  expect(scrolled).toBeTruthy();
+  expect(scrolled!.y).toBeLessThan(before!.y - 300);
+  // 轮询每 500ms 写入新的任务快照：Scroll 不应被重建，滚动位置保持不变。
+  setTask(host.state, "t16", { progress: 55, bytesDone: 5632 });
+  await app.wait(700);
+  const afterPoll = app.layout("id:task-t10");
+  expect(afterPoll).toBeTruthy();
+  expect(Math.abs(afterPoll!.y - scrolled!.y)).toBeLessThan(2);
+  expect(joined(app, "id:task-t16")).toContain("55%");
+});
+
 test("下载中心：空态与打开下载目录按钮", async () => {
   const host = makeHost();
   const app = await openApp(host);
@@ -962,7 +996,7 @@ test("应用内更新：启动静默发现新版本，下载、退出时安装�
   const host = makeHost({
     updateResult: {
       version: "0.5.0",
-      notes: "· 全新的下载体验\n· 修复若干问题",
+      notes: "## 更新内容\n\n- **全新的**下载体验\n- 修复若干问题\n\n[v0.5.0 发布说明](https://example.test/releases/v0.5.0)",
       url: "https://github.com/tiramission/vitrine/releases/download/v0.5.0/Vitrine-0.5.0-windows-x86_64.zip",
       canInstall: true,
       shell: false,
@@ -977,7 +1011,15 @@ test("应用内更新：启动静默发现新版本，下载、退出时安装�
   await app.waitFor("id:update-available");
   const panel = joined(app, "id:update-panel");
   expect(panel).toContain("发现新版本 v0.5.0");
-  expect(panel).toContain("全新的下载体验");
+  // 更新说明使用 Markdown 渲染：标题、列表与链接文字可见，原始 Markdown 标记不再直接显示。
+  expect(panel).toContain("更新内容");
+  expect(panel).toContain("全新的");
+  expect(panel).toContain("下载体验");
+  expect(panel).toContain("修复若干问题");
+  expect(panel).toContain("v0.5.0 发布说明");
+  expect(panel).not.toContain("## 更新内容");
+  expect(panel).not.toContain("**全新的**");
+  expect(panel).not.toContain("](https://example.test/releases/v0.5.0)");
   expect(panel).toContain("下载并安装");
   expect(panel).toContain("已签名");
   expect(app.shows("id:update-check")).toBe(false);

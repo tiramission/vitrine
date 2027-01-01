@@ -28,7 +28,7 @@ function routeLabel(): string {
 export function AppTitleBar() {
   return (
     <TitleBar
-      class="h-10 shrink-0 flex-row items-center gap-2 border-b border-border/60 bg-background px-3"
+      class="h-9 shrink-0 flex-row items-center gap-2 border-b border-border/60 bg-background px-3"
       testID="app-title-bar"
     >
       <AppIcon size={16} />

@@ -58,21 +58,21 @@ function isValidProxyUrl(value: string): boolean {
 
 function Section(props: { icon: IconName; title: string; children?: JSX.Element }) {
   return (
-    <Surface class={isCompact() ? "p-4 gap-4" : "p-5 gap-4"}>
-      <View class="flex-row items-center gap-2.5">
-        <View class={cx("size-9 items-center justify-center bg-primary/12 shrink-0", RADIUS.control)}>
-          <Icon name={props.icon} size={isTouch() ? 18 : 17} tone="primary" />
+    <Surface class={isCompact() ? "p-3.5 gap-3" : "p-4 gap-3"}>
+      <View class="flex-row items-center gap-2">
+        <View class={cx("size-8 items-center justify-center bg-primary/12 shrink-0", RADIUS.control)}>
+          <Icon name={props.icon} size={isTouch() ? 17 : 15} tone="primary" />
         </View>
-        <Text class="text-[17px] font-bold text-foreground tracking-tight">{props.title}</Text>
+        <Text class="text-[15px] font-bold text-foreground tracking-tight">{props.title}</Text>
       </View>
-      <View class="gap-4">{props.children}</View>
+      <View class="gap-3">{props.children}</View>
     </Surface>
   );
 }
 
 function Row(props: { title: string; description?: string; children?: JSX.Element }) {
   return (
-    <View class={isCompact() ? "flex-col items-stretch gap-2.5" : "flex-row items-center justify-between gap-6"}>
+    <View class={isCompact() ? "flex-col items-stretch gap-2" : "flex-row items-center justify-between gap-4"}>
       <View class={isCompact() ? "gap-1.5" : "flex-1 gap-1"}>
         <Text class={cx("font-medium text-foreground", pick("text-sm", "text-[15px]"))}>{props.title}</Text>
         <If when={props.description}>
@@ -90,7 +90,7 @@ function Row(props: { title: string; description?: string; children?: JSX.Elemen
 
 function PathBox(props: { path: string }) {
   return (
-    <View class="flex-row items-center gap-2.5 px-3.5 py-2.5 rounded-2xl border border-border bg-muted/50">
+    <View class="flex-row items-center gap-2 px-3 py-2 rounded-xl border border-border bg-muted/50">
       <Icon name="folder" size={isTouch() ? 16 : 14} tone="muted" />
       <Text class={cx("flex-1 text-foreground", pick("text-xs", "text-[13px]"))} style={{ numberOfLines: 2, lineHeight: isTouch() ? 20 : 18 }}>
         {props.path || "（尚未设置）"}
@@ -199,18 +199,18 @@ export function SettingsPage() {
 
   const concurrencyItems = [1, 2, 3, 4].map((n) => ({ value: String(n), title: `${n} 个` }));
 
-  const pageWidth = () => (isCompact() ? Math.max(260, windowSize().width - (isPhone() ? 32 : 40)) : Math.max(720, Math.min(1180, windowSize().width - 64)));
-  const colWidth = () => (isCompact() ? pageWidth() : Math.floor((pageWidth() - 20) / 2));
+  const pageWidth = () => (isCompact() ? Math.max(260, windowSize().width - (isPhone() ? 32 : 40)) : Math.max(720, Math.min(1120, windowSize().width - 48)));
+  const colWidth = () => (isCompact() ? pageWidth() : Math.floor((pageWidth() - 16) / 2));
 
   return (
     <View class="absolute inset-0 z-20 flex flex-col bg-background" testID="settings-page">
       <PageTop title="设置" subtitle="更改会立即生效并保存到本地数据目录。" />
       <Scroll class="flex-1" contentClass="items-center" testID="settings-scroll">
         <View
-          class={isCompact() ? "flex-col items-stretch gap-4" : "flex-row items-start gap-5"}
-          style={{ width: pageWidth(), paddingBottom: isCompact() ? 104 + safeBottom() : 40 }}
+          class={isCompact() ? "flex-col items-stretch gap-3" : "flex-row items-start gap-4"}
+          style={{ width: pageWidth(), paddingBottom: isCompact() ? 92 + safeBottom() : 28 }}
         >
-          <View class="gap-4" style={{ width: colWidth() }}>
+          <View class="gap-3" style={{ width: colWidth() }}>
           {/* 下载 */}
           <Section icon="download" title="下载">
             <View class="gap-2">
@@ -388,7 +388,7 @@ export function SettingsPage() {
           </Section>
           </View>
 
-          <View class="gap-4" style={{ width: colWidth() }}>
+          <View class="gap-3" style={{ width: colWidth() }}>
           {/* 数据与诊断 */}
           <Section icon="cpu" title="数据与诊断">
             <View class="gap-2">

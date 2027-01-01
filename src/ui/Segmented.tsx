@@ -38,8 +38,8 @@ export function Segmented(props: {
               accessibilityLabel={opt().label}
               testID={props.testID ? `${props.testID}-${opt().value}` : undefined}
               class={cx(
-                "grow flex-row items-center justify-center gap-1.5 px-3 rounded-full hover:bg-card/70 aria-pressed:bg-card aria-pressed:shadow-sm",
-                pick("h-8", "h-11"),
+                "grow flex-row items-center justify-center gap-1.5 rounded-full hover:bg-card/70 aria-pressed:bg-card aria-pressed:shadow-sm",
+                pick("h-7 px-2.5", "h-11 px-3"),
                 motionClass("instant", "colors"),
               )}
             >

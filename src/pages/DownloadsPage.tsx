@@ -1,6 +1,6 @@
 // 下载中心（Prism）：蓝色统计磁贴 + 胶囊筛选 + 白色圆角任务卡。
 // 功能保持：全部 / 进行中 / 已完成 / 未完成、暂停/继续、重试、取消、删除文件与清理记录。
-import { effect, Scroll, signal, Text, View } from "nsh";
+import { effect, Scroll, signal, Text, untracked, View } from "nsh";
 import {
   activeDownloadCountSig,
   cancelTask,
@@ -120,10 +120,10 @@ function TaskRow(props: { task: DownloadTask }) {
     return task.status === "running" && task.speedBps > 0 ? `${base} · ${formatSpeed(task.speedBps)}` : base;
   };
   return (
-    <Surface class="p-4 gap-3.5" testID={`task-${t().id}`}>
-      <View class="flex-row items-start gap-3">
-        <View class={cx("items-center justify-center bg-primary/12 shrink-0", isTouch() ? "size-12" : "size-11", RADIUS.control)}>
-          <Icon name={kindIcon(t().kind)} size={isTouch() ? 21 : 19} tone="primary" />
+    <Surface class="p-3.5 gap-2.5" testID={`task-${t().id}`}>
+      <View class="flex-row items-start gap-2.5">
+        <View class={cx("items-center justify-center bg-primary/12 shrink-0", isTouch() ? "size-11" : "size-10", RADIUS.control)}>
+          <Icon name={kindIcon(t().kind)} size={isTouch() ? 19 : 17} tone="primary" />
         </View>
         <View class="flex-1 gap-1">
           <Text class={cx("font-bold text-foreground", pick("text-sm", "text-[15px]"))} style={{ numberOfLines: 1 }}>
@@ -137,7 +137,7 @@ function TaskRow(props: { task: DownloadTask }) {
       </View>
 
       <If when={showProgress()}>
-        <View class="gap-2 rounded-2xl bg-muted/50 px-3.5 py-3">
+        <View class="gap-1.5 rounded-2xl bg-muted/50 px-3 py-2.5">
           <Progress value={percent()} accessibilityLabel={`下载进度 ${percent()}%`} />
           <View class="flex-row items-center justify-between gap-2">
             <Text class={cx("text-muted-foreground", pick("text-[11px]", "text-xs"))} style={{ fontVariant: ["tabular-nums"] }}>
@@ -247,9 +247,9 @@ function StatTile(props: { label: string; value: number; accent: "blue" | "orang
   const sub = () =>
     props.accent === "blue" ? "text-primary-foreground/80" : props.accent === "orange" ? "text-highlight-foreground/75" : "text-muted-foreground";
   return (
-    <View class={cx("flex-1 justify-between shadow-sm", RADIUS.card, root(), isCompact() ? "p-3.5 h-[86px]" : "p-4 h-[104px]")}>
+    <View class={cx("flex-1 justify-between shadow-sm", RADIUS.control, root(), isCompact() ? "p-3 h-[72px]" : "p-3.5 h-[84px]")}>
       <Text class={cx("font-semibold", sub(), isCompact() ? "text-[11px]" : "text-xs")}>{props.label}</Text>
-      <Text class={cx("font-bold tracking-tight", fg(), isCompact() ? "text-[24px]" : "text-[30px]")} style={{ lineHeight: isCompact() ? 28 : 34, fontVariant: ["tabular-nums"] }}>
+      <Text class={cx("font-bold tracking-tight", fg(), isCompact() ? "text-[22px]" : "text-[26px]")} style={{ lineHeight: isCompact() ? 26 : 30, fontVariant: ["tabular-nums"] }}>
         {props.value}
       </Text>
     </View>
@@ -259,8 +259,11 @@ function StatTile(props: { label: string; value: number; accent: "blue" | "orang
 export function DownloadsPage() {
   const filter = signal<TaskFilter>("all");
 
+  // 进入下载页时主动刷新一次（不追踪信号，避免轮询写入任务列表后反复重入 effect）。
   effect(() => {
-    void pollDownloads(true);
+    untracked(() => {
+      void pollDownloads(true);
+    });
   });
 
   const countActive = () => downloadTasks().filter(isActiveTask).length;
@@ -313,90 +316,87 @@ export function DownloadsPage() {
         </If>
       </PageTop>
 
-      {() => {
-        const all = downloadTasks();
-        if (all.length === 0) {
-          return (
-            <View class="flex-1 items-center justify-center px-4 pb-24">
-              <View class="w-full max-w-[720px]">
-                <EmptyState
-                  icon="download"
-                  title="暂无下载任务"
-                  description="在图集详情页点击「下载图集 (ZIP)」或单个媒体的下载按钮，任务就会出现在这里；支持直链与需要解析的附加下载。"
+      {/* 关键：Scroll 必须独立于任务列表的响应式块之外。否则每 500ms 轮询都会重建 Scroll，
+          导致移动端手势滚动被不断重置（滚动异常 / 回弹）。只有空态与列表态切换时才挂载 Scroll。 */}
+      <If when={downloadTasks().length === 0}>
+        <View class="flex-1 items-center justify-center px-4 pb-20">
+          <View class="w-full max-w-[720px]">
+            <EmptyState
+              icon="download"
+              title="暂无下载任务"
+              description="在图集详情页点击「下载图集 (ZIP)」或单个媒体的下载按钮，任务就会出现在这里；支持直链与需要解析的附加下载。"
+            />
+          </View>
+        </View>
+      </If>
+      <If when={downloadTasks().length > 0}>
+        <Scroll class="flex-1" contentClass="items-center" testID="downloads-scroll">
+          <View
+            class="w-full max-w-4xl"
+            style={{
+              paddingLeft: isCompact() ? (isPhone() ? 16 : 20) : 32,
+              paddingRight: isCompact() ? (isPhone() ? 16 : 20) : 32,
+              paddingTop: isCompact() ? 2 : 4,
+              paddingBottom: isCompact() ? 92 + safeBottom() : 28,
+            }}
+          >
+            <View class="gap-3">
+              <View class="flex-row items-stretch gap-2.5">
+                <StatTile label="进行中" value={countActive()} accent="blue" />
+                <StatTile label="已完成" value={countDone()} accent="white" />
+                <StatTile label="全部任务" value={downloadTasks().length} accent="orange" />
+              </View>
+              <View class="flex-row items-center justify-between gap-3 flex-wrap">
+                <Segmented
+                  value={filter()}
+                  options={FILTERS}
+                  onChange={(v) => filter.set(v as TaskFilter)}
+                  accessibilityLabel="筛选下载任务"
+                  class={isCompact() ? "w-full" : undefined}
+                  testID="downloads-filter"
                 />
               </View>
-            </View>
-          );
-        }
-        return (
-          <Scroll class="flex-1" contentClass="items-center" testID="downloads-scroll">
-            <View
-              class="w-full max-w-4xl"
-              style={{
-                paddingLeft: isCompact() ? (isPhone() ? 16 : 20) : 32,
-                paddingRight: isCompact() ? (isPhone() ? 16 : 20) : 32,
-                paddingTop: isCompact() ? 4 : 4,
-                paddingBottom: isCompact() ? 104 + safeBottom() : 40,
-              }}
-            >
-              <View class="gap-4">
-                <View class="flex-row items-stretch gap-3">
-                  <StatTile label="进行中" value={countActive()} accent="blue" />
-                  <StatTile label="已完成" value={countDone()} accent="white" />
-                  <StatTile label="全部任务" value={all.length} accent="orange" />
-                </View>
-                <View class="flex-row items-center justify-between gap-3 flex-wrap">
-                  <Segmented
-                    value={filter()}
-                    options={FILTERS}
-                    onChange={(v) => filter.set(v as TaskFilter)}
-                    accessibilityLabel="筛选下载任务"
-                    class={isCompact() ? "w-full" : undefined}
-                    testID="downloads-filter"
-                  />
-                </View>
-                {() => {
-                  const list = visibleTasks();
-                  if (list.length === 0) {
-                    return (
-                      <View class="pt-2">
-                        <EmptyState
-                          icon="download"
-                          title="这个分类暂无任务"
-                          description="切换到「全部」查看其他下载任务。"
-                        >
-                          <Button label="查看全部任务" variant="outline" icon="download" onPress={() => filter.set("all")} testID="downloads-show-all" />
-                        </EmptyState>
-                      </View>
-                    );
-                  }
+              {() => {
+                const list = visibleTasks();
+                if (list.length === 0) {
                   return (
-                    <>
-                      <View class="gap-3">
-                        <Each of={list} key={(t) => t.id}>
-                          {(task) => <TaskRow task={task()} />}
-                        </Each>
-                      </View>
-                      <If when={countFinished() > 0}>
-                        <View class="items-center pt-1">
-                          <Button
-                            label={`清理已结束记录（保留文件）· ${countFinished()}`}
-                            size="sm"
-                            variant="ghost"
-                            icon="trash-2"
-                            onPress={() => void askClearFinished()}
-                            testID="downloads-clear-finished"
-                          />
-                        </View>
-                      </If>
-                    </>
+                    <View class="pt-2">
+                      <EmptyState
+                        icon="download"
+                        title="这个分类暂无任务"
+                        description="切换到「全部」查看其他下载任务。"
+                      >
+                        <Button label="查看全部任务" variant="outline" icon="download" onPress={() => filter.set("all")} testID="downloads-show-all" />
+                      </EmptyState>
+                    </View>
                   );
-                }}
-              </View>
+                }
+                return (
+                  <>
+                    <View class="gap-2.5">
+                      <Each of={list} key={(t) => t.id}>
+                        {(task) => <TaskRow task={task()} />}
+                      </Each>
+                    </View>
+                    <If when={countFinished() > 0}>
+                      <View class="items-center pt-1">
+                        <Button
+                          label={`清理已结束记录（保留文件）· ${countFinished()}`}
+                          size="sm"
+                          variant="ghost"
+                          icon="trash-2"
+                          onPress={() => void askClearFinished()}
+                          testID="downloads-clear-finished"
+                        />
+                      </View>
+                    </If>
+                  </>
+                );
+              }}
             </View>
-          </Scroll>
-        );
-      }}
+          </View>
+        </Scroll>
+      </If>
     </View>
   );
 }

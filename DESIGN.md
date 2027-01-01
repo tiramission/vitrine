@@ -35,9 +35,9 @@
 
 - **圆角**：控件与输入框 `16px`（`--radius`）；卡片 / 面板 / 对话框容器 `24px`（`--radius-card`）；底部弹层与对话框 `28px`（`--radius-sheet`）；按钮、标签、筛选胶囊、Dock `999px`（`--radius-pill`）。
 - **字体**：无衬线栈 `Noto Sans SC → Source Han Sans SC → Microsoft YaHei UI → Microsoft YaHei → PingFang SC → Segoe UI Variable → system-ui`；等宽 `JetBrains Mono → Cascadia Mono → Consolas`。标题字重 700，紧凑字距；数字使用 `tabular-nums`。
-- **字号**：桌面页面标题 28–36px、区块标题 16–17px、正文 13–14px、元信息 11–12px；紧凑页面标题 26–27px、正文 14–15px、元信息 12px；触控输入框 16px。
-- **尺寸**：桌面顶栏 `TOP_NAV_HEIGHT = 68`；紧凑 Dock `DOCK_HEIGHT = 64`（另加底部安全区）；内容最大宽度 `1280`（浏览） / `1180`（来源与设置）；封面宽高比 `COVER_ASPECT = 1.36`（卡面高度约宽度的 0.72）。
-- **间距**：桌面页面左右 32；紧凑手机 16、平板 20；Bento 间距 20（紧凑 14 / 手机 10）；卡片内边距 20（紧凑小卡 16）。
+- **字号**：桌面页面标题 27–30px、区块标题 15–17px、正文 13–14px、元信息 11–12px；紧凑页面标题 23–24px、正文 13–15px、元信息 11–12px；触控输入框 16px。
+- **尺寸**：桌面顶栏 `TOP_NAV_HEIGHT = 56`；紧凑 Dock `DOCK_HEIGHT = 56`（另加底部安全区）；内容最大宽度 `1280`（浏览） / `1120`（来源与设置）；封面宽高比 `COVER_ASPECT = 1.47`（卡面高度约为宽度的 0.68）；桌面宽屏作品网格 5 列（`≥1200`），紧凑 / 窄窗按宽度 1–4 列。
+- **间距**：桌面页面左右 24；紧凑手机 16（浏览 14）、平板 18–20；Bento 间距 14（紧凑 12 / 手机 9）；卡片内边距 14–16（紧凑小卡 12–14）；紧凑页面底部为 Dock 预留 `92 + safeBottom`。
 - **断点**：`COMPACT_BREAKPOINT = 760`；`< 480` 进入手机收紧（`isPhone`）。触控平台与桌面共用布局判定，但触控尺寸、安全区与无 hover 提示按 `isTouch()` 区分。
 
 ## 4. `src/ui/` 控件层
@@ -53,7 +53,7 @@
 
 ## 5. 导航与信息架构
 
-- **桌面（`isDesktop`）**：`AppTitleBar`（40px 自绘标题栏，显示品牌、路由上下文、本地画廊 / 版本号与窗口按钮）+ `TopNav`（68px：品牌 AppIcon + Vitrine；石色底胶囊 Tab「浏览 / 来源」，激活为墨黑底；居中搜索胶囊；更新提示；下载中心图标带角标；设置；钴蓝「安装插件」）。
+- **桌面（`isDesktop`）**：`AppTitleBar`（36px 自绘标题栏，显示品牌、路由上下文、本地画廊 / 版本号与窗口按钮）+ `TopNav`（56px：品牌 AppIcon + Vitrine；石色底胶囊 Tab「浏览 / 来源」，激活为墨黑底；居中搜索胶囊；更新提示；下载中心图标带角标；设置；钴蓝「安装插件」）。
 - **紧凑布局（`isCompact`）**：`CompactHeader`（品牌 + 更新提示 + 搜索胶囊，避让顶部安全区）；`MobileDock`（白色浮动胶囊：浏览 / 来源 / 筛选〔橘红强调〕/ 下载带角标 / 设置）；系统返回键顺序 `查看器 → 解锁框 → 筛选弹层 → 详情 → 组件总览 → 其他页面 → 浏览页`。
 - **路由**：`browse / detail / downloads / plugins / settings / gallery`。浏览页常驻底层，其余页面为全屏覆盖层；`detail` 与打开筛选弹层、查看器时隐藏 Dock。
 - **空画廊**：无已启用来源时，浏览页显示带「安装插件…」「查看插件规范」的空态；停用最后一个来源立即回到该状态。
@@ -88,10 +88,12 @@
 
 ### 6.5 下载中心（DownloadsPage）
 - 顶部三统计磁贴（进行中钴蓝、已完成白、全部橘红）；状态筛选 Segmented（`downloads-filter-*`）；任务白卡 `task-${id}`：进度条、状态、速度 / 文件信息、解压密码 warning chip 与复制、暂停 / 继续 / 取消 / 重试 / 打开文件夹 / 删除文件等动作；空态为圆角卡片。桌面可打开下载目录；手机以复制路径替代。
+- **滚动稳定性**：`downloads-scroll` 只在「空态 / 有任务」切换时挂载，任务列表与统计在 `Scroll` 内部响应式更新，轮询写入新任务快照不会重建 `Scroll` 或重置滚动位置；进入页面主动刷新使用 `untracked`，避免 effect 因读取轮询结果而反复重入。
 
 ### 6.6 设置页（SettingsPage）
-- 桌面两列 Bento（左：下载 / 网络 / 外观 / 媒体缓存；右：数据与诊断 / 关于与更新），紧凑单列，底部为 Dock 预留 `104 + safeBottom`。
-- 每节为白色 `Surface` 卡片 + 钴蓝图标块 + 17px 粗体标题；`PathBox` 16px 圆角；主题 Segmented（跟随系统 / 浅色 / 深色，`settings-theme-*`）立即应用；代理、并发、缓存、诊断、更新、外链逻辑与 toast 保持原行为。
+- 桌面两列 Bento（左：下载 / 网络 / 外观 / 媒体缓存；右：数据与诊断 / 关于与更新），紧凑单列，底部为 Dock 预留 `92 + safeBottom`。
+- 每节为白色 `Surface` 卡片 + 钴蓝图标块 + 15px 粗体标题；`PathBox` 16px 圆角；主题 Segmented（跟随系统 / 浅色 / 深色，`settings-theme-*`）立即应用；代理、并发、缓存、诊断、更新、外链逻辑与 toast 保持原行为。
+- **更新说明**：`UpdateNotes` 使用 `nsh/base` 的 `TextView` 渲染 Release Notes Markdown（标题、列表、强调、引用、代码与链接），空说明显示默认文案。
 
 ### 6.7 组件总览（GalleryPage）
 - 路由 `gallery`，标题「界面组件总览」；展示当前主题的 Prism 色板（`token()` 取值）、按钮各变体（含橘红 / 白板）、Badge、Spinner、Dialog 示例与圆角规范；保留 `gallery-page` / `gallery-back` / `gallery-dialog`。
@@ -147,13 +149,15 @@
 
 ## 10. 验证记录与未决
 
-- **自动化**：`nsh check` 通过；`nsh test` 全量通过（71 项：37 项 Rust 单测 + 3 项 Rust e2e + 31 条 TSX 测试）；`nsh build` 通过。TSX 测试覆盖新导航（顶栏 / Dock / 筛选弹层收起 Dock）、Bento 首屏统计 / 焦点图集 / 继续浏览、长标签展开收起与保留选中、来源页安装流程与原有功能闭环；v0.4.3 反馈修复新增/更新覆盖：来源与分类很多时主视图只保留一条筛选工具条、来源切换弹层按需展开、桌面/紧凑筛选弹层交互、视频 16:9 比例、Android `content://` URI 生成与 `file://` 回退、`media error <what> (<extra>)` 与超时错误映射。
-- **截图验收**：`screenshots/prism/` 共 15 张与 `screenshots/fixes/` 10 张，均由真实应用后端 + 真实 `fixture-site` 插件渲染（非 mock）：
+- **自动化**：`nsh check` 通过；`nsh test` 全量通过（72 项：37 项 Rust 单测 + 3 项 Rust e2e + 32 条 TSX 测试）；`nsh build` 通过。TSX 测试覆盖新导航（顶栏 / Dock / 筛选弹层收起 Dock）、Bento 首屏统计 / 焦点图集 / 继续浏览、长标签展开收起与保留选中、来源页安装流程与原有功能闭环；v0.4.3 反馈修复新增/更新覆盖：来源与分类很多时主视图只保留一条筛选工具条、来源切换弹层按需展开、桌面/紧凑筛选弹层交互、视频 16:9 比例、Android `content://` URI 生成与 `file://` 回退、`media error <what> (<extra>)` 与超时错误映射；整体体验优化新增覆盖：更新说明 Markdown 渲染（原始标记不显示）、移动端下载中心在多轮轮询刷新后滚动位置保持稳定。
+- **截图验收**：`screenshots/prism/` 共 15 张与 `screenshots/fixes/` 10 张、`screenshots/compact/` 6 张，均由真实应用后端 + 真实 `fixture-site` 插件渲染（Markdown 卡片预览与下载列表截图使用同主题真实窗口渲染）：
   - `screenshots/prism/`：桌面 1360×900 浅 / 深色与紧凑 390×844 浅色各页截图（v0.4.3 重设计验收）。
   - `screenshots/fixes/`：桌面 1360×900 浅 / 深色浏览页、来源切换弹层、筛选弹层、视频详情、查看器；紧凑 390×844 浏览页、筛选弹层、视频详情。验证了主视图只保留一条工具条、来源弹层按来源数量收缩、筛选弹层可滚动、视频 16:9 展示与居中播放 / 控制条、查看器大图稳定显示。
+  - `screenshots/compact/`：桌面 1360×900 紧凑布局浏览 / 详情、Markdown 更新说明预览；紧凑 390×844 浏览 / 详情 / 下载中心列表滚动后状态（列表在轮询刷新后仍停留在滚动位置）。
 - **未决 / 限制**：本机无 Android 设备或模拟器，紧凑布局通过 Windows 宿主临时放宽窗口最小宽度到 390×844 渲染验收；Android 视频 `content:// → file://` 回退、错误文案与超时兜底仅经纯函数单测与构建验证，实际机型播放待安装 APK 后复核。桌面端用户反馈的长时间「缓冲中…」根因（源视频编码 / 封装 / 缓存文件）未能从截图复现确证，本次先补齐超时兜底、错误覆盖层与重试入口，并在 `screenshots/fixes/desktop-video-light.png` 验证了示例视频可正常显示首帧与控件。
 
 ## 11. 版本记录
 
+- **整体体验优化（v0.4.3 后续反馈，待发布）**：设置页更新说明改用 `TextView` 渲染 Markdown；修复下载中心移动端 `Scroll` 被轮询重建导致滚动位置重置与 effect 重入；修复解锁、插件日志与插件并发操作竞态；桌面顶栏 / Dock / 按钮 / 输入框 / 页面边距 / Bento / 卡片密度统一收紧，浏览宽屏 5 列。
 - **v0.4.3 反馈修复（Issue #18，待发布）**：浏览页移除常驻筛选胶囊，改为桌面 `BrowseToolbar` + `SourceOverlay` + 居中 `FilterOverlay`、紧凑 `CompactFilterBar` + 底部 `FilterOverlay`；`ViewerImageStage` 隔离图片节点并关闭加载淡入修复大图闪烁；`VideoPlayer` 重做舞台浮层、16:9 视频卡与深色媒体控制条，新增 15 秒无进度超时兜底与自动 `content:// → file://` 回退；`mediaFileUri` 支持 Android FilesProvider `content://`，`videoErrorText` 支持 `media error <what> (<extra>)` 映射。
 - **Prism（v0.4.3，Issue #16）**：全量替换旧版暖白画廊设计系统与侧栏 / 抽屉导航；新增 `AppNav`（TopNav / MobileDock / UpdateHint）与 `BrowseFilters`（SitePills / CategoryPills）；重写全部页面与 `src/ui/` 控件层。旧版设计文档（画廊主题、旧侧栏动效清单等）可通过 Git 历史查看，不再作为实现依据。

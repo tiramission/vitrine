@@ -41,12 +41,12 @@ let handledInstallRequest = 0;
 
 function contentWidth(): number {
   if (isCompact()) return Math.max(260, windowSize().width - (isPhone() ? 32 : 40));
-  return Math.max(560, Math.min(1180, windowSize().width - 64));
+  return Math.max(560, Math.min(1120, windowSize().width - 48));
 }
 
 function cardWidth(): number {
   if (isCompact()) return contentWidth();
-  return Math.floor((contentWidth() - 16) / 2);
+  return Math.floor((contentWidth() - 14) / 2);
 }
 
 /** 安装进行中的真实状态反馈：宿主校验并写入时展示转圈与不确定进度条，不额外等待。 */
@@ -181,7 +181,7 @@ function permissionSummary(meta: PluginMeta): string {
 function AddSourceCard(props: { busy: boolean; onPress: () => void }) {
   return (
     <View
-      class={cx("relative overflow-hidden p-5 justify-between min-h-52", FOCUS_RING, motionClass("fast", "transform"), "active:scale-[0.995]")}
+      class={cx("relative overflow-hidden p-4 justify-between min-h-44", FOCUS_RING, motionClass("fast", "transform"), "active:scale-[0.995]")}
       style={{
         width: cardWidth(),
         borderRadius: 24,
@@ -195,24 +195,24 @@ function AddSourceCard(props: { busy: boolean; onPress: () => void }) {
     >
       <View class="absolute -top-8 -right-8 size-32 rounded-full bg-plate/10" />
       <View class="absolute top-16 right-12 size-10 rounded-full bg-plate/20" />
-      <View class="gap-3 pr-12">
-        <View class="self-start flex-row items-center gap-1.5 h-8 px-3 rounded-full bg-plate/90">
-          <Icon name="plus" size={13} tone="plateFg" />
-          <Text class="text-xs font-bold text-plate-foreground">接入新来源</Text>
+      <View class="gap-2 pr-10">
+        <View class="self-start flex-row items-center gap-1.5 h-7 px-2.5 rounded-full bg-plate/90">
+          <Icon name="plus" size={12} tone="plateFg" />
+          <Text class="text-[11px] font-bold text-plate-foreground">接入新来源</Text>
         </View>
-        <Text class="text-[24px] font-bold text-on-media tracking-tight" style={{ lineHeight: 30 }}>
+        <Text class="text-[21px] font-bold text-on-media tracking-tight" style={{ lineHeight: 26 }}>
           添加一个站点插件
         </Text>
-        <Text class="text-sm text-on-media/90" style={{ lineHeight: 21 }}>
+        <Text class="text-[13px] text-on-media/90" style={{ lineHeight: 19 }}>
           选择 .wasm 文件，确认权限摘要后安装。插件只能访问清单声明的域名。
         </Text>
       </View>
-      <View class="flex-row items-center justify-between gap-3 pt-4">
-        <View class="flex-row items-center gap-2 h-10 px-4 rounded-full bg-plate">
-          {() => (props.busy ? <Spinner size={16} tone="plateFg" /> : <Icon name="package" size={16} tone="plateFg" />)}
-          <Text class="text-sm font-bold text-plate-foreground">{props.busy ? "正在检查插件…" : "选择 .wasm 文件"}</Text>
+      <View class="flex-row items-center justify-between gap-3 pt-3">
+        <View class="flex-row items-center gap-2 h-9 px-3.5 rounded-full bg-plate">
+          {() => (props.busy ? <Spinner size={15} tone="plateFg" /> : <Icon name="package" size={15} tone="plateFg" />)}
+          <Text class="text-[13px] font-bold text-plate-foreground">{props.busy ? "正在检查插件…" : "选择 .wasm 文件"}</Text>
         </View>
-        <Icon name="arrow-right" size={20} tone="onMedia" />
+        <Icon name="arrow-right" size={18} tone="onMedia" />
       </View>
     </View>
   );
@@ -228,14 +228,14 @@ function PluginCard(props: {
   const m = () => props.meta;
   const detailsOpen = signal(false);
   return (
-    <Surface class="p-5 gap-3.5" style={{ width: cardWidth() }} testID={`plugin-${m().id}`}>
-      <View class="flex-row items-start gap-3">
-        <View class={cx("items-center justify-center bg-primary/12 shrink-0", isTouch() ? "size-12" : "size-12", RADIUS.control)}>
-          <Icon name="puzzle" size={isTouch() ? 22 : 21} tone="primary" />
+    <Surface class="p-4 gap-3" style={{ width: cardWidth() }} testID={`plugin-${m().id}`}>
+      <View class="flex-row items-start gap-2.5">
+        <View class={cx("items-center justify-center bg-primary/12 shrink-0", isTouch() ? "size-11" : "size-10", RADIUS.control)}>
+          <Icon name="puzzle" size={isTouch() ? 20 : 18} tone="primary" />
         </View>
         <View class="flex-1 gap-1">
           <View class="flex-row items-center gap-2 flex-wrap">
-            <Text class={cx("font-bold text-foreground tracking-tight", pick("text-[17px]", "text-[19px]"))} style={{ numberOfLines: 1 }}>
+            <Text class={cx("font-bold text-foreground tracking-tight", pick("text-[17px]", "text-[18px]"))} style={{ numberOfLines: 1 }}>
               {m().name}
             </Text>
             <Badge tone="primary" label={`v${m().version}`} />
@@ -260,7 +260,7 @@ function PluginCard(props: {
       </View>
 
       <If when={!!m().description}>
-        <Text class={cx("text-muted-foreground", pick("text-[13px]", "text-sm"))} style={{ lineHeight: isTouch() ? 22 : 21 }}>
+        <Text class={cx("text-muted-foreground", pick("text-[13px]", "text-[13px]"))} style={{ lineHeight: isTouch() ? 21 : 19 }}>
           {m().description}
         </Text>
       </If>
@@ -269,8 +269,8 @@ function PluginCard(props: {
         <PermissionChips features={m().features} />
         <View
           class={cx(
-            "flex-row items-center justify-between gap-2 rounded-2xl px-3 -mx-1 bg-muted/60",
-            pick("h-10", "h-11"),
+            "flex-row items-center justify-between gap-2 rounded-xl px-3 -mx-1 bg-muted/60",
+            pick("h-9", "h-11"),
             FOCUS_RING,
             motionClass("instant", "colors"),
             "hover:bg-secondary active:bg-secondary",
@@ -294,7 +294,7 @@ function PluginCard(props: {
         </View>
         <If when={detailsOpen()}>
           <View
-            class="gap-2 px-4 py-3.5 rounded-2xl bg-muted/60 border border-border/70"
+            class="gap-2 px-3.5 py-3 rounded-2xl bg-muted/60 border border-border/70"
             testID={`plugin-permissions-${m().id}`}
           >
             <PermissionDetails
@@ -307,7 +307,7 @@ function PluginCard(props: {
         </If>
       </View>
 
-      <View class={isCompact() ? "gap-2.5 pt-3 border-t border-border/70" : "flex-row items-center justify-between gap-2 pt-3 border-t border-border/70"}>
+      <View class={isCompact() ? "gap-2 pt-2.5 border-t border-border/70" : "flex-row items-center justify-between gap-2 pt-2.5 border-t border-border/70"}>
         <Text class={cx("flex-1 text-muted-foreground", pick("text-[11px]", "text-xs"))} style={{ numberOfLines: 1 }}>
           {`安装于 ${formatTimestamp(m().installedAtMs)} · ${formatBytes(m().sizeBytes)} · sha256 ${m().sha256.slice(0, 12)}…`}
         </Text>
@@ -342,7 +342,16 @@ export function PluginsPage() {
   const inspectError = signal<string | null>(null);
   const installBusy = signal(false);
   const installError = signal<string | null>(null);
-  const busyPluginId = signal<string | null>(null);
+  const busyPlugins = signal<Record<string, boolean>>({});
+  let logsToken = 0;
+  const setPluginBusy = (id: string, busy: boolean) => {
+    busyPlugins.update((m) => {
+      if (busy) return { ...m, [id]: true };
+      const next = { ...m };
+      delete next[id];
+      return next;
+    });
+  };
 
   function cancelPreview() {
     if (installBusy()) return;
@@ -448,25 +457,27 @@ export function PluginsPage() {
       confirmLabel: "卸载",
       destructive: true,
     });
-    if (!ok) return;
-    busyPluginId.set(meta.id);
+    if (!ok || busyPlugins()[meta.id]) return;
+    setPluginBusy(meta.id, true);
     try {
       await uninstallPluginAction(meta);
     } finally {
-      busyPluginId.set(null);
+      setPluginBusy(meta.id, false);
     }
   }
 
   async function onToggle(meta: PluginMeta, enabled: boolean) {
-    busyPluginId.set(meta.id);
+    if (busyPlugins()[meta.id]) return;
+    setPluginBusy(meta.id, true);
     try {
       await togglePlugin(meta, enabled);
     } finally {
-      busyPluginId.set(null);
+      setPluginBusy(meta.id, false);
     }
   }
 
   async function openLogs(meta: PluginMeta) {
+    const token = ++logsToken;
     logsFor.set(meta);
     logEntries.set([]);
     logText.set("");
@@ -474,12 +485,14 @@ export function PluginsPage() {
     logsBusy.set(true);
     try {
       const res = await loadPluginLogs(meta.id);
+      if (token !== logsToken || logsFor()?.id !== meta.id) return;
       logEntries.set(res.entries);
       logText.set(res.text);
     } catch (e) {
+      if (token !== logsToken || logsFor()?.id !== meta.id) return;
       logsError.set(errorText(parseError(e)));
     } finally {
-      logsBusy.set(false);
+      if (token === logsToken) logsBusy.set(false);
     }
   }
 
@@ -538,10 +551,10 @@ export function PluginsPage() {
         <View
           class="w-full items-center"
           style={{
-            paddingLeft: isCompact() ? (isPhone() ? 16 : 20) : 32,
-            paddingRight: isCompact() ? (isPhone() ? 16 : 20) : 32,
-            paddingTop: isCompact() ? 4 : 2,
-            paddingBottom: isCompact() ? 104 + safeBottom() : 40,
+            paddingLeft: isCompact() ? (isPhone() ? 16 : 20) : 24,
+            paddingRight: isCompact() ? (isPhone() ? 16 : 20) : 24,
+            paddingTop: isCompact() ? 2 : 0,
+            paddingBottom: isCompact() ? 92 + safeBottom() : 28,
           }}
         >
           {() => {
@@ -561,13 +574,13 @@ export function PluginsPage() {
               );
             }
             return (
-              <View class="w-full items-center gap-4" style={{ maxWidth: 1180 }}>
-                <View class="w-full flex-row flex-wrap gap-4 items-stretch">
+              <View class="w-full items-center gap-3" style={{ maxWidth: 1120 }}>
+                <View class="w-full flex-row flex-wrap gap-3.5 items-stretch">
                   <Each of={list} key={(p) => p.id}>
                     {(p) => (
                       <PluginCard
                         meta={p()}
-                        busy={busyPluginId() === p().id}
+                        busy={!!busyPlugins()[p().id]}
                         onToggle={(v) => void onToggle(p(), v)}
                         onLogs={() => void openLogs(p())}
                         onUninstall={() => void askUninstall(p())}
@@ -713,7 +726,11 @@ export function PluginsPage() {
       <Dialog
         open={!!logsFor()}
         onOpenChange={(open) => {
-          if (!open) logsFor.set(null);
+          if (!open) {
+            logsToken++;
+            logsBusy.set(false);
+            logsFor.set(null);
+          }
         }}
         title={`插件日志：${logsFor()?.name ?? ""}`}
         description="最近 200 条宿主调用、网络与错误记录，便于排查插件行为。"
@@ -739,7 +756,7 @@ export function PluginsPage() {
               onPress={() => void onClearLogs()}
               testID="logs-clear"
             />
-            <Button label="关闭" variant="outline" size="sm" onPress={() => logsFor.set(null)} />
+            <Button label="关闭" variant="outline" size="sm" onPress={() => { logsToken++; logsBusy.set(false); logsFor.set(null); }} />
           </>
         }
       >

@@ -56,9 +56,9 @@ const VARIANTS: Record<ButtonVariant, VariantStyle> = {
 };
 
 const SIZES: Record<ButtonSize, { root: string; text: string; icon: number }> = {
-  sm: { root: "h-8 px-3 gap-1.5", text: "text-xs", icon: 14 },
-  md: { root: "h-10 px-4 gap-2", text: "text-sm", icon: 16 },
-  lg: { root: "h-11 px-5 gap-2", text: "text-sm", icon: 18 },
+  sm: { root: "h-7 px-2.5 gap-1.5", text: "text-xs", icon: 13 },
+  md: { root: "h-9 px-3.5 gap-2", text: "text-[13px]", icon: 15 },
+  lg: { root: "h-10 px-4 gap-2", text: "text-sm", icon: 17 },
 };
 
 /** 触控平台（Android / iOS）把按钮加高到 44–52dp 的可点区域，并放大标签字号。 */
@@ -143,14 +143,14 @@ export function IconButton(props: {
   const v = () => VARIANTS[props.variant ?? "ghost"];
   const box = () => {
     if (isTouch()) return props.size === "lg" ? "size-12" : props.size === "sm" ? "size-11" : "size-12";
-    return props.size === "sm" ? "size-8" : props.size === "lg" ? "size-11" : "size-10";
+    return props.size === "sm" ? "size-7" : props.size === "lg" ? "size-10" : "size-9";
   };
   const ic = () => {
     if (isTouch()) {
       const base = props.size === "lg" ? 22 : props.size === "sm" ? 18 : 20;
       return props.iconSize ? Math.max(18, props.iconSize) : base;
     }
-    return props.iconSize ?? (props.size === "sm" ? 14 : props.size === "lg" ? 19 : 17);
+    return props.iconSize ?? (props.size === "sm" ? 13 : props.size === "lg" ? 18 : 16);
   };
   return (
     <BaseButton

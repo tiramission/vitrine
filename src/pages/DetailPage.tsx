@@ -29,7 +29,7 @@ import { isCompact, isPhone, isTouch, pick, safeBottom, safeInsets, safeTop, scr
 function SectionTitle(props: { title: string; hint?: string }) {
   return (
     <View class="flex-row items-end justify-between gap-3">
-      <Text class={cx("font-bold text-foreground tracking-tight", pick("text-[19px]", "text-[22px]"))}>{props.title}</Text>
+      <Text class={cx("font-bold text-foreground tracking-tight", pick("text-[17px]", "text-[19px]"))}>{props.title}</Text>
       <If when={props.hint && !isCompact()}>
         <Text class="text-[11px] text-muted-foreground" style={{ numberOfLines: 1 }}>
           {props.hint ?? ""}
@@ -58,10 +58,10 @@ function DownloadRow(props: {
       .filter((x) => !!x)
       .join(" · ");
   return (
-    <Surface class="p-4 gap-3">
-      <View class="flex-row items-center gap-3">
-        <View class={cx("items-center justify-center bg-primary/12 shrink-0", isTouch() ? "size-11" : "size-11", RADIUS.control)}>
-          <Icon name={downloadIcon(opt().kind)} size={isTouch() ? 20 : 19} tone="primary" />
+    <Surface class="p-3.5 gap-2.5">
+      <View class="flex-row items-center gap-2.5">
+        <View class={cx("items-center justify-center bg-primary/12 shrink-0", isTouch() ? "size-10" : "size-10", RADIUS.control)}>
+          <Icon name={downloadIcon(opt().kind)} size={isTouch() ? 18 : 17} tone="primary" />
         </View>
         <View class="flex-1 gap-1">
           <Text class={cx("font-bold text-foreground", pick("text-sm", "text-[15px]"))} style={{ numberOfLines: 1 }}>
@@ -130,17 +130,17 @@ function MediaBlock(props: { pluginId: string; detail: PostDetail; item: MediaIt
   };
   /** 媒体卡内部宽度：紧凑布局减页面边距，桌面按内容列 max-w-4xl（896）与 px-8 估算。 */
   const contentW = () => {
-    if (isCompact()) return screenWidth() - (isPhone() ? 32 : 40) - 2;
-    return Math.max(260, Math.min(896, screenWidth()) - 64 - 2);
+    if (isCompact()) return screenWidth() - (isPhone() ? 28 : 32) - 2;
+    return Math.max(260, Math.min(896, screenWidth()) - 48 - 2);
   };
   /** 视频按 16:9 展示（窄屏与桌面都跟随卡片宽度），避免宽卡片里出现大片黑边。 */
   const videoHeight = () => Math.max(200, Math.min(480, Math.round((contentW() * 9) / 16)));
-  /** 窄屏图片按原始比例展示（未返回尺寸时按 3:2），并限制在 200–420 高度内。 */
+  /** 窄屏图片按原始比例展示（未返回尺寸时按 3:2），并限制在 180–380 高度内。 */
   const imageHeight = () => {
-    if (!isCompact()) return 340;
+    if (!isCompact()) return 300;
     const it = item();
     const ratio = it.width && it.height ? it.height / it.width : 0.66;
-    return Math.max(200, Math.min(420, Math.round(contentW() * ratio)));
+    return Math.max(180, Math.min(380, Math.round(contentW() * ratio)));
   };
   return (
     <View class={cx("border border-border/70 bg-card overflow-hidden shadow-sm", RADIUS.card)} testID={`media-${props.index}`}>
@@ -186,7 +186,7 @@ function MediaBlock(props: { pluginId: string; detail: PostDetail; item: MediaIt
           </View>
         );
       }}
-      <View class="flex-row items-center gap-2 px-4 py-2.5 border-t border-border/60">
+      <View class="flex-row items-center gap-2 px-3.5 py-1.5 border-t border-border/60">
         <Text class={cx("flex-1 text-muted-foreground", pick("text-xs", "text-[13px]"))} style={{ numberOfLines: 1 }}>
           {item().caption ? item().caption : `${props.index + 1} / ${mediaList().length}`}
         </Text>
@@ -215,12 +215,12 @@ function ToastOverlay() {
 
 function DetailLoading() {
   return (
-    <View class={isCompact() ? (isPhone() ? "w-full px-4 py-5 gap-4" : "w-full px-5 py-5 gap-4") : "w-full max-w-4xl px-8 py-7 gap-5"}>
-      <Skeleton class="h-9 w-[68%] rounded-2xl" />
+    <View class={isCompact() ? (isPhone() ? "w-full px-4 py-4 gap-3" : "w-full px-5 py-4 gap-3") : "w-full max-w-4xl px-6 py-5 gap-4"}>
+      <Skeleton class="h-8 w-[68%] rounded-2xl" />
       <Skeleton class="h-4 w-[40%]" />
       <View class="flex-row gap-3">
-        <Skeleton class="flex-1 h-24 rounded-3xl" />
-        <Skeleton class="w-36 h-24 rounded-3xl" />
+        <Skeleton class="flex-1 h-20 rounded-3xl" />
+        <Skeleton class="w-36 h-20 rounded-3xl" />
       </View>
       <Skeleton class="h-4 w-[88%]" />
       <Skeleton class="h-4 w-[76%]" />
@@ -238,10 +238,10 @@ function DetailContent(props: { pluginId: string; detail: PostDetail }) {
   return (
     <Scroll class="flex-1" contentClass="items-center" testID="detail-scroll">
       <View
-        class={isCompact() ? (isPhone() ? "w-full max-w-4xl px-4 pt-5 gap-5" : "w-full max-w-4xl px-5 pt-5 gap-5") : "w-full max-w-4xl px-8 py-8 gap-7"}
-        style={isCompact() ? { paddingBottom: 32 + safeBottom() } : undefined}
+        class={isCompact() ? (isPhone() ? "w-full max-w-4xl px-3.5 pt-4 gap-4" : "w-full max-w-4xl px-4 pt-4 gap-4") : "w-full max-w-4xl px-6 py-5 gap-5"}
+        style={isCompact() ? { paddingBottom: 24 + safeBottom() } : undefined}
       >
-        <View class="gap-3.5">
+        <View class="gap-2.5">
           <View class="flex-row items-center gap-2 flex-wrap">
             <View class="h-7 px-3 rounded-full bg-primary items-center justify-center">
               <Text class="text-[11px] font-bold text-primary-foreground">图集详情</Text>
@@ -257,8 +257,8 @@ function DetailContent(props: { pluginId: string; detail: PostDetail }) {
             </If>
           </View>
           <Text
-            class={cx("font-bold text-foreground tracking-tight", isCompact() ? "text-[27px]" : "text-[36px]")}
-            style={{ lineHeight: isCompact() ? 35 : 46 }}
+            class={cx("font-bold text-foreground tracking-tight", isCompact() ? "text-[23px]" : "text-[30px]")}
+            style={{ lineHeight: isCompact() ? 30 : 38 }}
           >
             {summary().title}
           </Text>
@@ -293,7 +293,7 @@ function DetailContent(props: { pluginId: string; detail: PostDetail }) {
             </Each>
           </View>
           <If when={!!summary().excerpt && summary().excerpt !== ""}>
-            <Text class={cx("text-muted-foreground", pick("text-sm", "text-[16px]"))} style={{ lineHeight: isTouch() ? 26 : 25 }}>
+            <Text class={cx("text-muted-foreground", pick("text-sm", "text-[15px]"))} style={{ lineHeight: isTouch() ? 24 : 23 }}>
               {summary().excerpt ?? ""}
             </Text>
           </If>
@@ -301,7 +301,7 @@ function DetailContent(props: { pluginId: string; detail: PostDetail }) {
 
         {/* 原帖自带的下载链接（直链或待解析）放在最前面：用户常常就是奔着网盘链接与解压密码来的。 */}
         <If when={d().downloads.length > 0}>
-          <View class="gap-3" testID="detail-downloads">
+          <View class="gap-2.5" testID="detail-downloads">
             <SectionTitle title={`图集下载（${d().downloads.length}）`} hint="原帖提供的下载链接，可直接下载或跳转解析；附带解压密码" />
             <Each of={d().downloads} key={(opt, i) => `${i}-${opt.url}`}>
               {(opt, i) => <DownloadRow pluginId={props.pluginId} detail={d()} option={opt()} index={i()} />}
@@ -332,24 +332,24 @@ function DetailContent(props: { pluginId: string; detail: PostDetail }) {
         </View>
 
         <If when={!!d().content && d().content.trim().length > 0}>
-          <Surface class="p-5" selectable>
-            <Text class={cx("text-foreground", pick("text-sm", "text-[15px]"))} style={{ lineHeight: isTouch() ? 27 : 26 }}>
+          <Surface class="p-4" selectable>
+            <Text class={cx("text-foreground", pick("text-sm", "text-sm"))} style={{ lineHeight: isTouch() ? 24 : 23 }}>
               {d().content}
             </Text>
           </Surface>
         </If>
 
-        <View class="gap-3.5">
+        <View class="gap-3">
           <SectionTitle title={`媒体（${d().media.length}）`} hint="图片可点开大图，视频可播放与拖拽进度" />
           <If when={d().media.length === 0}>
-            <Surface class="px-5 py-7 items-center">
+            <Surface class="px-4 py-5 items-center">
               <Text class="text-sm text-muted-foreground">该帖子没有可展示的媒体。</Text>
             </Surface>
           </If>
           <If when={d().media.length > 0}>
             <View
-              class={isCompact() ? "flex-col items-stretch gap-3 p-4 bg-primary" : "flex-row items-center gap-3 px-5 py-4 bg-primary"}
-              style={{ borderRadius: 24 }}
+              class={isCompact() ? "flex-col items-stretch gap-2.5 p-3.5 bg-primary" : "flex-row items-center gap-3 px-4 py-3 bg-primary"}
+              style={{ borderRadius: 20 }}
             >
               <View class={isCompact() ? "flex-row items-start gap-2.5" : "flex-1 flex-row items-center gap-2.5"}>
                 <View class="size-9 items-center justify-center rounded-full bg-plate/15 shrink-0">
@@ -370,7 +370,7 @@ function DetailContent(props: { pluginId: string; detail: PostDetail }) {
               />
             </View>
           </If>
-          <View class="gap-4">
+          <View class="gap-3">
             <Each of={d().media} key={(m) => m.url}>
               {(m, i) => <MediaBlock pluginId={props.pluginId} detail={d()} item={m()} index={i()} />}
             </Each>
@@ -378,7 +378,7 @@ function DetailContent(props: { pluginId: string; detail: PostDetail }) {
         </View>
 
         <If when={d().links.length > 0}>
-          <View class="gap-3.5">
+          <View class="gap-2.5">
             <SectionTitle title={`相关链接（${d().links.length}）`} />
             <Surface class="overflow-hidden">
               <Each of={d().links} key={(l, i) => `${i}-${l.url}`}>
@@ -386,7 +386,7 @@ function DetailContent(props: { pluginId: string; detail: PostDetail }) {
                   <View
                     class={cx(
                       "flex-row items-center gap-2.5 px-4",
-                      pick("h-11", "h-12"),
+                      pick("h-10", "h-11"),
                       FOCUS_RING,
                       motionClass("instant", "colors"),
                       "hover:bg-accent active:bg-accent",
@@ -433,9 +433,9 @@ export function DetailPage() {
         class="flex-row items-center gap-2 border-b border-border/60 bg-background shrink-0"
         style={{
           paddingTop: safeTop(),
-          paddingLeft: (isCompact() ? 12 : 24) + Math.max(0, safeInsets().left),
-          paddingRight: (isCompact() ? 12 : 24) + Math.max(0, safeInsets().right),
-          height: 56 + safeTop(),
+          paddingLeft: (isCompact() ? 10 : 18) + Math.max(0, safeInsets().left),
+          paddingRight: (isCompact() ? 10 : 18) + Math.max(0, safeInsets().right),
+          height: 48 + safeTop(),
         }}
       >
         <If when={isCompact()}>
@@ -471,10 +471,10 @@ export function DetailPage() {
         if (st.status === "error" || !st.data) {
           if (st.passwordRequired) {
             return (
-              <View class={isCompact() ? "flex-1 items-center justify-center px-5 py-8" : "flex-1 items-center justify-center px-8 py-12"}>
-                <View class={cx("w-full max-w-[520px] items-center gap-3.5 px-6 py-9 bg-card border border-border/70 shadow-sm", RADIUS.sheet)}>
-                  <View class={cx("size-16 items-center justify-center bg-primary/12", RADIUS.card)}>
-                    <Icon name="lock" size={28} tone="primary" />
+              <View class={isCompact() ? "flex-1 items-center justify-center px-4 py-6" : "flex-1 items-center justify-center px-6 py-8"}>
+                <View class={cx("w-full max-w-[500px] items-center gap-3 px-5 py-7 bg-card border border-border/70 shadow-sm", RADIUS.card)}>
+                  <View class={cx("size-14 items-center justify-center bg-primary/12", RADIUS.card)}>
+                    <Icon name="lock" size={24} tone="primary" />
                   </View>
                   <Text class={cx("font-bold text-foreground text-center", pick("text-lg", "text-[22px]"))}>此图集需要访问密码</Text>
                   <Text class={cx("text-muted-foreground text-center max-w-96", pick("text-sm", "text-[15px]"))} style={{ lineHeight: isTouch() ? 24 : 22 }}>
