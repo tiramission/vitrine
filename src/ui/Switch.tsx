@@ -1,4 +1,4 @@
-// 开关：包装 nsh/base Switch。
+// 开关（Prism）：钴蓝轨道，包装 nsh/base Switch。
 import type { JSX } from "nsh";
 import { Switch as BaseSwitch } from "nsh/base";
 import { cx } from "./tokens";
@@ -24,13 +24,13 @@ export function Switch(props: {
       class={cx("flex-row items-center gap-2.5", props.class)}
       trackClass={
         isTouch()
-          ? "w-12 rounded-full p-0.5 bg-muted transition-colors checked:bg-brass disabled:opacity-50"
-          : "w-10 rounded-full p-0.5 bg-muted transition-colors checked:bg-brass disabled:opacity-50"
+          ? "w-13 rounded-full p-0.5 bg-secondary transition-colors checked:bg-primary disabled:opacity-50"
+          : "w-11 rounded-full p-0.5 bg-secondary transition-colors checked:bg-primary disabled:opacity-50"
       }
       thumbClass={
         isTouch()
-          ? "size-7 rounded-full bg-background shadow-sm transition-transform checked:translate-x-5"
-          : "size-5 rounded-full bg-background shadow-sm transition-transform checked:translate-x-4"
+          ? "size-7 rounded-full bg-plate shadow-sm transition-transform checked:translate-x-5"
+          : "size-5 rounded-full bg-plate shadow-sm transition-transform checked:translate-x-5"
       }
     >
       <If when={props.children}>{props.children}</If>

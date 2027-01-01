@@ -1,349 +1,155 @@
 # Vitrine 设计系统（DESIGN）
 
-> 适用版本：v0.4.2 · 目标平台：Windows 桌面（键盘 + 鼠标，窗口 1240×780，最小 960×600）与 Android 移动端
-> 主题令牌：[`theme/vitrine.json`](theme/vitrine.json) · TS 侧令牌：[`src/ui/tokens.ts`](src/ui/tokens.ts) / [`src/ui/motion.ts`](src/ui/motion.ts)
+> 方案 **C · 棱镜 Prism**（自 v0.4.3 开发线 / Issue #16 起替代旧版「暖白画廊 + 侧栏」）。本文件是界面实现的唯一设计依据：语义令牌、组件层约定、各页信息结构、动效清单与验收检查都在这里；更早版本的设计记录见 Git 历史中的旧版 DESIGN.md 与 CHANGELOG。
 
 ## 1. 设计主张
 
-- **暖白画廊 + 中性暗房**：浅色模式用偏暖的纸色底（`#f6f3ec`）与近白卡片，让封面图成为主角；深色模式（`#12110f`）像暗房，界面退到内容后面。
-- **一点铜色**：唯一的强调色 `brass`（浅 `#9c6b34` / 深 `#d2a56a`）只给“下载图集”“解压密码”“进度条”“选中态”等关键动作，其余全是中性色。
-- **空壳的克制**：没有插件时是一扇干净的空橱窗——空状态一句话说清“Vitrine 本身不内置任何站点”，只留“安装插件…”与“查看插件规范”。
-- **中文界面**：界面文案全部 zh-CN，动词开头、说清后果（如“卸载后插件数据与缓存会被清理”），不用感叹号与拟人化营销语。
-- **原生感**：所有控件来自 `src/ui/`（包装 `nsh/base` 的行为），不用字符或 emoji 当图标，图标全部是 Lucide SVG。
+- **气质**：雾白纸面 + 墨黑文字 + 电光钴蓝主色 + 橘红强调；粗重无衬线标题、大圆角卡片与 Bento 网格，偏当代文化杂志的编辑感。
+- **结构**：桌面取消常驻侧栏，改为「自绘标题栏 + 顶部导航」；紧凑布局取消抽屉，改为「品牌头 + 搜索胶囊 + 底部白色浮动胶囊 Dock」。
+- **内容优先**：首页先给代表性图集（焦点卡）、真实统计（馆藏总数 / 分类数）与继续浏览，再进入来源 / 分类胶囊与作品网格；不引入协议外元数据。
+- **协议优先**：所有页面只消费 `PluginMeta` / `InstallPreview` / `Features` / `PostSummary` / `PostDetail` / `MediaItem` / `DownloadOption` / `PostLink` / `Category` / `Page` 字段；`page.total`、`category.count` 缺失时降级展示；`features.*` 真实控制入口显隐。
 
 ## 2. 主题令牌（颜色）
 
-所有颜色只在 `theme/vitrine.json` 定义；页面与控件只使用语义 token（`bg-background`、`text-muted-foreground`、`border-border`、`text-brass`…），不写裸色值。
+颜色只存在于 `theme/vitrine.json`（`nsh.json` 的 `theme`），页面与组件不得出现 raw hex。TS 侧 `src/ui/tokens.ts` 只保存尺寸、圆角与语义类名；`Tone` 角色包括 `foreground / muted / primary / primaryFg / highlight / highlightFg / plateFg / brass / danger / success / warning / onMedia`。
 
 | 角色 | 浅色 | 深色 | 用途 |
-| --- | --- | --- | --- |
-| `background` | `#f6f3ec` | `#12110f` | 窗口与主区底色 |
-| `foreground` | `#1e1b17` | `#efeae0` | 正文与标题 |
-| `card` / `popover` | `#fffdf9` | `#1b1916` / `#211e1a` | 卡片、对话框、toast、气泡 |
-| `primary` / `primary-foreground` | `#1e1b17` / `#faf6ee` | `#efe9dd` / `#1a1713` | 主按钮（反色墨块） |
-| `secondary` / `muted` / `accent` | `#ece6da` / `#ece7dd` / `#e6dfd1` | `#26231e` / `#23201c` / `#2c2822` | 次按钮、占位、悬停水洗 |
-| `muted-foreground` | `#6b6357` | `#a59d90` | 次要文字、说明、时间戳 |
-| `border` / `input` | `#ddd6c8` / `#cfc7b7` | `#322d27` / `#3d372f` | 描边、输入框描边 |
-| `ring` | `#9c6b34` | `#d2a56a` | 键盘焦点环 |
-| `brass` / `brass-foreground` | `#9c6b34` / `#fff8ec` | `#d2a56a` / `#231a0f` | 铜色强调：主下载动作、密码、进度、选中 |
-| `success` / `warning` / `destructive` | `#2f7a4f` / `#8a5a00` / `#b3362a` | `#62bd8a` / `#e0b25a` / `#e4675c` | 已完成 / 密码帖角标 / 错误与危险操作 |
-| `sidebar` 系列 | `#f1ede4` | `#161412` | 左侧栏（含 `sidebar-accent` `#e6dfd1` / `#2a2621` 选中底） |
-| `scrim` | `#0c0a08` | `#070605` | 灯箱与视频播放器底（**不透明**，灯箱下不露底页） |
-| `on-media` | `#f8f5ee` | `#f8f5ee` | 媒体上的文字与图标 |
+|---|---|---|---|
+| `background` | `#f5f4ef` 雾白 | `#0e0e11` | 应用画布、页面底色 |
+| `foreground` | `#111114` 墨黑 | `#f5f4ef` | 标题、正文、焦点卡底 |
+| `card` / `popover` | `#ffffff` | `#18181c` / `#1c1c21` | 卡片、对话框、Dock、Toast |
+| `primary` | `#2447ff` 钴蓝 | `#3d5cff` | 主按钮、选中胶囊、统计磁贴、开关轨道、链接 |
+| `primary-foreground` | `#ffffff` | `#ffffff` | 钴蓝上的文字与图标 |
+| `highlight`（别名 `brass`） | `#ff6a3d` 橘红 | `#ff7a4f` | 强调统计磁贴、筛选入口、警告型提示、橘红按钮 |
+| `highlight-foreground` / `brass-foreground` | `#1c0b05` | `#1c0b05` | 橘红上的文字与图标 |
+| `secondary` / `muted` / `accent` | `#e8e7e2` / `#eceae4` / `#e4e2db` | `#26262b` / `#202024` / `#2a2a30` | 顶栏 Tab 槽、次级填充、悬停洗色 |
+| `muted-foreground` | `#66666d` | `#a1a1aa` | 副标题、说明、元信息 |
+| `border` / `input` / `ring` | `#dedcd5` / `#c9c7bf` / `#2447ff` | `#2c2c33` / `#3a3a42` / `#7c91ff` | 描边、输入框边、焦点环 |
+| `success` / `warning` / `destructive` | `#0b7a4b` / `#a8500a` / `#d92d20` | `#3dd68c` / `#f5b84a` / `#ff6b5e` | 状态与错误 |
+| `plate` / `plate-foreground` / `plate-muted` | `#ffffff` / `#111114` / `#5f5f66` | 同浅色（固定白板） | 查看器顶部白色信息卡、底部缩放条、蓝橙渐变卡上的白板按钮；不随主题反转 |
+| `viewer` / `scrim` | `#0c0c10` / `#0b0b0f` | `#0c0c10` / `#060608` | 灯箱暗房底、遮罩 |
+| `on-media` | `#f7f7f2` | `#f7f7f2` | 图片 / 渐变上的白色文字 |
+| `sidebar-*` | 与画布同值 | 与画布同值 | 仅为兼容 `nsh` 语义保留的别名，界面已无常驻侧栏 |
 
 ## 3. 形状、字体与密度
 
-| 令牌 | 值 | 说明 |
-| --- | --- | --- |
-| `radius` | 10px | 控件、输入框、小按钮 |
-| `radius-card` | 14px | 卡片、对话框、toast、灯箱面板 |
-| `radius-pill` | 999px | 角标、分段控件轨道 |
-| `font-sans` | Segoe UI Variable Text → Microsoft YaHei UI → PingFang SC → system-ui | 正文与标题 |
-| `font-mono` | Cascadia Mono → JetBrains Mono → Consolas | 路径、URL、日志 |
-| `SIDEBAR_WIDTH` | 264pt | 左侧栏固定宽度 |
-| `COVER_ASPECT` | 1.6 | 帖子卡片封面比例（统一裁切） |
-| 焦点环 | `focus-visible:ring-2 ring-ring ring-offset-2 ring-offset-background` | 所有可交互元素统一 |
-
-文字层级：页面标题 20px semibold（`PageTop`）→ 区块标题 `SectionTitle`（14px medium + 右侧 12px 说明）→ 正文 14px（行高 22–24px）→ 辅助说明 12px `muted-foreground` → 角标/时间 11px。数字（时长、进度、大小）用 `tabular-nums`。
-
-间距节奏：页面左右留白 28px（`px-7`），卡片内边距 12–16px，卡片间距 12–16px，控件高度 32 / 36 / 40px（sm / md / lg）。
+- **圆角**：控件与输入框 `16px`（`--radius`）；卡片 / 面板 / 对话框容器 `24px`（`--radius-card`）；底部弹层与对话框 `28px`（`--radius-sheet`）；按钮、标签、筛选胶囊、Dock `999px`（`--radius-pill`）。
+- **字体**：无衬线栈 `Noto Sans SC → Source Han Sans SC → Microsoft YaHei UI → Microsoft YaHei → PingFang SC → Segoe UI Variable → system-ui`；等宽 `JetBrains Mono → Cascadia Mono → Consolas`。标题字重 700，紧凑字距；数字使用 `tabular-nums`。
+- **字号**：桌面页面标题 28–36px、区块标题 16–17px、正文 13–14px、元信息 11–12px；紧凑页面标题 26–27px、正文 14–15px、元信息 12px；触控输入框 16px。
+- **尺寸**：桌面顶栏 `TOP_NAV_HEIGHT = 68`；紧凑 Dock `DOCK_HEIGHT = 64`（另加底部安全区）；内容最大宽度 `1280`（浏览） / `1180`（来源与设置）；封面宽高比 `COVER_ASPECT = 1.36`（卡面高度约宽度的 0.72）。
+- **间距**：桌面页面左右 32；紧凑手机 16、平板 20；Bento 间距 20（紧凑 14 / 手机 10）；卡片内边距 20（紧凑小卡 16）。
+- **断点**：`COMPACT_BREAKPOINT = 760`；`< 480` 进入手机收紧（`isPhone`）。触控平台与桌面共用布局判定，但触控尺寸、安全区与无 hover 提示按 `isTouch()` 区分。
 
 ## 4. `src/ui/` 控件层
 
-页面只从 `src/ui/` 组合，不直接给 `nsh/base` 控件写样式；新的外观先加变体。
-
-| 控件 | 包装的 `nsh/base` | 变体与行为 |
-| --- | --- | --- |
-| `Button` / `IconButton` | `Button` + `Tooltip` | `primary / secondary / outline / ghost / danger / brass`；`sm / md / lg`；`icon`、`loading`（旋转的 `loader-circle`）、`selected`、`tooltip`；按压 `active:scale-[0.98]`（图标按钮 `0.95`） |
-| `Input` | `Input` | 带图标/后缀（清空、复制）、错误态与 `accessibilityLabel` |
-| `Segmented` | `ToggleGroup` / `Toggle` | 主题三选一、代理模式、缓存上限等分段选择 |
-| `Select` | `Select` | 并发数、缓存上限下拉 |
-| `Switch` | `Switch` | 插件启用开关；轨道 `transition-colors`、滑块 `transition-transform checked:translate-x-4` |
-| `Slider` | `Slider` + `Progress` | 查看器缩放/视频进度与音量；进度指示 `transition-all duration-300 ease-out`，滑块 `hover:scale-110` |
-| `Dialog` / `AlertDialog` | `Dialog` / `AlertDialog` | 解锁密码、安装确认、卸载确认、插件日志；底座自带焦点圈定、Esc 关闭、遮罩过渡 |
-| `Toast` | `Toast` | 右下角堆叠，最多保留 4 条；`present → ending` 200ms 内 `opacity-100 translate-y-0 → opacity-0 translate-y-2`；`role="status"`、可带操作按钮（复制密码/打开所在文件夹） |
-| `Feedback` | — | `Spinner`（`createMotion` 原生 `spin`）、`Skeleton`（`createMotion` 原生 `glow`）、`ProgressBar`（`value` 0–1 填充宽度过渡；`null` 为脉冲不确定态；`tone` neutral/brass/success）、`EmptyState`、`ErrorState`（错误 + 重试）、`Banner`（可带 `testID`） |
-| `AppTitleBar` | `nsh/base` 的 `TitleBar` | v0.3.0 桌面自绘标题栏：高 40pt，拖拽移动 / 双击最大化 / 自动为系统窗口按钮留白；左起应用图标、`Vitrine`、分隔线、路由上下文（浏览 / 浏览 · 站点名 / 图集详情 / 下载中心 / 插件管理 / 设置 / 组件总览），右侧「本地画廊 · v0.4.0」。仅在 `titleBar.style = "hidden"` 且桌面平台渲染，覆盖层（抽屉/灯箱/对话框/toast）位于标题栏之下，不遮挡窗口控制区 |
-| `Icon` | SVG 资源 | 单一图标族 Lucide（`assets/icons/lucide/*.svg`），按 `tone` 取语义色；不使用字符/emoji |
-
-## 5. 动效令牌
-
-`src/ui/motion.ts`：
-
-| 令牌 | 时长 | 用途 |
-| --- | --- | --- |
-| `instant` | 120ms | 悬停水洗、颜色变化、焦点环 |
-| `fast` | 180ms | 按压反馈、toast 出现/离开、控件状态 |
-| `base` | 240ms | 就位（分段选择、图标切换） |
-| `slow` | 360ms | 浮层与对话框进入 |
-| `slower` | 500ms | 列表成批进入 |
-
-- `motionClass(speed, kind)` 统一产出 `transition-{all|colors|transform|opacity} duration-[Nms] ease-out`；**`reduceMotion()` 为真时返回 `transition-none`**，所有过渡瞬时完成。
-- 底座动效：`Dialog`、`AlertDialog`、`Toast`、`Tooltip` 的进入/离开由 `nsh/base` 的原生过渡完成，尊重系统“减少动态效果”；`Toast` 离开时由 `transitionStatus="ending"` + 自身过渡叠一层位移淡出。
-- `createMotion`（NSH 0.12）：抽屉滑入、安装完成徽标、加载旋转（`spin`）、骨架与不确定进度脉冲（`glow`）采用 `createMotion` 声明式关键帧；自动尊重系统“减少动态效果”（为真时直接落到终点）。NSH 不提供 Tailwind 式 `animate-spin` / `animate-pulse` 关键帧，连续加载动效一律使用原生 motion。
-- 不加装饰性环境动画；只有帮助理解状态变化的动效。
-
-## 6. 动效清单（按屏幕）
-
-> 每行写清：变化 → 工具与令牌 → 减少动态效果时的行为 → 验证方式。
-> 验证记号：**[截图]** = 真机 1860×1172 截图逐屏核对（`screenshots/01`–`15`、`00`，v0.2.0/v0.3.1 拍摄）；**[测试]** = `nsh test` 无头用例覆盖（29 条 TSX + 37 条 Rust 单测 + 3 条 e2e）；**[类]** = 由 `src/ui/` 统一类名/底座动效提供；**[走查]** = v0.3.1 代码与设计走查。
-
-### 6.1 全局壳层（App / Sidebar / Toast 宿主）
-
-| 变化 | 动效 | 减少动态效果 | 验证 |
-| --- | --- | --- | --- |
-| 侧栏导航项悬停 / 按压 | 悬停水洗 `hover:bg-accent`，`instant` 颜色过渡；按压活性由底座按钮；`active:bg-accent` | 瞬时换色 | [截图] 01/08/10 |
-| 侧栏当前页高亮 | 高亮底 `bg-sidebar-accent` 立即切换（无滑动指示条；导航是整页切换，不加多余位移） | 不变 | [截图] 08/10/12 |
-| 下载中心角标计数变化 | 纯文本更新，无动画（数值每秒可能变，不做跳动） | 不变 | [测试] 下载闭环 |
-| Toast 出现 | `nsh/base` Toast 进入过渡 + `fast`（180ms）自下 8pt 淡入（`translate-y-2 → 0`）；最多堆叠 4 条 | 瞬时出现 | [截图] 06/11；[测试] |
-| Toast 离开 | `transitionStatus="ending"`，`fast` 180ms `opacity-0 translate-y-2`，200ms 后出队 | 瞬时消失 | [类] |
-| 桌面自绘标题栏（v0.3.0） | `nsh/base` `TitleBar` 原生拖拽与双击最大化；路由上下文切换为文字即时替换，无动画 | 不变 | [测试] 桌面端自绘标题栏；[截图] 00/01-v031 真机 |
-| 移动端侧栏抽屉（v0.3.0） | `createMotion`：scrim 淡入 `fadeIn` 180ms；面板 `translateX [-(drawerWidth+24), 0]` 260ms `easeOut`；关闭直接收起（不排队退场） | 直接显示/收起（到终点） | [测试] 移动端抽屉与返回键；[走查] |
-| 侧栏新版本提示（v0.3.0） | `sidebar-update` pill 在待安装更新出现时直接显示，点击关闭抽屉并跳到设置页；无脉冲/闪烁 | 不变 | [测试] 应用内更新流程 |
-
-### 6.2 空画廊与浏览页（BrowsePage）
-
-| 变化 | 动效 | 减少动态效果 | 验证 |
-| --- | --- | --- | --- |
-| 空画廊引导按钮 / 安装插件按钮 | 悬停 `hover:bg-primary/90`，`instant` 颜色过渡；按压 `active:scale-[0.98]` | 瞬时 | [截图] 00 |
-| 侧栏站点展开/收起分类树 | 无高度动画：子项直接出现/移除（列表短且要立刻可点） | 不变 | [截图] 01/12；[测试] |
-| 分类/标签选中 | 选中项 `bg-accent` 立即切换（整页列表刷新） | 不变 | [截图] 01 |
-| 搜索输入 | 300ms 防抖后请求；结果整页替换，无逐项入场（避免每键重排闪烁） | 不变 | [测试] 搜索 |
-| 帖子卡片悬停 / 按压 | 悬停描边转铜色并上浮 2pt（`hover:border-brass/60 hover:-translate-y-0.5`），`fast`（180ms，`motionClass("fast","all")`）；按压 `active:scale-[0.99]`；封面不缩放 | 瞬时 | [类]；[截图] 01/12 |
-| 封面加载中 / 失败 | `Skeleton` 用 `createMotion({enter:"glow"})` 呼吸脉冲；失败显示占位图标与“重试” | 骨架屏保留静态占位 | [类] |
-| 分页加载更多 | 底部 `Spinner`（`createMotion({enter:"spin"})` 持续旋转）；新行直接出现，不逐项延迟 | 旋转保留 | [测试] 分页去重 |
-| 刷新按钮 | 按压 `active:scale-[0.95]`，图标不换；刷新中禁用 | 瞬时 | [类] |
-| 主题切换（浏览页整体换肤） | 无整页淡入动画：token 切换即时生效，避免闪屏 | 不变 | [截图] 01 vs 12 |
-
-### 6.3 帖子详情页（DetailPage）
-
-| 变化 | 动效 | 减少动态效果 | 验证 |
-| --- | --- | --- | --- |
-| 详情页打开 / 返回 | 覆盖层直接出现/关闭（保留浏览页滚动位置，不做推入/淡入，避免与灯箱叠加） | 不变 | [截图] 02/13；[测试] |
-| 媒体图片按压 | 无悬停动效；按压 `active:opacity-95` 即时变暗；右上“查看大图”角标常显 | 不变 | [类]；[截图] 02 |
-| “下载图集 (ZIP)”按钮 | `brass` 变体：悬停 `hover:bg-brass/90`，按压 `active:scale-[0.98]` | 瞬时 | [截图] 02/13 |
-| 下载项解压密码复制 | 点击后 toast “解压密码已复制”；无图标翻转动画（仅文本状态） | 不变 | [测试] |
-| 媒体下载完成 / 失败 | 右下 toast 淡入（同 6.1）；详情页不弹窗打断 | 瞬时 | [截图] 06；[测试] |
-| 视频播放 / 暂停图标切换 | `Icon` 按 `playing()` 换 `play` ↔ `pause`；无额外交叉动画（由底座按钮按压反馈覆盖） | 不变 | [截图] 04；[测试] |
-
-### 6.4 视频播放器（VideoPlayer）
-
-| 变化 | 动效 | 减少动态效果 | 验证 |
-| --- | --- | --- | --- |
-| 播放/暂停、静音按钮按压 | `active:scale-[0.95]`，`instant` 颜色 | 瞬时 | [截图] 04；[测试] |
-| 播放进度与时间 | 进度条指示 `Slider`：`transition-all duration-300 ease-out`；时间文本 `tabular-nums` 每 200ms 更新，无过渡（高频数值） | 进度条即时 | [截图] 04（0:01 / 0:02） |
-| 音量滑块 | 轨道填充即时跟手；滑块 `group-hover:scale-110 transition-transform` | 瞬时 | [截图] 04 |
-| 缓存中角标 | `Spinner`（`createMotion({enter:"spin"})` 持续旋转）+ 半透明 scrim 药丸 | 旋转保留 | [类] |
-| 播放失败 | 整块错误层替换画面，带“重试”；无过渡 | 不变 | [测试] 错误态 |
-
-### 6.5 图片灯箱查看器（ViewerOverlay）
-
-| 变化 | 动效 | 减少动态效果 | 验证 |
-| --- | --- | --- | --- |
-| 灯箱打开 | 全屏 `scrim`（不透明）直接覆盖；无缩放放大动画（保证原图加载前不露底页） | 不变 | [截图] 03 |
-| 缩放（按钮 / Ctrl+滚轮） | 图片 `transform: scale()` 即时跟手；无补间（缩放需要直接反馈） | 不变 | [测试] 缩放切换 |
-| 适应 / 1:1 切换 | 即时跳转，无补间 | 不变 | [测试] |
-| 上一张 / 下一张、索引“1 / 4” | 立即切换，索引文本更新，无滑动动画（避免连续翻页排队） | 不变 | [测试] 键盘导航 |
-| 顶部/底部工具条按钮 | `IconButton` 悬停水洗、按压 `active:scale-[0.95]` | 瞬时 | [截图] 03；[类] |
-| 原图加载中 / 失败 | 先把已缓存的缩略/占位作为底图，加载失败显示“重试” | 不变 | [测试] |
-
-### 6.6 解锁密码对话框（UnlockDialog）
-
-| 变化 | 动效 | 减少动态效果 | 验证 |
-| --- | --- | --- | --- |
-| 对话框出现 / Esc 取消 | `nsh/base` Dialog 原生过渡（居中缩放淡入）；焦点圈定在输入框 | 瞬时 | [截图] 05；[测试] |
-| 错误密码提示 | 输入框描边变 `destructive` + 下方错误文案（`instant` 颜色过渡）；保留已输入内容 | 瞬时 | [测试] 错误密码 |
-| 提交中 | 主按钮 `loading` 显示 `Spinner`（原生 `spin` 旋转）并禁用 | 旋转保留 | [测试] |
-
-### 6.7 下载中心（DownloadsPage）
-
-| 变化 | 动效 | 减少动态效果 | 验证 |
-| --- | --- | --- | --- |
-| 任务进度条 | `Slider` 指示 `transition-all duration-300 ease-out`；百分比/大小/速度 `tabular-nums` 直接更新 | 进度即时 | [截图] 07/14；[测试] |
-| 进行中数量变化 | 侧栏角标与标题副文案即时更新（不做数字滚动） | 不变 | [测试] |
-| 取消 / 重试 / 打开所在文件夹 | `Button` 悬停水洗 + 按压 `active:scale-[0.98]`；点击后 toast 反馈 | 瞬时 | [测试] 取消/重试 |
-| 空态 → 列表 | 直接切换（列表整页刷新），不逐项入场 | 不变 | [截图] 空态见 00 同一布局；[测试] 空态 |
-
-### 6.8 插件管理（PluginsPage）与日志/安装/卸载对话框
-
-| 变化 | 动效 | 减少动态效果 | 验证 |
-| --- | --- | --- | --- |
-| 启用开关切换 | `Switch` 轨道 `transition-colors`、滑块 `transition-transform`（`checked:translate-x-4`） | 瞬时 | [截图] 08/15；[测试] 停用/启用 |
-| 安装 / 更新确认对话框 | `Dialog` 原生过渡；更新时列出权限与能力变化，降级以 `warning` 色提示 | 瞬时 | [测试] 安装/更新 |
-| 卸载确认（`AlertDialog`） | 原生过渡；确认按钮 `danger` | 瞬时 | [测试] 取消卸载 |
-| 日志对话框 | `Dialog` 原生过渡；新日志直接追加（高频文本不加动画） | 瞬时 | [截图] 09；[测试] |
-| 安装插件按钮 | 悬停水洗，按压 `active:scale-[0.98]` | 瞬时 | [截图] 08；[类] |
-| 插件安装进度（v0.4.2 精简） | 确认后对话框内容区替换为 `InstallProgressPanel`：`Spinner`（原生 `spin` 循环）+「正在安装插件…」/「正在写入插件并注册站点」+ 不确定态 `ProgressBar`（原生 `glow` 脉冲），确认按钮同步显示 loading 并禁用；宿主返回后立即关闭对话框、刷新画廊并弹 toast，不再有分阶段人为延时与完成态停留；出错保留对话框原错误 Banner | 旋转/脉冲落到终态，无延时直接显示结果 | [测试] 空画廊首次安装（挂起宿主断言「正在安装插件…」/「正在写入插件并注册站点」/「正在安装…」，释放后立即关闭）、取消确认释放缓存 |
-
-### 6.9 设置页（SettingsPage）与组件总览（GalleryPage）
-
-| 变化 | 动效 | 减少动态效果 | 验证 |
-| --- | --- | --- | --- |
-| 主题三选一 | `Segmented` 选中项原生 `Toggle` 状态切换（`instant` 颜色）；整个界面一帧内换 token | 瞬时 | [截图] 10 ↔ 11/12/13 |
-| 代理模式分段选择 | 同一 `Segmented` 行为；模式变化时下方地址输入框显隐硬切（表单字段随之出现/禁用，焦点留在当前段） | 瞬时 | [测试] 代理校验 |
-| 并发数 / 缓存上限 `Select` | 底座下拉菜单原生过渡 | 瞬时 | [测试] |
-| 保存代理地址 / 清理缓存 | 按钮 `loading` 显示 `Spinner`（原生 `spin` 旋转）→ 成功/失败 toast | 旋转保留 | [测试] |
-| 设置保存失败 | 错误 toast（`danger` 色标），表单保留用户输入与旧值提示 | 瞬时 | [测试] 保存失败 |
-| 组件总览入口 | 整页覆盖层即时打开/返回 | 不变 | [测试] 组件总览 |
-
-### 6.10 设置页「关于与更新」（v0.3.0）
-
-| 变化 | 动效 | 减少动态效果 | 验证 |
-| --- | --- | --- | --- |
-| 更新状态徽章 | `idle / checking / available / downloading / ready / latest / installing / error` 状态直接切换徽章文字与色调，无跳动 | 不变 | [测试] 更新全流程与失败重试 |
-| 检查中 / 下载中 | 检查按钮显示 `Spinner`（原生 `spin` 旋转）替代静态 `refresh-cw`；`update-downloading` 显示 `ProgressBar`（`value = received / total`，总量未知用原生 `glow` 脉冲不确定态）与字节数/百分比 `tabular-nums` | 旋转保留；进度条即时 | [测试] 下载进度（42/100 → 100/100） |
-| 下载完成 | 进入 `update-ready`，显示 `update-ready-banner` / `update-notice`；桌面提供「立即安装并重启」与「退出时安装」，移动端仅「安装更新」；无额外弹窗打断 | 不变 | [测试] 桌面与移动端更新流程 |
-| 安装程序已打开 | 安装后回到 `ready` 并在 `update-notice` Banner 显示「安装程序已打开，请按系统提示完成更新。」 | 不变 | [测试] 桌面与移动端更新流程 |
-| 失败与重试 | `update-error` Banner（`destructive` 色调）+ 中文原因映射 + `update-retry` 按钮；重试直接进入 `checking` | 不变 | [测试] 失败重试 |
-| 详情页下载区（v0.3.0） | 静态布局调整：下载区前移到标题/摘要之后，直接呈现，不做展开/折叠动画 | 不变 | [测试] 节点顺序断言 |
-
-### 6.11 v0.4.0：移动端手势与下载任务反馈
-
-| 变化 | 动效 | 减少动态效果 | 验证 |
-| --- | --- | --- | --- |
-| 灯箱双指缩放（Android） | `Box` 原生 `pinch={{ scale: pinchScale }}` 把双指比例连续写入 `createAnimatedValue`，画面 transform 每帧跟手；释放时 `onPinchEnd` 才提交目标缩放并复位基准，无松手回弹 | 系统禁止缩放动画时仍按实时手势值跟手，仅释放提交瞬时完成 | [走查] `ViewerOverlay.tsx`；[测试] 移动端灯箱缩放条与切换；真机复验待做 |
-| 灯箱切图 | 命中 `dimsCache`/沿用上一张尺寸时直接以正确比例渲染，`loaded` 过渡 `opacity` `fast`（180ms）；不重放整页入场 | 瞬时出现 | [测试] 移动端灯箱切换；[类] |
-| 灯箱双击缩放 | 触屏双击按触点放大到 fit × 2.2 或还原，缩放与平移由 transform 直接更新（无布局动画） | 瞬时切到目标缩放 | [走查] `ViewerOverlay.tsx`；[类] |
-| 下载任务状态变化 | 暂停 / 继续 / 删除 / 清理后列表与汇总即时重排；toast 反馈沿用全局规则 | 瞬时 | [测试] 下载中心管理用例 |
-| 移动端按钮与分段点击 | 触控尺寸 44–52dp，`active:scale-[0.98]` 按压反馈，`transition-transform` `fast` | 瞬时 | [测试] 移动端布局与控件；[走查] `src/ui/` |
-## 7. 可访问性
-
-- **键盘**：Tab 可达全部按钮/输入/开关/分段/滑块；聚焦显示 2px `ring` 焦点环（`FOCUS_RING`）；Esc 关闭灯箱、对话框、toast 焦点所在浮层；灯箱 `←` / `→` 切换、`Ctrl + 滚轮` 缩放、`Shift + 滚轮` 横移；对话框焦点圈定并由底座归还焦点。
-- **名称与角色**：每个 `IconButton` 有 `label`（同时作为 tooltip 与 `accessibilityLabel`）；灯箱、播放器进度/音量、下载按钮都有中文可访问名称；toast `role="status"`。
-- **不只靠颜色**：密码帖带锁图标+“密码”文字；成功/错误状态同时有图标与文字；选中项有底色+文字加粗。
-- **减少动态效果**：`motionClass` 在 `reduceMotion()` 下返回 `transition-none`；底座组件原生跟随系统设置。
-- **对比度**：正文 `foreground` 对 `background` ≥ 12:1；`muted-foreground` 对各自底色 ≥ 4.5:1；`on-media` 只用于 `scrim` 或暗色遮罩上。
-
-## 8. 收尾检查（Finishing checklist）
-
-| 组 | 结果 |
-| --- | --- |
-| 圆角 | 通过：控件统一 `--radius`(10px)，卡片/对话框/toast/灯箱面板 `--radius-card`(14px)，角标/分段轨道 `--radius-pill` |
-| 字体层级 | 通过：页面标题 20px semibold / 区块 14px medium + 12px 说明 / 正文 14px（行高 22–24）/ 辅助 12px / 角标 11px；路径、URL 用等宽 |
-| 间距对齐 | 通过：主区左右 28px、卡片内 12–16px、网格间距 16px、侧栏 264px；修复过灯箱工具条与底部提示的居中/内边距 |
-| 颜色 | 通过：无裸色值；浅/深两套 token 全部成对定义（含 `sidebar-*`、`brass`、`success/warning`） |
-| 悬停/按压 | 通过：按钮 `hover:*` 水洗 + `active:scale`；卡片封面轻缩放；图标按钮 tooltip |
-| 四态 | 通过：浏览/详情/下载/插件/设置都有 加载中（Spinner/Skeleton）/ 空 / 错误可重试 / 成功；无白屏 |
-| 动效 | 通过：本文件 §6 清单逐屏列出；`reduceMotion` 全量退化；无装饰性环境动画 |
-| 本轮真机修复 | ① 灯箱 `scrim` 由 97% 半透明改为不透明 `#0c0a08`/`#070605`，消除底页透出（重拍 03）；② 视频事件单位为秒，`VideoPlayer` 统一换算为毫秒，真机时长从 `0:00 / 0:00` 修复为 `0:02`（重拍 04） |
-| 截图验收 | 通过：`screenshots/00`–`15` 共 16 张浅/深色真机截图（1860×1170）逐张核对（v0.2.0 拍摄） |
-| v0.3.0 产品化打磨 | 通过：自绘标题栏（`AppTitleBar` + `TitleBar` 避让系统按钮）；图集下载区前移至详情首屏（铜色强调与解压密码芯片不变）；插件安装分阶段进度与完成徽标；抽屉滑入动效；设置页「关于与更新」信息层级（版本徽章 → 构建信息 → 更新面板 → 链接按钮）；安装/更新/下载错误都有中文原因与可操作按钮 |
-| v0.3.0 真机验收 | 通过：用 CI 产出的 v0.3.0 Windows 打包版在 Windows 真机运行，截取空画廊与 fixture 浏览页：自绘标题栏（图标 / Vitrine / 路由上下文 / 右侧版本标识）与系统窗口按钮避让正确，无原生标题栏，浅色布局与比例无回归 |
-| v0.3.1 体验修补 | 通过：`Spinner` / `Skeleton` / 不确定态 `ProgressBar` / 更新检查图标改用 NSH 原生 `createMotion`（`spin` / `glow`），按钮 loading 复用 `Spinner`；真机截图裁掉窗口抓取带出的左/右/下各 11px 黑边（1882×1183 → 1860×1172），同步更新官网副本与文档尺寸 |
-| v0.4.0 移动端打磨 | 通过：抽屉面板修正到左侧并避让安全区；`src/ui/` 触控高度（Button sm 44 / md 48 / lg 52，IconButton 44/48，Segmented 44，Input/Select 48 与 16px 字号）；浏览页单列卡片（phone 24px 留白）、详情页下载按钮全宽且媒体按比例定高、密码行独立底板、ZIP 横幅与相关链接加大、插件页/设置页/下载中心/更新面板重新排版；桌面布局无回归 |
-| v0.4.0 下载中心管理 | 通过：筛选（全部/进行中/已完成/未完成）、汇总、暂停/继续、取消、重试、删除文件（确认框）、移除记录、复制路径/密码、批量清理已结束记录（保留文件），无头测试覆盖 |
-| v0.4.0 视频与灯箱 | 通过：Android 本地路径转 `file://` URI、错误文案中文化（纯函数测试）；灯箱连续 pinch、锚点缩放、双击、尺寸缓存与邻图预热（代码走查 + 无头灯箱测试） |
-| v0.4.0 真机待复验 | 当前环境无 Android 真机：APK 安装后的视频播放、触控 pinch 跟手度与各页面视觉需真机复验；Windows 打包版待重新截图 || v0.3.0 待重拍 | 其余 14 张截图仍为 v0.2.0：尚未包含详情页下载区前移与「关于与更新」面板；后续版本重拍并替换 |
-
-## 9. 移动端与紧凑布局（v0.2.0，Android）\n\n> v0.4.0 起触控尺寸、页面间距与灯箱手势按 §12 执行，覆盖本节旧数值。
-
-- **断点**：窗口宽度 < 760 进入紧凑布局（`isCompact()`）；桌面 / 触控能力用 `platform.desktop` 判断（`isDesktop()` / `isTouch()`），窄窗桌面进入紧凑布局但保留桌面动作。布局判定放在 `src/ui/responsive.ts`，其余组件只消费布尔判定。
-- **壳层**：紧凑布局隐藏常驻侧栏，各页顶栏最左出现菜单按钮（图标 Lucide `menu`，触控 `size="lg"` 48dp），打开左侧抽屉：宽度 `min(300, 84% 屏宽)`，全屏 scrim `bg-scrim/60` 点击收起，面板 `bg-background shadow-lg`，导航后自动收起。抽屉内行高放大（分类 40dp、站点行 44dp、导航项 48dp）。
-- **安全区**：`safeInsets()` 在触控平台取 `safeArea()`；顶栏 `paddingTop = 12 + top`、`paddingLeft/Right = 16 + max(left,right)`；底部列表内边距加 `safeBottom()`；抽屉 `paddingTop/Bottom` 用上下安全区；灯箱 `chrome()` 顶部 `52 + top`、底部含 `safeBottom()`；toast 容器 `bottom: 12 + safeBottom()`。
-- **密度**：主区左右边距 16px（桌面 28px）、卡片网格间距 12px（桌面 16px）；卡片封面高 144（桌面由列宽决定）；标题 18px（桌面 20px）；详情正文标题 20px；对话框边距 16px、宽度 `屏宽 − 24`、内容可滚动、按钮换行。
-- **触控目标**：`Button` 触控高度 sm 40 / md 44 / lg 48；`IconButton` 36 / 40 / 48；输入框与下拉 44；分段控件 36；Switch 轨道 48 宽；所有列表可点击行 ≥ 40；密码/链接行 ≥ 40；灯箱操作按钮 ≥ 44。
-- **灯箱触控手势**：提示文案「双指缩放 · 双击放大 · 左右滑动切换 · 返回键关闭」/视频「点按视频播放 · 左右滑动切换 · 返回键关闭」；左右箭头隐藏、缩放控件移到底部缩放条（`viewer-zoom-bar`：缩小、百分比、放大、适应、1:1，高 48 + 安全区）；双指捏合围绕中心缩放（1×–4×），双击放大到 fit × 2.2，放大后单指拖动；未放大时横滑超过 60dp 且横向占优则切换上一张/下一张。
-- **平台动作差异**：触控端设置页用「复制目录路径 / 复制数据目录路径」（toast 确认）替代“更改/打开下载目录、打开数据目录”；下载中心隐藏“打开所在文件夹 / 打开下载目录”；插件安装走系统文档选择器（`Picker.pickFiles`，无 `FileDialog`）。
-- **返回键**：`BackHandler.on("press")` 仅非桌面平台注册，顺序：灯箱 → 解锁框 → 抽屉 → 详情 → 组件总览（回设置）→ 其他页（回浏览）→ `false`（交系统退出）。
-- **可访问性延续**：菜单按钮与关闭侧栏按钮均有 `accessibilityLabel`；抽屉 scrim 可点击并有名称；所有触控目标保留焦点环与对比度要求；`reduceMotion` 不因平台变化。
-
-## 10. v0.3.0：产品化与桌面自绘标题栏
-
-### 10.1 桌面窗口与自绘标题栏
-
-- **窗口配置**：`nsh.json` 的 `window.titleBar = { style: "hidden", height: 40 }`，系统原生标题栏不再显示，窗口拖拽、双击最大化、缩放与系统窗口按钮（最小化/最大化/关闭）仍由 NSH 宿主与 `nsh/base` 的 `TitleBar` 提供；`TitleBar` 在控件与系统按钮重叠时自动留出左右内边距，标题栏内容不与系统按钮打架。
-- **壳层结构**：`App.tsx` 根节点为纵向布局 `flex-col`；桌面端先渲染 40pt 的 `AppTitleBar`，其下是 `app-body`（`flex-1 relative flex-row overflow-hidden`）。侧栏、主区与所有覆盖层（抽屉、灯箱、解锁框、toast）都在 `app-body` 内，因此不会遮住标题栏与窗口按钮。
-- **内容层级**：左侧应用图标 + 「Vitrine」/ 分隔线 / 当前路由上下文（随导航即时更新：浏览、浏览 · 站点名、图集详情、下载中心、插件管理、设置、组件总览）；右侧弱化显示「本地画廊 · v0.4.0」。标题栏高度 40pt，介于 `sm` 控件 32pt 与常规 44pt 触控目标之间，桌面鼠标场景下保持紧凑。
-- **移动端**：Android 不使用自绘标题栏，沿用系统状态栏与各页安全区顶栏（v0.2.0 规则不变）。
-
-### 10.2 详情页下载区前移
-
-- **顺序**：标题与元信息（作者、时间、分类、标签）→ 摘要 → **「图集下载（N）」区** → 来源/原帖按钮 → 正文 → 媒体区 → 相关链接。
-- **信息密度**：下载区标题后带数量角标，说明文案为「原帖提供的下载链接，可直接下载或跳转解析；附带解压密码」；每条下载项保留直链/非直链徽标、文件名或链接、解压密码（等宽字体）与一键复制按钮。铜色只用于主下载动作、密码与进度，不扩展到整块底色。
-
-### 10.3 设置页「关于与更新」信息层级
-
-1. 应用图标 + 应用名 + 版本徽章（`v0.4.0`）；
-2. 构建与运行环境：`build 5`、`NSH 0.12.0`（异步读取 `shellInfo()`，读取中显示占位）；
-3. `UpdatePanel`：更新状态徽章 → 更新说明 → 操作按钮 / 进度条 / 错误 Banner；
-4. 外链按钮：产品官网（`globe` 图标）、GitHub 仓库、插件规范、隐私政策。
-
-### 10.4 产品化材质与状态清单（v0.3.0）
-
-| 项目 | 处理 |
-| --- | --- |
-| 自绘标题栏 | `AppTitleBar`（`TitleBar` + 路由上下文 + 版本标识），无原生标题栏 |
-| 更新状态 | 单一状态机 + 状态徽章 + 进度条 + 动作按钮 + 错误/重试；侧栏 `sidebar-update` 提示 |
-| 安装过渡 | `InstallProgressPanel` 三段文案与百分比 + `InstallDoneBadge` 弹入 + 完成态页脚 |
-| 抽屉动效 | scrim `fadeIn` 180ms；panel `translateX` 260ms `easeOut`；`createMotion` |
-| 错误文案 | 权限不足 / 尚未下载 / 平台不支持 / 网络失败均有中文解释与下一步动作 |
-| 隐私 | 无账号、无遥测；`PRIVACY.md` 说明本地数据、网络范围、权限与删除方式 |
-| 官网 | `website/index.html` 单文件 + 本地截图资源，暖白画廊视觉延续应用设计系统 |
-
-## 11. v0.3.1：加载动效与截图修正
-
-- **原生加载动效**：新增 `src/ui/Spinner.tsx`（`createMotion({ enter: "spin" })` 绑定在图标容器 `style`，`testID="spinner"`），`Button` 的 `loading` 直接渲染 `Spinner`；`Skeleton` 与不确定态 `ProgressBar` 使用 `createMotion({ enter: "glow" })`；`UpdatePanel` 检查中渲染 `Spinner`，完成后回到静态 `refresh-cw`。减少动态效果时由 NSH motion 落到终点，不再依赖 NSH 中不存在的 `animate-spin` / `animate-pulse` 关键帧。
-- **截图黑边**：真机窗口抓取包含左/右/下各 11px 纯黑边；按有效客户区裁切后两张 v0.3.1 截图（`screenshots/00-empty-light-v031.png`、`01-browse-light-v031.png`）与官网副本均为 1860×1172，同时覆盖旧 v030 文件，文档与官网尺寸同步为 1860×1172。
-- **验证**：`nsh check`、`nsh test`、`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings` 通过；全仓无 `animate-spin` / `animate-pulse` 引用。
-
-## 12. v0.4.0：移动端体验、下载管理与自签名 MSIX
-
-### 12.1 移动端视觉与密度
-
-- **抽屉层级**：修复 `App.tsx` 中遮罩在左、面板在右的层级错误，面板固定左侧并加左右安全区内边距；无头测试断言 `drawer-panel.x === 0`。
-- **触控度量**：`Button` sm 44 / md 48 / lg 52dp，`IconButton` sm 44 / md·lg 48（图标 18–22），`Segmented` 44dp 且等分撑满，输入与下拉 48dp 且文本 16px（避免系统自动放大），对话框标题 18px / 描述 13px，`PageTop` 顶部 12 + 安全区。
-- **页面节奏**：手机左右留白 24px（窄桌面紧凑 32px）、卡片间距 10px；帖子卡片单列封面高为宽度的 0.72，标题 14px/行高 20；详情标题 21px/行高 29，正文 15px/行高 26，媒体按原始宽高比定高（clamp 200–420）；下载项按钮在手机端移到下方全宽，解压密码行带独立底板与复制按钮；设置页并发数下拉占满整行，路径框 13px 可换行。
-- **桌面不变**：所有 >760 且非触控的布局、尺寸与交互保持 v0.3.1 行为。
-
-### 12.2 灯箱手势与切图
-
-- **连续缩放**：Android 原生 `Box` 的 `pinch` 手势只通过 `transformGesture` 更新原生绑定，不逐帧派发 `onPinch`；灯箱改为 `pinch={{ scale: pinchScale }}` 绑定 `createAnimatedValue(1)`，由原生层每帧驱动 `transform: translateX / translateY / scale`，`onPinchEnd` 提交缩放结果并复位基准。
-- **定位缩放**：滚轮 `Ctrl` 与触控板 pinch 按指针位置锚定（`zoomAt`），缩放后平移范围随 `panBounds` 钳制；触屏双击按触点放大至 fit × 2.2 或还原，pinch 结束 180ms 内忽略误触。
-- **切图不白屏**：模块级 `dimsCache`（key 为 `pluginId + url`，上限 240）缓存已加载图片尺寸；切图时优先沿用缓存或上一张尺寸，`RemoteImage` 不再先显示占位再跳变；相邻图片 ±1 且非视频时提前 `ensureMedia` 预热。
-- **紧凑灯箱底栏**：仅图片显示 56dp `viewer-zoom-bar`（缩小 / 百分比 / 放大 / 适应 / 1:1），顶栏 52 + 安全区并隐藏多余的返回类按钮，关闭按钮保留；视频分支控制条 56dp、按钮 48/44dp，隐藏桌面音量滑块仅保留静音。
-
-### 12.3 下载中心任务管理
-
-- **后端能力**（`ext/vitrine-native/src/downloads.rs`）：`pause(id)` 将排队任务直接置为已暂停，运行中任务置暂停标记并取消底层请求，结束后记录 `status = "paused"`、保留已下载字节与进度、速度归零；`remove(id, delete_file)` 拒绝活动任务，已完成任务可删除本地文件（顺带清理空父目录）并移除记录，其他状态仅移除记录；`clearFinished()` 清理全部非活动记录并保留本地文件。
-- **界面**（`DownloadsPage`）：顶部 `Segmented` 筛选「全部 / 进行中 / 已完成 / 未完成」，汇总「进行中 N 个 · 已完成 N 个 · 共 N 个任务」；排序 running → queued → paused → failed/cancelled → done，同组按创建时间倒序；每行按状态显示暂停/取消、继续/删除、重试/删除、复制路径、复制密码与桌面的打开所在文件夹；删除已完成文件与清理记录均二次确认；手机顶栏为复制下载目录路径图标按钮。
-- **语义说明**：继续（retry）会重新开始任务，当前版本不支持断点续传；批量清理只删记录不删文件，单任务删除文件才删除磁盘文件。
-
-### 12.4 视频播放修复（Android）
-
-- **根因**：Android 宿主 `VideoBox` 使用 `Uri.parse` + `MediaPlayer.setDataSource(String)`，宿主缓存返回的无 scheme 绝对路径被当作普通字符串解析失败，抛 `media error -2147483648`。
-- **修复**：`src/media-path.ts` 的 `mediaFileUri(path, os)` 仅在 Android 且路径无 scheme 时转为 `file://` URI（逐段 `encodeURIComponent`，保留前导斜杠）；`playableMediaSrc` 统一调用；`videoErrorText` 将常见底层错误映射为中文（解码失败 / 网络或文件不可读 / 格式不支持），未知错误保留原文；错误覆盖层使用中文说明与 48dp 重试按钮。
-
-### 12.5 自签名 MSIX
-
-- 证书：Subject `CN=Vitrine`，RSA 3072，SHA-256，有效期 5 年；公开证书 `keys/vitrine-msix-sign.cer`，私钥材料仅保存在本地 `vitrine-keys/`（gitignored）与 GitHub Secrets。
-- CI：`release.yml` 解码 `WINDOWS_CERT_PFX_BASE64` / `WINDOWS_CERT_PASSWORD`，缺失即失败；`nsh package --format msix --sign` 签名后用 PowerShell 校验签名主体包含 `CN=Vitrine`；打包 job 将资产统一改名为 `Vitrine-<版本>-windows-x86_64.msix` 等版本化名称，Release 附带 `Vitrine-msix-sign.cer`。
-- 用户安装：先运行 `scripts/install-msix-cert.ps1` 或手动将证书导入「受信任的根证书颁发机构」与「受信任的人」，再安装 `Vitrine.msix`。
-
-### 12.6 验证与未决
-
-- 自动化：`nsh check`、`nsh test`（66 项）通过；MSIX 签名打包与签名校验在 GitHub Actions 验证（PR #10 手动 dispatch run 成功）。
-- 未决/待复验：Android 真机上的视频播放与 pinch 跟手度只能安装 APK 后复验；Windows 新界面截图待重拍（既有 02–15 仍为 v0.2.0）。
-
-## 13. v0.4.2：插件管理与标签精简、安装提速
-
-### 13.1 插件管理页信息层级
-
-- **默认精简卡片**：每张插件卡只保留头像、名称、版本、ID · 作者、启停开关与状态文字、简介、已启用功能徽章、权限摘要行与底部安装信息（安装时间 · 大小 · sha256 前缀）；日志与卸载动作保持原有测试 ID 与二次确认。
-- **权限摘要与折叠详情**：权限摘要行显示「数据 N 个域名 · 媒体 N 个域名 · 存储 16 MiB」，点击该行展开/收起详情（`plugin-permissions-toggle-<id>` / `plugin-permissions-<id>`），并带 `accessibilityState.expanded`；详情按整行分段展示「数据请求域名（N）」「媒体域名（N）」「媒体 Referer」「定时刷新」「本地存储配额」，域名列表使用整行宽度以顿号连接，窄屏不再挤在右侧窄列里换行十几行。功能徽章只列已启用能力；安装确认对话框仍完整展示「已请求功能」与全部权限。
-- **顶栏与安装入口**：手机 `PageTop` 副标题改为「用 .wasm 插件添加画廊来源」（可完整显示）；手机安装入口改为带「安装」文字与包图标的 `Button`（检查文件期间显示 loading），不再是无文字方块。
-
-### 13.2 侧栏标签选择
-
-- **紧凑行高**：`CategoryLeaf` 触控高度 48dp → 44dp（`h-11`，保留 ≥44dp 触控目标），字号 14px（桌面 28pt 高 / 13px），图标同步缩小。
-- **默认收起与展开**：标签组超过预览数（手机 5 项 / 桌面 8 项）时默认只显示前几项，组标题右侧显示「N 个」，下方全宽切换行显示「展开其余 N 个」/「收起标签」（`tags-toggle-<siteId>`，带 `expanded` 可访问状态与 chevron 图标）；收起时若当前选中的标签位于预览之外则追加保留，保证已选标签始终可见。
-
-### 13.3 插件安装提速
-
-- **宿主待安装缓存**：`inspect_plugin` / `inspect_plugin_bytes` 读取后只做一次大小检查、组件探针、清单校验与 SHA-256，生成带一次性 `token` 的预览并把已校验清单与原始字节存入 `HostCore.pending_install`；新增 `Plugins.inspectBytes` 将移动端字节所有权直接交给宿主，避免重复拷贝。
-- **一次写入与释放**：前端确认安装调用 `Plugins.installPending(token)`，宿主取出匹配的缓存直接写入插件目录并注册站点，token 成功即消费；写入失败且槽位为空时恢复缓存以支持同 token 重试；取消或关闭确认对话框调用 `Plugins.discard(token)` 释放缓存；过期或无效 token 返回明确中文错误。旧 `install` / `installBytes` 命令保留兼容。
-- **真实状态反馈**：移除 160ms / 420ms 人为延时、`InstallStage` 阶段状态机、`InstallDoneBadge` 与完成态停留；安装成功后立即关闭对话框并弹 toast。移动端安装全程只向宿主传输一次字节。
-
-### 13.4 验证与未决
-
-- 自动化：`nsh check`、`nsh test`（69 项：37 项 Rust 单测 + 3 项 Rust e2e + 29 条 TSX 无头测试）、`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings` 通过；新增 Rust e2e 覆盖预览消费一次、写入失败重试与丢弃后失效，新增 TSX 用例覆盖权限摘要折叠/展开、取消确认释放缓存、长标签组收起/展开与保留已选标签。
-- 未决：Android 真机安装体感与窄屏排版无法在本机真机验证，需安装 v0.4.2 APK 后复验；既有截图仍为旧版界面。
+所有页面只能组合 `src/ui/` 控件与布局原语；图标只用 `src/ui/Icon`（Lucide SVG）；颜色只用语义类名或 `token()`。
+
+- **Button / IconButton / ButtonRow**：全部胶囊；变体 `primary`（钴蓝）、`secondary`、`outline`、`ghost`、`danger`、`brass`（橘红）、`plate`（固定白底板，用于蓝橙渐变与媒体上）；尺寸 `sm / md / lg`，触控平台自动放大到 44–52dp；IconButton 全圆并带 tooltip（触控隐藏）。
+- **Input / SearchInput / Field**：16px 圆角；SearchInput 为带搜索图标与清除按钮的胶囊，支持 `onSubmit`；Field 提供标签、说明与错误文案。
+- **Segmented / Select / Switch / Slider**：分段选择与下拉为圆角胶囊 / 弹层；Switch 钴蓝轨道 + 白色滑块；Slider 钴蓝进度与白色圆钮。
+- **Feedback**：`ProgressBar`（确定 / 不确定脉冲）、`Spinner`、`Skeleton`（glow 脉冲）、`Badge`（neutral / primary / highlight / brass / danger / success / warning / overlay）、`Surface`（白卡 24px 圆角，支持 `style`）、`EmptyState`、`ErrorState`、`Banner`。
+- **Dialog**：包装 `nsh/base Dialog`，28px 圆角、`bg-popover`、紧凑自适配、内部可滚动；原生 `animation="fade"`；`confirmAction` 走系统 `AlertDialog`。
+- **Toast**：底部紧凑卡片，`bg-popover` 28px 圆角，支持动作按钮；宿主为底部 Dock 让位。
+
+## 5. 导航与信息架构
+
+- **桌面（`isDesktop`）**：`AppTitleBar`（40px 自绘标题栏，显示品牌、路由上下文、本地画廊 / 版本号与窗口按钮）+ `TopNav`（68px：品牌 AppIcon + Vitrine；石色底胶囊 Tab「浏览 / 来源」，激活为墨黑底；居中搜索胶囊；更新提示；下载中心图标带角标；设置；钴蓝「安装插件」）。
+- **紧凑布局（`isCompact`）**：`CompactHeader`（品牌 + 更新提示 + 搜索胶囊，避让顶部安全区）；`MobileDock`（白色浮动胶囊：浏览 / 来源 / 筛选〔橘红强调〕/ 下载带角标 / 设置）；系统返回键顺序 `查看器 → 解锁框 → 筛选弹层 → 详情 → 组件总览 → 其他页面 → 浏览页`。
+- **路由**：`browse / detail / downloads / plugins / settings / gallery`。浏览页常驻底层，其余页面为全屏覆盖层；`detail` 与打开筛选弹层、查看器时隐藏 Dock。
+- **空画廊**：无已启用来源时，浏览页显示带「安装插件…」「查看插件规范」的空态；停用最后一个来源立即回到该状态。
+
+## 6. 页面规范
+
+### 6.1 浏览页（BrowsePage）
+- **桌面 Bento（7/5）**：左侧 `FeatureCard`（列表第一篇：封面 + 暗色渐变遮罩文案 + 标签 +「查看图集」白胶囊，`feature-post-${id}`）；右侧 2×2：钴蓝 `StatBlue`（`stat-total`，优先 `page.total`，缺失显示已载入篇数并注明「来源未给出总数」）、橘红 `StatOrange`（`stat-categories`，分类数来自 `categories`，特性关闭 / 失败显示「—」并注明「来源未提供分类」）、白色 `ContinueCard`（最近打开图集 `recent-post-${id}`，无记录时为探索引导）。
+- **紧凑布局**：`CompactHeader` + 圆角 Hero + 蓝 / 橙统计小卡 + `ContinueCard`；网格 2 列（更宽平板 3–4 列）。
+- **筛选卡**：`browse-refresh`；`SitePills` 完全由已启用插件生成（`site-${id}`）；`CategoryPills` 中 section 只做分组标题、category/tag 为可点胶囊（`cat-${siteId}-${id}`，含 `category.count`）；标签默认桌面预览 8 个、触控 5 个，超出提供 `tags-toggle-${id}`（展开其余 N 个 / 收起标签），选中项超出预览也保持可见；激活筛选用「分类：…」「搜索：…」chip +「清除全部」。
+- **网格与状态**：1–4 列圆角白卡（`post-${id}`），视频 / 图数 / 密码 Badge；320ms 搜索防抖；首屏加载 Skeleton；空态区分「空画廊」「这个站点还没有内容」「没有匹配的图集」；错误态含等待建议 / 重试；加载更多失败可重试，到底显示「已经到底了 · 共 N 篇」。
+- **紧凑筛选弹层**：`MobileFilterSheet`（`filter-sheet`、scrim、`filter-sheet-close`），28px 顶部圆角，来源 + 分类与标签 Scroll，选中自动收起；打开时 Dock 收起，避免遮挡弹层底部。
+
+### 6.2 来源页（PluginsPage）
+- 标题「来源」，副标题「用 .wasm 插件添加画廊来源」；桌面右上与手机顶栏共用安装按钮（`install-plugin`），检查文件时显示 loading。
+- 有插件时：白色圆角插件卡（两列，桌面等宽 `(contentWidth-16)/2`，手机单列全宽）在前，末尾为蓝→橘渐变「接入新来源」卡（`add-source-card`，点击选择 `.wasm`）。
+- 插件卡：钴蓝 puzzle 图标块、名称、版本 Badge、id · 作者、钴蓝启用开关（`plugin-switch-${id}`）、简介、已请求功能徽章、权限摘要行（`plugin-permissions-toggle-${id}` 按需展开 `plugin-permissions-${id}`）、安装信息、日志 / 卸载。
+- 对话框：安装预览（`install-dialog`，展示文件名、版本变化、降级警告、apiVersion、sha256、域名与功能权限、tick 间隔与「无签名信任」提示）、安装进度（`install-progress`，真实进度条，完成即关闭并 toast）、检查失败、日志（`logs-dialog`，复制 / 清空）。
+- 空态：无插件时展示引导卡片（安装插件 / 查看插件规范），不显示渐变卡。
+
+### 6.3 详情页（DetailPage）
+- 顶栏 56px：返回（桌面胶囊「返回列表」/ 手机圆形 IconButton）与打开原帖；正文上限约 1180，信息层级为：分类胶囊与日期 → 大标题 → 摘要 → 下载区 → 媒体 → 外链 / 复制链接 → 正文。
+- **下载区前置**：`downloads[]` 逐项白卡（蓝色图标块、文件名 / 大小 / 地址、解压密码橘红警告 chip 与复制、单个下载按钮 `download-option-${i}`）；整帖 ZIP 下载为钴蓝条带 + 白色 `plate` 按钮（`download-album`）；受 `features.downloads` 控制。
+- 媒体：图片 / 视频圆角卡，角标与「查看大图」白胶囊（`media-open-${i}`）、单张下载（`media-download-${i}` 受 `features.downloads` 控制）；密码帖且未解锁时显示钴蓝锁卡与 `detail-unlock`；加载中 Skeleton；失败 `ErrorState`。
+- 保留 `detail-back`、`detail-open-source`、`detail-downloads`、`detail-cat-${id}`、`media-${i}`、`video-${i}`、`detail-link-${i}` 等标识。
+
+### 6.4 查看器（ViewerOverlay / VideoPlayer）
+- 根 `bg-viewer` 全窗口暗房；顶部白色圆角信息卡 `bg-plate`（钴蓝序号胶囊 `1/4`、标题、说明）；桌面另带缩放 / 适应 / 1:1 / 下载 / 关闭胶囊圆钮；左右切图圆钮；底部快捷键提示。
+- 紧凑布局：信息卡弹性收缩（`min-w-0`）不遮挡下载 / 关闭；底部白色圆角缩放条（`viewer-zoom-bar`：缩小、百分比、放大、适应、1:1）；支持双指捏合 1–4×、双击放大、放大后拖动、左右滑动切图；`viewer-close` / `viewer-prev` / `viewer-next` 保留。
+- 视频内嵌 `VideoPlayer` 使用同一 `bg-viewer` 底。
+
+### 6.5 下载中心（DownloadsPage）
+- 顶部三统计磁贴（进行中钴蓝、已完成白、全部橘红）；状态筛选 Segmented（`downloads-filter-*`）；任务白卡 `task-${id}`：进度条、状态、速度 / 文件信息、解压密码 warning chip 与复制、暂停 / 继续 / 取消 / 重试 / 打开文件夹 / 删除文件等动作；空态为圆角卡片。桌面可打开下载目录；手机以复制路径替代。
+
+### 6.6 设置页（SettingsPage）
+- 桌面两列 Bento（左：下载 / 网络 / 外观 / 媒体缓存；右：数据与诊断 / 关于与更新），紧凑单列，底部为 Dock 预留 `104 + safeBottom`。
+- 每节为白色 `Surface` 卡片 + 钴蓝图标块 + 17px 粗体标题；`PathBox` 16px 圆角；主题 Segmented（跟随系统 / 浅色 / 深色，`settings-theme-*`）立即应用；代理、并发、缓存、诊断、更新、外链逻辑与 toast 保持原行为。
+
+### 6.7 组件总览（GalleryPage）
+- 路由 `gallery`，标题「界面组件总览」；展示当前主题的 Prism 色板（`token()` 取值）、按钮各变体（含橘红 / 白板）、Badge、Spinner、Dialog 示例与圆角规范；保留 `gallery-page` / `gallery-back` / `gallery-dialog`。
+
+## 7. 动效令牌与按屏动效清单
+
+**令牌**（`src/ui/motion.ts`）：`instant 120ms` / `fast 180ms` / `base 240ms` / `slow 360ms` / `slower 500ms`；进入 `ease-out`，颜色与透明度过渡为主。`motionClass()` 在 `reduceMotion()` 为真时返回 `transition-none`；列表波浪在减少动态效果下直接呈现；Skeleton / 不确定进度条使用 `createMotion({ enter: "glow" })` 原生脉冲；Dialog 使用 `nsh/base` 原生 `animation="fade"`。
+
+| 屏幕 | 状态变化 | 动效实现 | 减少动态效果 |
+|---|---|---|---|
+| 全局壳层 / 顶栏 / Dock | 按钮与 Tab 悬停、按压、选中 | 颜色 `instant`；Button 按压 `scale 0.97`、IconButton `0.94` | 颜色无过渡；按压缩放为瞬时态 |
+| 全局壳层 | 顶栏 / Dock 图标与标签切换 | 颜色 `instant`；无滑动指示条（每个目标独立胶囊底色） | 无过渡 |
+| 全局壳层 | Toast 出现 / 消失、动作按钮 | 颜色与透明度 `fast`（原生渲染生命周期即时挂载） | 无过渡 |
+| 全局壳层 | Dialog 打开 / 关闭 | `nsh/base` 原生 `animation="fade"` | 由原生层即时显示 |
+| 浏览页 | 首屏 / 新结果作品卡出现 | 前 12 张按序号错峰淡入：opacity `360ms`，延迟 `40 + index×45ms`（封顶约 0.5s），之后的卡片直接呈现 | 直接呈现，`transition-none` |
+| 浏览页 | 焦点卡 / Hero 按压、卡片悬停 | 按压 `scale 0.995 / 0.99`，`fast`；悬停上移 2px + 阴影 | 无过渡 |
+| 浏览页 | 来源 / 分类 / 标签胶囊选中与展开收起 | 背景 / 文字颜色 `instant`；展开项即时出现，选中标签保持可见 | 无颜色过渡 |
+| 浏览页 | 筛选底部弹层打开 / 关闭 | 即时挂载 / 卸载（无位移入场）；关闭后 Dock 恢复 | 即时 |
+| 浏览页 | 搜索防抖、加载更多、Skeleton、不确定进度 | 搜索 320ms 防抖；Skeleton 与不确定进度条原生 glow 脉冲；确定进度宽度 `base` | 脉冲由原生层控制；进度宽度无过渡 |
+| 来源页 | 插件卡 / 渐变卡悬停按压、开关切换 | 颜色 `instant`、按压缩放；Switch 轨道与滑块颜色过渡 | 无过渡 |
+| 来源页 | 安装预览 / 进度 / 日志对话框 | 同全局 Dialog `fade`；安装进度条宽度 `base` + 不确定脉冲 | 同上 |
+| 详情页 | 返回 / 下载 / 媒体按钮、媒体卡片「查看大图」 | 颜色 `instant`、按压缩放 `0.97` / `0.94` | 无过渡 |
+| 详情页 | 下载项出现、加载 Skeleton | 即时渲染；Skeleton glow 脉冲 | 脉冲由原生层控制 |
+| 查看器 | 打开 / 关闭、切图 | 即时切换；图片加载 `fadeDuration=140`；缩放 / 平移由手势与动画值直接驱动 | 手势缩放保留；图片加载淡入由原生层控制 |
+| 查看器 | 紧凑底部缩放条按钮 | 颜色 `instant`、按压缩放 | 无过渡 |
+| 解锁对话框 | 打开 / 校验失败 / 解锁成功 | 同全局 Dialog `fade`；错误文案即时更新 | 同上 |
+| 下载中心 | 筛选切换、任务进度、暂停 / 继续 | 颜色 `instant`；进度宽度 `base`；不确定进度脉冲 | 无过渡；脉冲由原生层控制 |
+| 设置页 | 主题 / 代理 / 缓存与按钮反馈 | 颜色 `instant`、按压缩放；主题切换立即应用整页令牌 | 无过渡 |
+| 组件总览 | 控件演示与 Dialog 示例 | 与被演示控件一致；Dialog `fade` | 同上 |
+
+> 说明：设计方向中的「标签选中滑块」未实现为跨控件滑动的共享指示条，改为每个胶囊独立的颜色过渡选中态（视觉清晰、无测量抖动）；其余按压回弹、弹层入场、列表波浪均已落地。本清单在真实窗口截图中逐屏检查了静态终态，动效本身未做逐帧录屏验证。
+
+## 8. 可访问性
+
+- 所有可点 `View` 具备 `role="button"`、`focusable` 与 `accessibilityLabel`；开关、筛选胶囊提供 `accessibilityState`（`selected` / `expanded` 等）；IconButton 必有 `label` 并生成桌面 tooltip。
+- 键盘焦点环统一 `FOCUS_RING`（2px `ring` + 偏移）；桌面保留 Esc / ←→ / Ctrl+滚轮 / 0 / 1 等快捷键。
+- 触控目标：按钮最小 44dp（`h-11`），IconButton 44–48dp，筛选胶囊 44dp，Dock 单项 48px 高；输入框 16px 防系统缩放。
+- 对比度：正文与标题使用 `foreground` 对 `background/card`；钴蓝 / 橘红底上的文字使用对应 `*-foreground`；固定白板 `plate` 上使用 `plate-foreground / plate-muted`，深浅主题下一致可读。
+- 状态不依赖动画或颜色单独表达：密码帖有锁图标 + 「密码」文字徽章，下载状态有文字标签，错误有标题 + 说明 + 重试。
+
+## 9. 收尾检查（Finishing checklist）
+
+- [x] 页面与组件无 raw hex；颜色全部引用 `theme/vitrine.json` 语义令牌或 `token()`。
+- [x] 页面只组合 `src/ui/` 与布局原语；图标全部来自 `ui/Icon`。
+- [x] 浅色 / 深色两套主题在桌面与紧凑布局下逐页检查：浏览、来源、详情、查看器、下载中心、设置、组件总览。
+- [x] 空 / 加载 / 错误 / 空结果 / 加载更多失败 / 加载到底状态齐备。
+- [x] `features.search` / `features.categories` / `features.password` / `features.downloads` 控制对应 UI 显隐；协议无可选字段时不伪造数据。
+- [x] 旧侧栏、抽屉、菜单按钮已从代码与样式中移除；无残留 `menu-button` / `sidebar-drawer` 引用。
+- [x] 紧凑布局筛选弹层不再被 Dock 遮挡；查看器信息卡与下载 / 关闭按钮不重叠；来源页插件卡在 390px 宽度下不溢出。
+- [ ] Android 真机 / 模拟器实机验证（当前不可用，见 §10）。
+
+## 10. 验证记录与未决
+
+- **自动化**：`nsh check` 通过；`nsh test` 全量通过（70 项：37 项 Rust 单测 + 3 项 Rust e2e + 30 条 TSX 测试）；`nsh build` 通过。TSX 测试覆盖新导航（顶栏 / Dock / 筛选弹层收起 Dock）、Bento 首屏统计 / 焦点图集 / 继续浏览、长标签展开收起与保留选中、来源页安装流程与原有功能闭环。
+- **截图验收**：`screenshots/prism/` 共 15 张，均由真实应用后端 + 真实 `fixture-site` 插件渲染（非 mock）：
+  - 桌面 1360×900：`desktop-browse-{light,dark}`、`desktop-plugins-{light,dark}`、`desktop-detail-{light,dark}`、`desktop-settings-{light,dark}`、`desktop-downloads-light`、`desktop-viewer-light`。
+  - 紧凑布局 390×844：`mobile-browse-light`、`mobile-filter-light`、`mobile-plugins-light`、`mobile-detail-light`、`mobile-viewer-light`。其中前四张已裁掉仅桌面宿主出现的 40px 自绘标题栏；`mobile-viewer-light` 保留了桌面标题栏与窗口按钮的叠影（查看器全窗口覆盖时桌面标题栏按钮仍在上层，属于 Windows 宿主截屏工件，Android 无此层）。
+- **未决 / 限制**：本机无 Android 设备或模拟器，紧凑布局通过 Windows 宿主临时放宽窗口最小宽度到 390×844 渲染验收；未验证 Android 真机安全区、状态栏与系统字体缩放的实际观感，待 APK 安装后复核。
+
+## 11. 版本记录
+
+- **Prism（Issue #16，v0.4.3 开发线）**：全量替换旧版暖白画廊设计系统与侧栏 / 抽屉导航；新增 `AppNav`（TopNav / MobileDock / UpdateHint）与 `BrowseFilters`（SitePills / CategoryPills）；重写全部页面与 `src/ui/` 控件层。旧版设计文档（画廊主题、旧侧栏动效清单等）可通过 Git 历史查看，不再作为实现依据。

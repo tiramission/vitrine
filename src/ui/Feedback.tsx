@@ -1,4 +1,4 @@
-// 反馈与容器控件：Skeleton、Badge、Separator、Surface、EmptyState、ErrorState、Banner（Spinner 在 Spinner.tsx）。
+// 反馈与容器控件（Prism）：Skeleton、Badge、Separator、Surface、EmptyState、ErrorState、Banner。
 import type { JSX, ViewStyle } from "nsh";
 import { createMotion, Text, View } from "nsh";
 import { Icon, type IconName } from "./Icon";
@@ -23,11 +23,11 @@ export function ProgressBar(props: {
     return v == null ? pulse.style : { width: `${v}%` as const };
   };
   return (
-    <View class={cx("h-1.5 w-full rounded-full bg-muted overflow-hidden", props.class)} testID={props.testID}>
+    <View class={cx("h-2 w-full rounded-full bg-secondary overflow-hidden", props.class)} testID={props.testID}>
       <View
         class={cx(
           "h-full rounded-full",
-          props.tone === "success" ? "bg-success" : "bg-brass",
+          props.tone === "success" ? "bg-success" : "bg-primary",
           motionClass("base", "all"),
           pct() == null ? "w-full" : undefined,
         )}
@@ -47,13 +47,16 @@ export function Badge(props: {
   label?: string;
   children?: JSX.Element;
   icon?: IconName;
-  tone?: "neutral" | "brass" | "danger" | "success" | "warning" | "overlay";
+  tone?: "neutral" | "primary" | "highlight" | "brass" | "danger" | "success" | "warning" | "overlay";
   class?: string;
 }) {
   const style = () => {
     switch (props.tone ?? "neutral") {
+      case "primary":
+        return { root: "bg-primary/12 border-primary/25", text: "text-foreground", icon: "primary" as Tone };
+      case "highlight":
       case "brass":
-        return { root: "bg-brass/15 border-brass/30", text: "text-brass", icon: "brass" as Tone };
+        return { root: "bg-highlight/15 border-highlight/30", text: "text-foreground", icon: "highlight" as Tone };
       case "danger":
         return { root: "bg-destructive/12 border-destructive/25", text: "text-destructive", icon: "danger" as Tone };
       case "success":
@@ -61,18 +64,18 @@ export function Badge(props: {
       case "warning":
         return { root: "bg-warning/12 border-warning/25", text: "text-warning", icon: "warning" as Tone };
       case "overlay":
-        return { root: "bg-scrim/70 border-transparent", text: "text-on-media", icon: "onMedia" as Tone };
+        return { root: "bg-scrim/75 border-transparent", text: "text-on-media", icon: "onMedia" as Tone };
       default:
-        return { root: "bg-muted border-border", text: "text-muted-foreground", icon: "muted" as Tone };
+        return { root: "bg-secondary/80 border-border/70", text: "text-muted-foreground", icon: "muted" as Tone };
     }
   };
   return (
-    <View class={cx("flex-row items-center gap-1 px-1.5 py-0.5 border rounded-full", RADIUS.pill, style().root, props.class)}>
+    <View class={cx("flex-row items-center gap-1 px-2 py-0.5 border rounded-full", RADIUS.pill, style().root, props.class)}>
       <If when={props.icon}>
         <Icon name={props.icon as IconName} size={isTouch() ? 12 : 11} tone={style().icon} />
       </If>
       <If when={props.label}>
-        <Text class={cx("font-medium", pick("text-[11px]", "text-xs"), style().text)}>{props.label}</Text>
+        <Text class={cx("font-semibold", pick("text-[11px]", "text-xs"), style().text)}>{props.label}</Text>
       </If>
       <If when={props.children}>{props.children}</If>
     </View>
@@ -83,16 +86,16 @@ export function Separator(props: { class?: string }) {
   return <View class={cx("h-px bg-border shrink-0", props.class)} />;
 }
 
-/** 卡片式表面容器。 */
-export function Surface(props: { children?: JSX.Element; class?: string; testID?: string; selectable?: boolean }) {
+/** 卡片式表面容器：白纸圆角卡片。 */
+export function Surface(props: { children?: JSX.Element; class?: string; style?: ViewStyle; testID?: string; selectable?: boolean }) {
   return (
-    <View class={cx("bg-card border border-border", RADIUS.card, props.class)} testID={props.testID} selectable={props.selectable}>
+    <View class={cx("bg-card border border-border/70 shadow-sm", RADIUS.card, props.class)} style={props.style} testID={props.testID} selectable={props.selectable}>
       <If when={props.children}>{props.children}</If>
     </View>
   );
 }
 
-/** 居中空态：图标、标题、说明与可选动作。 */
+/** 居中空态：钴蓝图标磁贴、粗体标题、说明与可选动作。 */
 export function EmptyState(props: {
   icon: IconName;
   title: string;
@@ -101,18 +104,18 @@ export function EmptyState(props: {
   class?: string;
 }) {
   return (
-    <View class={cx("flex-1 items-center justify-center gap-3 px-8 py-12", props.class)}>
-      <View class={cx("size-14 items-center justify-center bg-muted/70", RADIUS.card)}>
-        <Icon name={props.icon} size={26} tone="muted" />
+    <View class={cx("flex-1 items-center justify-center gap-3.5 px-8 py-12 bg-card border border-border/70", RADIUS.sheet, props.class)}>
+      <View class={cx("size-16 items-center justify-center bg-primary/12", RADIUS.card)}>
+        <Icon name={props.icon} size={28} tone="primary" />
       </View>
-      <Text class={cx("font-semibold text-foreground text-center", pick("text-base", "text-[17px]"))}>{props.title}</Text>
+      <Text class={cx("font-bold text-foreground text-center", pick("text-base", "text-[20px]"))}>{props.title}</Text>
       <If when={props.description}>
-        <Text class={cx("text-muted-foreground text-center max-w-96", pick("text-sm", "text-[15px]"))} style={{ lineHeight: isTouch() ? 23 : 21 }}>
+        <Text class={cx("text-muted-foreground text-center max-w-96", pick("text-sm", "text-[15px]"))} style={{ lineHeight: isTouch() ? 23 : 22 }}>
           {props.description ?? ""}
         </Text>
       </If>
       <If when={props.children}>
-        <View class="flex-row items-center justify-center flex-wrap gap-2 mt-1">{props.children}</View>
+        <View class="flex-row items-center justify-center flex-wrap gap-2 mt-1.5">{props.children}</View>
       </If>
     </View>
   );
@@ -129,23 +132,23 @@ export function ErrorState(props: {
   class?: string;
 }) {
   return (
-    <View class={cx(props.compact ? "items-center gap-2 px-4 py-6" : "flex-1 items-center justify-center gap-3 px-8 py-12", props.class)}>
+    <View class={cx(props.compact ? "items-center gap-2 px-4 py-6" : "flex-1 items-center justify-center gap-3.5 px-8 py-12", props.class)}>
       <If when={!props.compact}>
-        <View class={cx("size-14 items-center justify-center bg-destructive/10", RADIUS.card)}>
-          <Icon name="circle-alert" size={26} tone="danger" />
+        <View class={cx("size-16 items-center justify-center bg-destructive/10", RADIUS.card)}>
+          <Icon name="circle-alert" size={28} tone="danger" />
         </View>
       </If>
       <View class="flex-row items-center gap-2">
         <If when={props.compact}>
           <Icon name="circle-alert" size={15} tone="danger" />
         </If>
-        <Text class={cx("font-semibold text-foreground", props.compact ? "text-xs" : pick("text-base", "text-[17px]"))}>
+        <Text class={cx("font-bold text-foreground", props.compact ? "text-xs" : pick("text-base", "text-[20px]"))}>
           {props.title ?? "加载失败"}
         </Text>
       </View>
       <Text
         class={cx("text-muted-foreground text-center max-w-96", props.compact ? "text-xs" : pick("text-sm", "text-[15px]"))}
-        style={{ lineHeight: props.compact ? 18 : isTouch() ? 23 : 21 }}
+        style={{ lineHeight: props.compact ? 18 : isTouch() ? 23 : 22 }}
       >
         {props.message}
       </Text>
@@ -179,15 +182,15 @@ export function Banner(props: {
       case "success":
         return { root: "border-success/30 bg-success/10", icon: "success" as Tone, name: (props.icon ?? "circle-check") as IconName };
       default:
-        return { root: "border-border bg-muted/60", icon: "muted" as Tone, name: (props.icon ?? "info") as IconName };
+        return { root: "border-primary/20 bg-primary/8", icon: "primary" as Tone, name: (props.icon ?? "info") as IconName };
     }
   };
   return (
-    <View class={cx("flex-row items-start gap-2.5 px-3 py-2.5 border", RADIUS.control, tone().root, props.class)} testID={props.testID}>
+    <View class={cx("flex-row items-start gap-2.5 px-3.5 py-3 border", RADIUS.control, tone().root, props.class)} testID={props.testID}>
       <View class="mt-0.5">
         <Icon name={tone().name} size={15} tone={tone().icon} />
       </View>
-      <Text class={cx("flex-1 text-foreground", pick("text-xs", "text-[13px]"))} style={{ lineHeight: isTouch() ? 20 : 18 }}>{props.message}</Text>
+      <Text class={cx("flex-1 text-foreground", pick("text-xs", "text-[13px]"))} style={{ lineHeight: isTouch() ? 20 : 19 }}>{props.message}</Text>
       <If when={props.children}>{props.children}</If>
     </View>
   );

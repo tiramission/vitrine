@@ -1,4 +1,4 @@
-// 滑块与进度条：包装 nsh/base Slider、Progress。
+// 滑块与进度条（Prism）：钴蓝进度，包装 nsh/base Slider、Progress。
 import { Progress as BaseProgress, Slider as BaseSlider } from "nsh/base";
 import { cx } from "./tokens";
 
@@ -32,8 +32,8 @@ export function Slider(props: {
       class={cx("h-6 justify-center", props.class)}
       trackClass="h-6 justify-center group"
       indicatorClass="h-1.5 rounded-full bg-muted"
-      rangeClass="rounded-full bg-brass"
-      thumbClass="size-3.5 rounded-full bg-card border border-brass shadow-sm group-hover:scale-110 transition-transform"
+      rangeClass="rounded-full bg-primary"
+      thumbClass="size-4 rounded-full bg-plate border-2 border-primary shadow-sm group-hover:scale-110 transition-transform"
     />
   );
 }
@@ -48,8 +48,8 @@ export function Progress(props: {
       value={props.value}
       accessibilityLabel={props.accessibilityLabel}
       class={cx("h-1.5", props.class)}
-      trackClass="h-1.5 rounded-full bg-muted overflow-hidden"
-      indicatorClass="h-1.5 rounded-full bg-brass transition-all duration-300 ease-out"
+      trackClass="h-1.5 rounded-full bg-secondary overflow-hidden"
+      indicatorClass="h-1.5 rounded-full bg-primary transition-all duration-300 ease-out"
     />
   );
 }

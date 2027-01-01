@@ -1,4 +1,4 @@
-// 输入控件：包装 nsh/base Input，提供统一外观、Field 组合与搜索框。
+// 输入控件（Prism）：包装 nsh/base Input，提供统一外观、Field 组合与搜索胶囊。
 import type { InputRef, JSX } from "nsh";
 import { Text, View } from "nsh";
 import { Input as BaseInput } from "nsh/base";
@@ -42,14 +42,15 @@ export function Input(props: {
       accessibilityState={{ invalid: !!props.invalid, disabled: !!props.disabled }}
       testID={props.testID}
       class={cx(
-        "bg-card px-3 placeholder:text-muted-foreground",
-        pick("text-sm", "text-[16px]"),        RADIUS.control,
+        "bg-card px-3.5 placeholder:text-muted-foreground",
+        pick("text-sm", "text-[16px]"),
+        RADIUS.control,
         "border",
-        props.invalid ? "border-destructive" : "border-input focus-visible:border-ring",
+        props.invalid ? "border-destructive" : "border-input focus-visible:border-primary",
         FOCUS_RING,
         motionClass("instant", "colors"),
         "text-foreground",
-        props.multiline ? "min-h-28 py-2.5" : pick("h-9 py-1", "h-12 py-2"),
+        props.multiline ? "min-h-28 py-2.5" : pick("h-10 py-1", "h-12 py-2"),
         props.disabled ? "opacity-60" : "",
         props.class,
       )}
@@ -68,7 +69,7 @@ export function Field(props: {
   const msg = () => props.error ?? props.description ?? null;
   return (
     <View class={cx("gap-1.5", props.class)}>
-      <Text class={cx("font-medium text-foreground", pick("text-xs", "text-[13px]"))}>{props.label}</Text>
+      <Text class={cx("font-semibold text-foreground", pick("text-xs", "text-[13px]"))}>{props.label}</Text>
       {props.children}
       <If when={msg()}>
         <Text class={cx(props.error ? "text-destructive" : "text-muted-foreground", pick("text-xs", "text-[13px]"))} style={{ lineHeight: 19 }}>{msg()}</Text>
@@ -77,10 +78,11 @@ export function Field(props: {
   );
 }
 
-/** 搜索框：左侧搜索图标，有内容时右侧出现清除按钮。 */
+/** 搜索胶囊：左侧搜索图标，有内容时右侧出现清除按钮。 */
 export function SearchInput(props: {
   value: string;
   onChange: (value: string) => void;
+  onSubmit?: () => void;
   placeholder?: string;
   accessibilityLabel?: string;
   class?: string;
@@ -88,29 +90,30 @@ export function SearchInput(props: {
 }) {
   return (
     <View class={cx("flex-row items-center relative", props.class)}>
-      <View class="absolute left-2.5 z-10" style={{ pointerEvents: "none" }}>
-        <Icon name="search" size={isTouch() ? 18 : 15} tone="muted" />
+      <View class="absolute left-3.5 z-10" style={{ pointerEvents: "none" }}>
+        <Icon name="search" size={isTouch() ? 18 : 16} tone="muted" />
       </View>
       <BaseInput
         value={props.value}
         onChange={({ value }) => props.onChange(value)}
+        onSubmit={() => props.onSubmit?.()}
         placeholder={props.placeholder}
         accessibilityLabel={props.accessibilityLabel ?? props.placeholder ?? "搜索"}
         returnKeyType="search"
         testID={props.testID}
         class={cx(
-          "flex-1 bg-card pl-8 pr-8 placeholder:text-muted-foreground",
-          pick("h-9", "h-12"),
+          "flex-1 bg-card pl-10 pr-10 placeholder:text-muted-foreground",
+          pick("h-10", "h-12"),
           pick("text-sm", "text-[16px]"),
           "text-foreground",
           RADIUS.pill,
-          "border border-input focus-visible:border-ring",
+          "border border-border focus-visible:border-primary shadow-sm",
           FOCUS_RING,
           motionClass("instant", "colors"),
         )}
       />
       <If when={props.value.length > 0}>
-        <View class="absolute right-1 z-10">
+        <View class="absolute right-1.5 z-10">
           <IconButton icon="x" label="清除搜索" size="sm" onPress={() => props.onChange("")} />
         </View>
       </If>

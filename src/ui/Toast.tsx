@@ -1,4 +1,4 @@
-// 应用内 toast：全局队列 + 右下角堆叠。包装 nsh/base Toast。
+// 应用内 toast（Prism）：全局队列 + 右下角堆叠胶囊卡片。包装 nsh/base Toast。
 import { signal, Text, View } from "nsh";
 import { Toast as BaseToast } from "nsh/base";
 import { Icon, type IconName } from "./Icon";
@@ -76,7 +76,7 @@ export function ToastHost() {
     <If when={toasts().length > 0}>
       <View
         class={isCompact() ? "absolute left-3 right-3 z-50 items-stretch gap-2" : "absolute bottom-5 right-5 z-50 items-end gap-2"}
-        style={isCompact() ? { bottom: 12 + safeBottom() } : undefined}
+        style={isCompact() ? { bottom: 92 + safeBottom() } : undefined}
       >
         <Each of={toasts()} key={(t) => t.id}>
           {(t) => (
@@ -85,14 +85,14 @@ export function ToastHost() {
               role="status"
               accessibilityLabel={t().message}
               class={cx(
-                "flex-row items-center gap-2.5 px-3.5 py-2.5 border border-border bg-popover shadow-lg",
+                "flex-row items-center gap-2.5 px-4 py-3 border border-border bg-popover shadow-lg",
                 isCompact() ? "max-w-full" : "max-w-104",
                 RADIUS.card,
                 motionClass("fast", "all"),
                 t().leaving ? "opacity-0 translate-y-2" : "opacity-100 translate-y-0",
               )}
             >
-              <Icon name={toastIcon(t().tone)} size={16} tone={t().tone === "danger" ? "danger" : t().tone === "success" ? "success" : "brass"} />
+              <Icon name={toastIcon(t().tone)} size={17} tone={t().tone === "danger" ? "danger" : t().tone === "success" ? "success" : "primary"} />
               <Text class="flex-1 text-sm text-popover-foreground" style={{ lineHeight: 20 }}>{t().message}</Text>
               <If when={t().action}>
                 <Button
