@@ -1,4 +1,4 @@
-// 设置页：下载、网络代理、外观主题、媒体缓存、数据与诊断、关于。
+// 设置页（纸墨 Atelier）：分组设置列表 —— 下载、网络代理、外观主题、媒体缓存、数据与诊断、关于。
 import type { JSX } from "nsh";
 import { effect, Scroll, signal, Text, View, windowSize } from "nsh";
 import { FileDialog } from "nsh/desktop";
@@ -30,7 +30,7 @@ import { Select } from "../ui/Select";
 import { Segmented } from "../ui/Segmented";
 import { AppIcon, Icon, type IconName } from "../ui/Icon";
 import { toast } from "../ui/Toast";
-import { cx, RADIUS } from "../ui/tokens";
+import { cx } from "../ui/tokens";
 import { isCompact, isPhone, isTouch, pick, safeBottom } from "../ui/responsive";
 import { getShellInfo } from "../update";
 
@@ -59,11 +59,9 @@ function isValidProxyUrl(value: string): boolean {
 function Section(props: { icon: IconName; title: string; children?: JSX.Element }) {
   return (
     <Surface class={isCompact() ? "p-3.5 gap-3" : "p-4 gap-3"}>
-      <View class="flex-row items-center gap-2">
-        <View class={cx("size-8 items-center justify-center bg-primary/12 shrink-0", RADIUS.control)}>
-          <Icon name={props.icon} size={isTouch() ? 17 : 15} tone="primary" />
-        </View>
-        <Text class="text-[15px] font-bold text-foreground tracking-tight">{props.title}</Text>
+      <View class="flex-row items-center gap-2 border-b border-border pb-2.5">
+        <Icon name={props.icon} size={isTouch() ? 16 : 14} tone="muted" />
+        <Text class="text-[14px] font-semibold text-foreground tracking-tight">{props.title}</Text>
       </View>
       <View class="gap-3">{props.children}</View>
     </Surface>
@@ -90,7 +88,7 @@ function Row(props: { title: string; description?: string; children?: JSX.Elemen
 
 function PathBox(props: { path: string }) {
   return (
-    <View class="flex-row items-center gap-2 px-3 py-2 rounded-xl border border-border bg-muted/50">
+    <View class="flex-row items-center gap-2 px-3 py-2 rounded-[10px] border border-border bg-muted">
       <Icon name="folder" size={isTouch() ? 16 : 14} tone="muted" />
       <Text class={cx("flex-1 text-foreground", pick("text-xs", "text-[13px]"))} style={{ numberOfLines: 2, lineHeight: isTouch() ? 20 : 18 }}>
         {props.path || "（尚未设置）"}
@@ -199,16 +197,16 @@ export function SettingsPage() {
 
   const concurrencyItems = [1, 2, 3, 4].map((n) => ({ value: String(n), title: `${n} 个` }));
 
-  const pageWidth = () => (isCompact() ? Math.max(260, windowSize().width - (isPhone() ? 32 : 40)) : Math.max(720, Math.min(1120, windowSize().width - 48)));
-  const colWidth = () => (isCompact() ? pageWidth() : Math.floor((pageWidth() - 16) / 2));
+  const pageWidth = () => (isCompact() ? Math.max(260, windowSize().width - (isPhone() ? 32 : 40)) : Math.max(720, Math.min(1040, windowSize().width - 48)));
+  const colWidth = () => (isCompact() ? pageWidth() : Math.floor((pageWidth() - 14) / 2));
 
   return (
     <View class="absolute inset-0 z-20 flex flex-col bg-background" testID="settings-page">
       <PageTop title="设置" subtitle="更改会立即生效并保存到本地数据目录。" />
       <Scroll class="flex-1" contentClass="items-center" testID="settings-scroll">
         <View
-          class={isCompact() ? "flex-col items-stretch gap-3" : "flex-row items-start gap-4"}
-          style={{ width: pageWidth(), paddingBottom: isCompact() ? 92 + safeBottom() : 28 }}
+          class={isCompact() ? "flex-col items-stretch gap-3" : "flex-row items-start gap-3.5"}
+          style={{ width: pageWidth(), paddingBottom: isCompact() ? 76 + safeBottom() : 28 }}
         >
           <View class="gap-3" style={{ width: colWidth() }}>
           {/* 下载 */}
@@ -449,7 +447,7 @@ export function SettingsPage() {
               <View class="flex-1 gap-1">
                 <View class="flex-row items-center gap-2 flex-wrap">
                   <Text class="text-[15px] font-semibold text-foreground">Vitrine</Text>
-                  <Badge tone="primary" label={`v${appVersionLabel()}`} />
+                  <Badge tone="neutral" label={`v${appVersionLabel()}`} />
                   {() => {
                     const sh = shell();
                     if (!sh) return null;

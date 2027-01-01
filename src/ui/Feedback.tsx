@@ -1,4 +1,4 @@
-// 反馈与容器控件（Prism）：Skeleton、Badge、Separator、Surface、EmptyState、ErrorState、Banner。
+// 反馈与容器控件（纸墨 Atelier）：Skeleton、Badge、Separator、Surface、EmptyState、ErrorState、Banner。
 import type { JSX, ViewStyle } from "nsh";
 import { createMotion, Text, View } from "nsh";
 import { Icon, type IconName } from "./Icon";
@@ -89,13 +89,13 @@ export function Separator(props: { class?: string }) {
 /** 卡片式表面容器：白纸圆角卡片。 */
 export function Surface(props: { children?: JSX.Element; class?: string; style?: ViewStyle; testID?: string; selectable?: boolean }) {
   return (
-    <View class={cx("bg-card border border-border/70 shadow-sm", RADIUS.card, props.class)} style={props.style} testID={props.testID} selectable={props.selectable}>
+    <View class={cx("bg-card border border-border", RADIUS.card, props.class)} style={props.style} testID={props.testID} selectable={props.selectable}>
       <If when={props.children}>{props.children}</If>
     </View>
   );
 }
 
-/** 居中空态：钴蓝图标磁贴、粗体标题、说明与可选动作。 */
+/** 居中空态：中性图标磁贴、半粗标题、说明与可选动作。 */
 export function EmptyState(props: {
   icon: IconName;
   title: string;
@@ -104,9 +104,9 @@ export function EmptyState(props: {
   class?: string;
 }) {
   return (
-    <View class={cx("flex-1 items-center justify-center gap-3.5 px-8 py-12 bg-card border border-border/70", RADIUS.sheet, props.class)}>
-      <View class={cx("size-16 items-center justify-center bg-primary/12", RADIUS.card)}>
-        <Icon name={props.icon} size={28} tone="primary" />
+    <View class={cx("flex-1 items-center justify-center gap-3 px-8 py-10 bg-card border border-border", RADIUS.card, props.class)}>
+      <View class={cx("size-14 items-center justify-center bg-muted border border-border", RADIUS.control)}>
+        <Icon name={props.icon} size={24} tone="muted" />
       </View>
       <Text class={cx("font-bold text-foreground text-center", pick("text-base", "text-[20px]"))}>{props.title}</Text>
       <If when={props.description}>
@@ -134,7 +134,7 @@ export function ErrorState(props: {
   return (
     <View class={cx(props.compact ? "items-center gap-2 px-4 py-6" : "flex-1 items-center justify-center gap-3.5 px-8 py-12", props.class)}>
       <If when={!props.compact}>
-        <View class={cx("size-16 items-center justify-center bg-destructive/10", RADIUS.card)}>
+        <View class={cx("size-14 items-center justify-center bg-destructive/10", RADIUS.control)}>
           <Icon name="circle-alert" size={28} tone="danger" />
         </View>
       </If>

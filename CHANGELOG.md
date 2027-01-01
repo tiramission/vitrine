@@ -2,6 +2,34 @@
 
 本项目的所有重要变更都记录在此文件。格式参照 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [v0.5.0] - 2027-01-02
+
+**纸墨 Atelier：从 Prism 收敛为内容优先的干净两端产品**，同时修复移动端视频播放链路、将 Android 打包迁移至 `ubuntu-latest`，并补齐文档、官网与验收截图（Issue #22–#28）。
+
+### 变更
+
+- **全新设计系统「纸墨 Atelier」（Issue #24）**：放弃 Prism 的雾白 + 钴蓝 + 橘红、Bento 磁贴与渐变装饰，改为暖中性纸面 + 单一墨色前景 + 低饱和铜色强调；`theme/vitrine.json` 全量重写浅 / 深色语义令牌（浅色 `background #f7f6f2` / `primary #1d1d1b` / `highlight #9a5b1b`，深色 `background #111110` / `primary #ece9e0` / `highlight #c98d58`），圆角收紧为控件 10px、卡片 14px、弹层 18px（胶囊仅用于状态标签与计数）；`src/ui/` 控件层（Button / Input / Feedback / Segmented / Select / Dialog / Slider / Switch / Toast）同步去除阴影、渐变与胶囊化。
+- **导航与浏览页去 Dashboard 化（Issue #25）**：桌面顶栏收紧为 52px，Tab 改为无底文字 + 下划线激活；紧凑布局使用贴底全宽四项导航（浏览 / 来源 / 下载 / 设置），筛选入口移入浏览页工具条。浏览页移除 Bento 首屏、焦点图集、统计磁贴、继续浏览卡与渐变装饰，首屏直接进入工具栏 + 作品网格；工具条保留来源切换、筛选（激活时墨色填充带计数）、筛选摘要、结果数与刷新；网格为无阴影白卡（封面 1.4 比例、细边框、中性状态徽章）桌面 5 列、紧凑按宽 2–4 列；滚动加载更多仅在 `offsetY > 24` 且接近底部时触发，避免首屏自动续载。
+- **详情、查看器与视频播放器重构（Issue #26）**：详情页改为文章式阅读（紧凑 48px 返回栏、overline + 日期 + 标题 + 分类标签 + 摘要、下载区前置、中性提示条内嵌 ZIP 下载按钮），媒体卡保留 16:9 与手机 contain 展示；查看器移除白色信息卡，改为暗色透明头部与半透明缩放浮条，保留防闪烁的 `ViewerImageStage` 与既有交互；`VideoPlayer` 重写为克制的暗色播放条、方形圆角次按钮与墨色 / 米白主播放圆钮。
+- **来源、下载、设置与组件总览产品化（Issue #27）**：来源页改为单列最大 880 的安静列表与虚线「添加来源」入口，插件卡图标块中性化；下载中心移除三段彩色统计磁贴，桌面固定宽 Segmented + 右侧汇总文本「进行中 X · 已完成 Y · 共 Z」，任务卡进度 / 密码 / 路径块统一中性底；设置页去除彩色图标块，改为无底图标 + 半粗标题 + 分隔线，PathBox 与更新面板中性化，保留更新说明 Markdown 渲染；组件总览色板与文案同步 Atelier。
+
+### 修复
+
+- **移动端视频播放链路（Issue #23）**：`src/media-path.ts` 新增 `isRemoteHttpUrl` / `isStreamingVideoUrl` / `prefersRemotePlayback`，Android 的 HTTP(S) 视频默认以远端直连模式交给 NSH 原生 `<Video>`（支持重定向与 HLS），失败自动退回宿主 `content://` 缓存再退回 `file://`；远端模式不再先把整段视频下载到本地。播放器错误层新增「重试播放」与「在浏览器中打开」，HLS / DASH 额外提示桌面播放器可能不支持，`-1010` 文案补充可重试 / 浏览器 / 其他播放器建议。
+- **宿主媒体处理加固**：Rust 侧扩展 `media_extension`（mkv / avi / ts / 3gp / mp3 / m4a / aac / ogg / wav 等）；新增 `is_streaming_manifest_url` 与 `sniff_media_extension`（按 PNG / JPEG / GIF / WEBP / WAVE / MP4 / MOV / WebM / FLV / OGG / MP3 / PDF / ZIP 魔数识别），`cache_media` 遇到 HLS / DASH 清单直接返回不支持而非当作普通文件缓存，下载结果扩展名为 `bin` 时按文件头（16 字节）嗅探真实扩展名，降低 Android ContentProvider MIME 判错概率。
+- **筛选弹层高度自适应**：桌面筛选弹层内部滚动区由固定高度改为 `maxHeight`，条件较少时不再出现大段空白。
+
+### 构建与 CI
+
+- **Android 打包迁移至 `ubuntu-latest`（Issue #22）**：`.github/workflows/release.yml` 的 `package-android` 从 `windows-latest` 改为 `ubuntu-latest`；NDK 路径暴露、keystore 打包命令改为 `bash`（`$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION`、`$ANDROID_KEYSTORE_FILE` / `$ANDROID_KEY_ALIAS`）；Cargo 与 NSH rustc 缓存键分别增加 `android-arm64-linux-x64` 与 `nsh-rustc-android-linux-x64-` 前缀，避免与旧 Windows 缓存混用。
+
+### 质量门禁
+
+- `nsh check`、`nsh build`、`nsh test` 全部通过：**74 项**（39 项 Rust 单测 + 3 项 Rust e2e + 32 条 TSX 测试，含版本 `v0.5.0` / `build 10` 断言与纸墨浏览页测试）。
+- 新增 / 更新测试：浏览页无 Bento 统计 / 装饰磁贴 / 继续浏览卡且工具条高度 ≤60、首卡紧接工具条；视频 URL / Android 远端优先策略纯函数测试；Rust `streaming_manifests`、`media_sniffing` 单测。
+- 真实后端 + `fixture-site` 插件重新采集 18 张验收截图至 `screenshots/atelier/`（桌面 1360×900 浅 / 深色与紧凑 390×844 浅色）；README / DESIGN / CHANGELOG / 官网同步至 v0.5.0。
+- 限制说明：本机无 Android 真机或模拟器，移动端视频修复经过纯函数单测、宿主代码验证与桌面构建验证，真实机型播放待安装 APK 后复验；`ubuntu-latest` Android workflow 需在分支推送后由 GitHub Actions 实际运行验证。
+
 ## [v0.4.4] - 2027-01-01
 
 **整体体验优化（v0.4.3 后续反馈）**：设置页更新说明改用 Markdown 渲染，修复移动端下载中心滚动异常与若干并发竞态，并统一收紧桌面 / 紧凑布局密度。本版同时聚合 v0.4.3 之后 Issue #18 的浏览筛选、图集大图与视频播放修复。

@@ -1,9 +1,9 @@
-// 桌面端自绘标题栏（Prism）：替代系统原生标题栏（nsh.json window.titleBar = hidden）。
+// 桌面端自绘标题栏（纸墨 Atelier）：替代系统原生标题栏（nsh.json window.titleBar = hidden）。
 // nsh/base 的 TitleBar 负责拖拽、双击最大化与给系统窗口按钮留出左右内边距。
 import { Text, View } from "nsh";
 import { TitleBar } from "nsh/base";
 import { activeSite, appVersionLabel, route } from "../store";
-import { AppIcon, Icon } from "../ui/Icon";
+import { AppIcon, Icon, type IconName } from "../ui/Icon";
 
 function routeLabel(): string {
   const r = route();
@@ -25,25 +25,28 @@ function routeLabel(): string {
   }
 }
 
+function routeIcon(): IconName {
+  const r = route().name;
+  if (r === "downloads") return "download";
+  if (r === "plugins") return "puzzle";
+  if (r === "settings" || r === "gallery") return "settings";
+  return "images";
+}
+
 export function AppTitleBar() {
   return (
     <TitleBar
-      class="h-9 shrink-0 flex-row items-center gap-2 border-b border-border/60 bg-background px-3"
+      class="h-8 shrink-0 flex-row items-center gap-2 border-b border-border bg-background px-3"
       testID="app-title-bar"
     >
-      <AppIcon size={16} />
-      <Text class="text-xs font-bold text-foreground tracking-tight">
-        Vitrine
-      </Text>
-      <View class="w-px h-3.5 bg-border mx-0.5" />
-      <Icon name="images" size={12} tone="muted" />
-      <Text class="flex-1 text-xs text-muted-foreground" style={{ numberOfLines: 1 }} testID="titlebar-context">
+      <AppIcon size={14} />
+      <Text class="text-[11px] font-semibold text-foreground tracking-tight">Vitrine</Text>
+      <View class="w-px h-3 bg-border mx-0.5" />
+      <Icon name={routeIcon()} size={12} tone="muted" />
+      <Text class="flex-1 text-[11px] text-muted-foreground" style={{ numberOfLines: 1 }} testID="titlebar-context">
         {routeLabel()}
       </Text>
-      <View class="flex-row items-center gap-1.5">
-        <View class="size-1.5 rounded-full bg-primary" />
-        <Text class="text-[11px] text-muted-foreground">{`本地画廊 · v${appVersionLabel()}`}</Text>
-      </View>
+      <Text class="text-[11px] text-muted-foreground">{`v${appVersionLabel()}`}</Text>
     </TitleBar>
   );
 }

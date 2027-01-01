@@ -119,7 +119,7 @@ export function applyTheme(theme: string) {
 
 // 应用信息（版本 / 仓库 / 数据目录）：启动时向宿主读取一次，供侧栏与设置页展示。
 const appInfoSig = signal<{ version: string; repoUrl: string; dataDir: string }>({ version: "", repoUrl: "", dataDir: "" });
-export const appVersionLabel = () => appInfoSig().version || "0.4.4";
+export const appVersionLabel = () => appInfoSig().version || "0.5.0";
 export const appRepoUrlLabel = () => appInfoSig().repoUrl || "https://github.com/tiramission/vitrine";
 
 let initialized = false;

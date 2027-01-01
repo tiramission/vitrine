@@ -1,12 +1,12 @@
-// 全局导航（Prism）：桌面顶部品牌 + 胶囊 Tab + 搜索胶囊 + 蓝色安装按钮；移动端浮动胶囊 Dock。
-import { Text, token, View } from "nsh";
+// 全局导航（纸墨 Atelier）：桌面为克制的单行顶栏（品牌、文字 Tab、搜索、动作），
+// 移动端为贴底的标准底部导航（浏览 / 来源 / 下载 / 设置）；筛选入口收进浏览页工具栏。
+import { Text, View } from "nsh";
 import {
   activeDownloadCountSig,
   activeSite,
   activeSiteId,
   commitSearch,
   navigate,
-  openFilterSheet,
   requestInstallFlow,
   route,
   searchDraftFor,
@@ -14,23 +14,24 @@ import {
 } from "../store";
 import { hasPendingUpdate, updateState } from "../update";
 import { AppIcon, Icon, type IconName } from "../ui/Icon";
-import { Button, IconButton } from "../ui/Button";
+import { Button } from "../ui/Button";
 import { SearchInput } from "../ui/Input";
 import { cx, DOCK_HEIGHT, FOCUS_RING, RADIUS, TOP_NAV_HEIGHT } from "../ui/tokens";
 import { motionClass } from "../ui/motion";
 import { isTouch, safeBottom } from "../ui/responsive";
 
-/** 启动后静默发现新版本的提示胶囊；点击进入设置的更新面板。 */
+/** 启动后静默发现新版本的提示；点击进入设置的更新面板。 */
 export function UpdateHint(props?: { compact?: boolean }) {
   return (
     <If when={hasPendingUpdate()}>
       <View
         class={cx(
-          "flex-row items-center gap-1.5 bg-highlight rounded-full shrink-0",
+          "flex-row items-center gap-1.5 bg-secondary border border-border shrink-0",
+          RADIUS.control,
           FOCUS_RING,
           motionClass("instant", "colors"),
-          "hover:bg-highlight/90 active:scale-[0.97]",
-          props?.compact ? "h-8 px-2.5" : "h-9 px-3",
+          "hover:bg-accent active:scale-[0.98]",
+          props?.compact ? "h-8 px-2.5" : "h-8 px-2.5",
         )}
         role="button"
         focusable
@@ -38,8 +39,8 @@ export function UpdateHint(props?: { compact?: boolean }) {
         testID="sidebar-update"
         onPress={() => navigate({ name: "settings" })}
       >
-        <Icon name="download" size={isTouch() ? 13 : 12} tone="highlightFg" />
-        <Text class={cx("font-bold text-highlight-foreground", props?.compact ? "text-[11px]" : "text-xs")}>
+        <Icon name="download" size={isTouch() ? 13 : 12} tone="muted" />
+        <Text class={cx("font-medium text-foreground", props?.compact ? "text-[11px]" : "text-xs")}>
           {`发现 v${updateState().update?.version ?? ""}`}
         </Text>
       </View>
@@ -47,14 +48,14 @@ export function UpdateHint(props?: { compact?: boolean }) {
   );
 }
 
-function TopTab(props: { label: string; icon: IconName; active: boolean; onPress: () => void; testID: string }) {
+function TopTab(props: { label: string; active: boolean; onPress: () => void; testID: string }) {
   return (
     <View
       class={cx(
-        "flex-row items-center gap-1.5 h-9 px-3.5 rounded-full",
+        "h-full px-2 items-center justify-center border-b-2",
         FOCUS_RING,
         motionClass("instant", "colors"),
-        props.active ? "bg-foreground text-background shadow-sm" : "text-muted-foreground hover:text-foreground hover:bg-card/70",
+        props.active ? "border-foreground" : "border-transparent hover:border-border",
       )}
       role="button"
       focusable
@@ -63,8 +64,9 @@ function TopTab(props: { label: string; icon: IconName; active: boolean; onPress
       testID={props.testID}
       onPress={() => props.onPress()}
     >
-      <Icon name={props.icon} size={15} color={props.active ? token("background") : token("muted-foreground")} />
-      <Text class={cx("text-[13px] font-bold", props.active ? "text-background" : "text-muted-foreground")}>{props.label}</Text>
+      <Text class={cx("text-[13px]", props.active ? "font-semibold text-foreground" : "font-medium text-muted-foreground")}>
+        {props.label}
+      </Text>
     </View>
   );
 }
@@ -73,10 +75,11 @@ function NavAction(props: { icon: IconName; label: string; count?: number; selec
   return (
     <View
       class={cx(
-        "relative size-9 items-center justify-center rounded-full border",
+        "relative size-8 items-center justify-center",
+        RADIUS.control,
         FOCUS_RING,
         motionClass("instant", "colors"),
-        props.selected ? "bg-foreground border-transparent" : "bg-card border-border hover:bg-accent active:scale-[0.94]",
+        props.selected ? "bg-secondary" : "hover:bg-accent active:scale-[0.96]",
       )}
       role="button"
       focusable
@@ -85,10 +88,10 @@ function NavAction(props: { icon: IconName; label: string; count?: number; selec
       testID={props.testID}
       onPress={() => props.onPress()}
     >
-      <Icon name={props.icon} size={17} color={props.selected ? token("background") : token("foreground")} />
+      <Icon name={props.icon} size={17} tone="foreground" />
       <If when={(props.count ?? 0) > 0}>
-        <View class="absolute -top-1 -right-1 min-w-5 h-5 px-1 items-center justify-center rounded-full bg-highlight border-2 border-background">
-          <Text class="text-[10px] font-bold text-highlight-foreground">{props.count ?? 0}</Text>
+        <View class="absolute -top-1 -right-1 min-w-4 h-4 px-1 items-center justify-center rounded-full bg-primary border border-background">
+          <Text class="text-[9px] font-semibold text-primary-foreground">{props.count ?? 0}</Text>
         </View>
       </If>
     </View>
@@ -103,23 +106,23 @@ export function TopNav() {
   const showSearch = () => !!site() && !!site()?.features.search;
   return (
     <View
-      class="w-full shrink-0 flex-row items-center gap-3 border-b border-border/70 bg-background px-4"
+      class="w-full shrink-0 flex-row items-center gap-4 border-b border-border bg-background px-5"
       style={{ height: TOP_NAV_HEIGHT }}
       testID="top-nav"
     >
       <View class="flex-row items-center gap-2 shrink-0">
-        <AppIcon size={26} />
-        <Text class="text-[18px] font-bold text-foreground tracking-tight" style={{ letterSpacing: -0.4 }}>
+        <AppIcon size={22} />
+        <Text class="text-[16px] font-semibold text-foreground tracking-tight" style={{ letterSpacing: -0.2 }}>
           Vitrine
         </Text>
       </View>
 
-      <View class="flex-row items-center gap-1 bg-secondary/80 rounded-full p-1 shrink-0">
-        <TopTab label="浏览" icon="images" active={r() === "browse" || r() === "detail"} onPress={() => navigate({ name: "browse" })} testID="nav-browse" />
-        <TopTab label="来源" icon="puzzle" active={r() === "plugins"} onPress={() => navigate({ name: "plugins" })} testID="nav-plugins" />
+      <View class="flex-row items-center gap-1 h-full shrink-0">
+        <TopTab label="浏览" active={r() === "browse" || r() === "detail"} onPress={() => navigate({ name: "browse" })} testID="nav-browse" />
+        <TopTab label="来源" active={r() === "plugins"} onPress={() => navigate({ name: "plugins" })} testID="nav-plugins" />
       </View>
 
-      <View class="flex-1 items-center px-2">
+      <View class="flex-1 items-center px-1">
         <If when={showSearch()}>
           <SearchInput
             value={searchDraftFor(siteId() ?? "")}
@@ -136,14 +139,14 @@ export function TopNav() {
             }}
             placeholder="搜索标题、标签…"
             accessibilityLabel="搜索图集"
-            class="w-full max-w-[440px]"
+            class="w-full max-w-[380px]"
             testID="browse-search"
           />
         </If>
       </View>
 
-      <View class="flex-row items-center gap-2 shrink-0">
-        <UpdateHint />
+      <View class="flex-row items-center gap-1.5 shrink-0">
+        <UpdateHint compact />
         <NavAction
           icon="download"
           label="下载中心"
@@ -152,14 +155,15 @@ export function TopNav() {
           onPress={() => navigate({ name: "downloads" })}
           testID="nav-downloads"
         />
-        <IconButton
+        <NavAction
           icon="settings"
           label="设置"
-          variant={r() === "settings" || r() === "gallery" ? "secondary" : "outline"}
+          selected={r() === "settings" || r() === "gallery"}
           onPress={() => navigate({ name: "settings" })}
           testID="nav-settings"
         />
-        <Button label="安装插件" icon="plus" size="sm" class="h-9 px-3.5" onPress={() => requestInstallFlow()} testID="nav-install" />
+        <View class="w-px h-5 bg-border mx-1" />
+        <Button label="添加来源" icon="plus" size="sm" class="h-8 px-3" onPress={() => requestInstallFlow()} testID="nav-install" />
       </View>
     </View>
   );
@@ -169,20 +173,17 @@ function DockItem(props: {
   icon: IconName;
   label: string;
   active?: boolean;
-  accent?: boolean;
   count?: number;
   onPress: () => void;
   testID: string;
 }) {
-  const activeFill = () => props.active || props.accent;
-  const tone = () => (activeFill() ? (props.accent ? "highlightFg" : "primaryFg") : "muted");
   return (
     <View
       class={cx(
-        "relative w-14 h-11 rounded-full flex-col items-center justify-center gap-0.5",
+        "relative flex-1 h-full flex-col items-center justify-center gap-0.5",
         FOCUS_RING,
         motionClass("instant", "colors"),
-        props.active ? "bg-primary" : props.accent ? "bg-highlight" : "hover:bg-secondary active:bg-secondary",
+        props.active ? "text-foreground" : "text-muted-foreground active:bg-accent",
       )}
       role="button"
       focusable
@@ -191,44 +192,31 @@ function DockItem(props: {
       testID={props.testID}
       onPress={() => props.onPress()}
     >
-      <Icon name={props.icon} size={isTouch() ? 20 : 18} tone={tone()} />
-      <Text class={cx("text-[10px] font-bold", activeFill() ? (props.accent ? "text-highlight-foreground" : "text-primary-foreground") : "text-muted-foreground")}>
+      <Icon name={props.icon} size={isTouch() ? 21 : 18} tone={props.active ? "foreground" : "muted"} />
+      <Text class={cx("text-[10px]", props.active ? "font-semibold text-foreground" : "font-medium text-muted-foreground")}>
         {props.label}
       </Text>
       <If when={(props.count ?? 0) > 0}>
-        <View class="absolute top-0.5 right-1 min-w-4 h-4 px-1 items-center justify-center rounded-full bg-plate border border-background">
-          <Text class="text-[9px] font-bold text-plate-foreground">{props.count ?? 0}</Text>
+        <View class="absolute top-1 right-[26%] min-w-4 h-4 px-1 items-center justify-center rounded-full bg-primary">
+          <Text class="text-[9px] font-semibold text-primary-foreground">{props.count ?? 0}</Text>
         </View>
       </If>
     </View>
   );
 }
 
-/** 紧凑布局（手机 / 窄窗）的白色浮动胶囊 Dock：浏览 / 来源 / 筛选 / 下载 / 设置。 */
+/** 紧凑布局（手机 / 窄窗）的标准底部导航：浏览 / 来源 / 下载 / 设置。 */
 export function MobileDock() {
   const r = () => route().name;
   return (
     <View
-      class="absolute left-0 right-0 bottom-0 z-30 items-center"
-      style={{ paddingBottom: 8 + safeBottom() }}
+      class="absolute left-0 right-0 bottom-0 z-30 border-t border-border bg-background"
+      style={{ paddingBottom: safeBottom() }}
       testID="mobile-dock"
     >
-      <View
-        class={cx("flex-row items-center gap-0.5 px-2 py-1.5 bg-card border border-border shadow-lg", RADIUS.pill)}
-        style={{ height: DOCK_HEIGHT }}
-      >
+      <View class="flex-row items-stretch w-full" style={{ height: DOCK_HEIGHT }}>
         <DockItem icon="images" label="浏览" active={r() === "browse" || r() === "detail"} onPress={() => navigate({ name: "browse" })} testID="nav-browse" />
         <DockItem icon="puzzle" label="来源" active={r() === "plugins"} onPress={() => navigate({ name: "plugins" })} testID="nav-plugins" />
-        <DockItem
-          icon="sliders-horizontal"
-          label="筛选"
-          accent
-          onPress={() => {
-            if (route().name !== "browse") navigate({ name: "browse" });
-            openFilterSheet();
-          }}
-          testID="browse-filter"
-        />
         <DockItem
           icon="download"
           label="下载"

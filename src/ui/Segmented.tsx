@@ -1,4 +1,4 @@
-// 分段选择（Prism）：胶囊分段，包装 nsh/base ToggleGroup + Toggle。
+// 分段选择（纸墨 Atelier）：小圆角分段，包装 nsh/base ToggleGroup + Toggle。
 import { Text } from "nsh";
 import { Toggle, ToggleGroup } from "nsh/base";
 import { Icon, type IconName } from "./Icon";
@@ -24,7 +24,7 @@ export function Segmented(props: {
 }) {
   return (
     <ToggleGroup
-      class={cx("flex-row bg-secondary/80 p-1", RADIUS.pill, props.class)}
+      class={cx("flex-row bg-secondary p-0.5", RADIUS.control, props.class)}
       disabled={props.disabled}
       accessibilityLabel={props.accessibilityLabel}
     >
@@ -38,7 +38,7 @@ export function Segmented(props: {
               accessibilityLabel={opt().label}
               testID={props.testID ? `${props.testID}-${opt().value}` : undefined}
               class={cx(
-                "grow flex-row items-center justify-center gap-1.5 rounded-full hover:bg-card/70 aria-pressed:bg-card aria-pressed:shadow-sm",
+                "grow flex-row items-center justify-center gap-1.5 rounded-[7px] hover:bg-card/60 aria-pressed:bg-card",
                 pick("h-7 px-2.5", "h-11 px-3"),
                 motionClass("instant", "colors"),
               )}
@@ -47,7 +47,7 @@ export function Segmented(props: {
                 <Icon
                   name={opt().icon as IconName}
                   size={isTouch() ? 16 : 14}
-                  tone={pressed() ? "primary" : "muted"}
+                  tone={pressed() ? "foreground" : "muted"}
                 />
               </If>
               <Text

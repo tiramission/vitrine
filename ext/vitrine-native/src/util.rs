@@ -116,6 +116,15 @@ pub fn media_extension(url: Option<&str>, content_type: Option<&str>) -> String 
             "video/webm" => Some("webm"),
             "video/quicktime" => Some("mov"),
             "video/x-m4v" => Some("m4v"),
+            "video/x-matroska" => Some("mkv"),
+            "video/x-msvideo" => Some("avi"),
+            "video/mp2t" => Some("ts"),
+            "video/3gpp" => Some("3gp"),
+            "audio/mpeg" => Some("mp3"),
+            "audio/mp4" => Some("m4a"),
+            "audio/aac" => Some("aac"),
+            "audio/ogg" => Some("ogg"),
+            "audio/wav" | "audio/x-wav" => Some("wav"),
             "application/zip" | "application/x-zip-compressed" => Some("zip"),
             "application/pdf" => Some("pdf"),
             _ => None,
@@ -141,6 +150,66 @@ pub fn media_extension(url: Option<&str>, content_type: Option<&str>) -> String 
         }
     }
     "bin".to_string()
+}
+
+/// Whether `url` points at an HLS / MPEG-DASH manifest that must be streamed, not cached as a file.
+pub fn is_streaming_manifest_url(url: &str) -> bool {
+    let no_fragment = url.split('#').next().unwrap_or(url);
+    let path = no_fragment
+        .split('?')
+        .next()
+        .unwrap_or(no_fragment)
+        .to_ascii_lowercase();
+    path.ends_with(".m3u8") || path.ends_with(".mpd")
+}
+
+/// Sniffs a media container from the first bytes of a downloaded file. Used when the URL has no
+/// usable extension and the server sent a generic Content-Type such as `application/octet-stream`.
+pub fn sniff_media_extension(head: &[u8]) -> Option<&'static str> {
+    if head.len() >= 8 && &head[0..8] == b"\x89PNG\r\n\x1a\n" {
+        return Some("png");
+    }
+    if head.len() >= 3 && head[0..3] == [0xff, 0xd8, 0xff] {
+        return Some("jpg");
+    }
+    if head.len() >= 6 && (&head[0..6] == b"GIF87a" || &head[0..6] == b"GIF89a") {
+        return Some("gif");
+    }
+    if head.len() >= 12 && &head[0..4] == b"RIFF" && &head[8..12] == b"WEBP" {
+        return Some("webp");
+    }
+    if head.len() >= 12 && &head[0..4] == b"RIFF" && &head[8..12] == b"WAVE" {
+        return Some("wav");
+    }
+    if head.len() >= 12 && &head[4..8] == b"ftyp" {
+        return Some(if &head[8..12] == b"qt  " {
+            "mov"
+        } else {
+            "mp4"
+        });
+    }
+    if head.len() >= 4 && head[0..4] == [0x1a, 0x45, 0xdf, 0xa3] {
+        return Some("webm");
+    }
+    if head.len() >= 3 && &head[0..3] == b"FLV" {
+        return Some("flv");
+    }
+    if head.len() >= 4 && &head[0..4] == b"OggS" {
+        return Some("ogg");
+    }
+    if head.len() >= 3 && &head[0..3] == b"ID3" {
+        return Some("mp3");
+    }
+    if head.len() >= 2 && head[0] == 0xff && (head[1] & 0xe0) == 0xe0 {
+        return Some("mp3");
+    }
+    if head.len() >= 4 && &head[0..4] == b"%PDF" {
+        return Some("pdf");
+    }
+    if head.len() >= 4 && &head[0..4] == b"PK\x03\x04" {
+        return Some("zip");
+    }
+    None
 }
 
 /// A non-existing path in `dir` for `filename`: `name.ext`, then `name (2).ext`, `name (3).ext`, …
@@ -249,6 +318,31 @@ mod tests {
             media_extension(Some("http://h/x.png"), Some("application/octet-stream")),
             "png"
         );
+    }
+
+    #[test]
+    fn streaming_manifests() {
+        assert!(is_streaming_manifest_url("https://h/a/master.m3u8?token=1"));
+        assert!(is_streaming_manifest_url("https://h/a/manifest.MPD#x"));
+        assert!(!is_streaming_manifest_url("https://h/a/clip.mp4"));
+    }
+
+    #[test]
+    fn media_sniffing() {
+        assert_eq!(
+            sniff_media_extension(b"\x00\x00\x00\x18ftypmp42\x00\x00"),
+            Some("mp4")
+        );
+        assert_eq!(
+            sniff_media_extension(b"\x00\x00\x00\x14ftypqt  \x00\x00"),
+            Some("mov")
+        );
+        assert_eq!(
+            sniff_media_extension(b"\x1a\x45\xdf\xa3\x01\x00"),
+            Some("webm")
+        );
+        assert_eq!(sniff_media_extension(b"\x89PNG\r\n\x1a\nrest"), Some("png"));
+        assert_eq!(sniff_media_extension(b"#EXTM3U"), None);
     }
 
     #[test]

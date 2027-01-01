@@ -1,4 +1,4 @@
-// 按钮控件（Prism）：胶囊按钮，包装 nsh/base Button，提供变体、尺寸、加载与图标。
+// 按钮控件（纸墨 Atelier）：克制的小圆角按钮，包装 nsh/base Button，提供变体、尺寸、加载与图标。
 import type { JSX } from "nsh";
 import { Text, View } from "nsh";
 import { Button as BaseButton, Tooltip } from "nsh/base";
@@ -19,7 +19,7 @@ interface VariantStyle {
 
 const VARIANTS: Record<ButtonVariant, VariantStyle> = {
   primary: {
-    root: "bg-primary hover:bg-primary/90 border border-transparent shadow-sm",
+    root: "bg-primary hover:bg-primary/90 border border-transparent",
     label: "text-primary-foreground",
     icon: "primaryFg",
   },
@@ -44,19 +44,19 @@ const VARIANTS: Record<ButtonVariant, VariantStyle> = {
     icon: "onMedia",
   },
   brass: {
-    root: "bg-highlight hover:bg-highlight/90 border border-transparent shadow-sm",
+    root: "bg-highlight hover:bg-highlight/90 border border-transparent",
     label: "text-highlight-foreground",
     icon: "highlightFg",
   },
   plate: {
-    root: "bg-plate hover:bg-plate/90 border border-transparent shadow-sm",
+    root: "bg-plate hover:bg-plate/90 border border-transparent",
     label: "text-plate-foreground",
     icon: "plateFg",
   },
 };
 
 const SIZES: Record<ButtonSize, { root: string; text: string; icon: number }> = {
-  sm: { root: "h-7 px-2.5 gap-1.5", text: "text-xs", icon: 13 },
+  sm: { root: "h-8 px-3 gap-1.5", text: "text-xs", icon: 13 },
   md: { root: "h-9 px-3.5 gap-2", text: "text-[13px]", icon: 15 },
   lg: { root: "h-10 px-4 gap-2", text: "text-sm", icon: 17 },
 };
@@ -105,7 +105,7 @@ export function Button(props: {
       testID={props.testID}
       class={cx(
         "flex-row items-center justify-center shrink-0",
-        RADIUS.pill,
+        RADIUS.control,
         s().root,
         v().root,
         FOCUS_RING,
@@ -120,7 +120,7 @@ export function Button(props: {
       ) : props.icon ? (
         <Icon name={props.icon} size={s().icon} tone={v().icon} />
       ) : null}
-      {props.label ? <Text class={cx(s().text, "font-semibold", v().label)}>{props.label}</Text> : null}
+      {props.label ? <Text class={cx(s().text, "font-medium", v().label)}>{props.label}</Text> : null}
       <If when={props.children}>{props.children}</If>
     </BaseButton>
   );
@@ -161,7 +161,8 @@ export function IconButton(props: {
       tooltip={isTouch() || props.hint === false ? undefined : tip(props.label)}
       testID={props.testID}
       class={cx(
-        "items-center justify-center shrink-0 rounded-full",
+        "items-center justify-center shrink-0",
+        RADIUS.control,
         box(),
         v().root,
         FOCUS_RING,

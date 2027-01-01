@@ -1,4 +1,4 @@
-// 对话框（Prism）：包装 nsh/base Dialog，统一大圆角弹层、粗体标题、说明与按钮区外观。
+// 对话框（纸墨 Atelier）：包装 nsh/base Dialog，统一 18px 圆角弹层、半粗标题、说明与按钮区外观。
 // 紧凑布局（手机 / 窄窗）下对话框占满可用宽度，正文放进可滚动区域，底部按钮可换行。
 import type { JSX } from "nsh";
 import { Scroll, Text, View, windowSize } from "nsh";
@@ -38,7 +38,7 @@ export function Dialog(props: {
       style={compact() ? { width: compactWidth(), maxHeight: compactHeight() } : undefined}
     >
       <View class="gap-1">
-        <Text role="header" class={cx("font-bold text-popover-foreground tracking-tight", pick("text-[17px]", "text-[19px]"))}>{props.title}</Text>
+        <Text role="header" class={cx("font-semibold text-popover-foreground tracking-tight", pick("text-[17px]", "text-[19px]"))}>{props.title}</Text>
         <If when={props.description}>
           <Text class={cx("text-muted-foreground", pick("text-xs", "text-[13px]"))} style={{ lineHeight: isTouch() ? 20 : 19 }}>{props.description ?? ""}</Text>
         </If>

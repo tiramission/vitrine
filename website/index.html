@@ -388,14 +388,14 @@
           <p class="lede">Vitrine（橱窗）是一个<strong>不内置任何站点</strong>的自定义站点画廊。所有来源都以 <code>.wasm</code> 插件的形式由你安装：看图、看视频、下载图集。你的画廊，只摆你选择的内容。</p>
           <div class="cta-row">
             <a class="btn btn-primary" href="#download">
-              下载 v0.4.4
+              下载 v0.5.0
               <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
             </a>
             <a class="btn btn-outline" href="https://github.com/tiramission/vitrine/blob/main/docs/plugin-spec.md">阅读插件规范</a>
             <a class="btn btn-ghost" href="#gallery">先看看界面</a>
           </div>
           <div class="hero-meta">
-            <span><i class="dot"></i> v0.4.4 已发布</span>
+            <span><i class="dot"></i> v0.5.0 已发布 · 纸墨 Atelier</span>
             <span>Windows 10 1809+ x64</span>
             <span>Android 8.0+（arm64-v8a）</span>
             <span>MIT 开源 · 无遥测</span>
@@ -409,9 +409,9 @@
               <b>Vitrine</b>
               <span class="sep"></span>
               <span>浏览 · 示例画廊</span>
-              <span class="right">本地画廊 · v0.4.4</span>
+              <span class="right">本地画廊 · v0.5.0</span>
             </div>
-            <img class="shot" src="assets/screenshots/prism/desktop-browse-light.png" alt="Vitrine 方案 C · 棱镜 Prism 桌面浏览页截图：顶部导航、Bento 首屏焦点图集与蓝橙统计磁贴" width="2040" height="1290">
+            <img class="shot" src="assets/screenshots/atelier/desktop-browse-light.png" alt="Vitrine 纸墨 Atelier 桌面浏览页截图：顶部导航、单条工具栏与干净的作品网格" width="2040" height="1350">
           </div>
           <div class="float-card float-a">
             <strong>图集下载（2）</strong>
@@ -472,7 +472,7 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
             </div>
             <h3>像样的画廊体验</h3>
-            <p>方案 C · 棱镜 Prism 重做了整体界面：桌面取消常驻侧栏，改为顶部导航与 7/5 Bento 首屏（焦点图集、馆藏总数、分类标签与继续浏览）；来源与分类改为可展开胶囊（桌面 8 / 触控 5 个预览，已选始终可见），圆角作品网格 1–4 列，紧凑布局为两列。游标分页自动加载并去重、320ms 防抖搜索与竞态保护、从详情返回保留滚动位置；前 12 张作品卡错峰淡入并尊重减少动态效果。图片灯箱支持适应窗口、1:1、键盘切换与 Esc，移动端由原生 pinch 连续驱动双指缩放、双击放大与切图尺寸缓存；内嵌视频播放器（Android 本地路径自动转 file:// URI，修复 media error）；密码帖输入错误会保留输入并给出明确提示。</p>
+            <p>v0.5.0「纸墨 Atelier」以专业设计视角重做两端界面：暖中性纸面、单一墨色主操作、低饱和铜色仅作提醒，去掉 Bento、渐变、装饰阴影与大圆角胶囊叠层。浏览页首屏直接是单条工具栏与作品网格（无 Dashboard 装饰），来源与筛选收进弹层，来源再多也不淹没画廊；作品卡为无阴影细边框白卡，桌面 5 列、紧凑 2–4 列，游标分页自动加载并去重、320ms 防抖搜索与竞态保护、从详情返回保留滚动位置。详情页为文章式阅读并把图集下载区前置；查看器改为暗色透明头部与半透明缩放浮条，支持适应窗口、1:1、键盘切换与 Esc，移动端由原生 pinch 连续驱动双指缩放、双击放大与切图尺寸缓存；内嵌视频播放器在 Android 上默认远端直连（原生 MediaPlayer 处理重定向 / HLS），失败自动回退本地缓存，错误可重试或交给浏览器打开；密码帖输入错误会保留输入并给出明确提示。</p>
           </article>
 
           <article class="cell half reveal">
@@ -489,7 +489,7 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg>
             </div>
             <h3>手机上同样完整</h3>
-            <p>同一套 TSX 代码适配 Android 紧凑布局：Prism 紧凑版为品牌头 + 搜索胶囊 + 白色浮动胶囊 Dock（浏览 / 来源 / 橘红筛选 / 下载 / 设置），筛选为 28px 顶部圆角底部弹层；安全区避让、触控目标 44–52dp；下载按钮全宽、媒体按比例定高；查看器顶部为白色圆角信息卡、底部为白色圆角缩放条，支持连续双指捏合缩放、双击放大、放大后拖动与左右滑动切换；系统返回键依次关闭查看器、解锁框、筛选弹层，再退回详情或其他页面。Android 真机尚未验证 Prism 改版，当前截图来自真实后端的 390×844 紧凑布局渲染。</p>
+            <p>同一套 TSX 代码适配 Android 紧凑布局：品牌头 + 搜索框 + 来源 / 筛选 / 结果数工具条，配贴底全宽四项导航（浏览 / 来源 / 下载 / 设置，v0.5.0 取代浮动胶囊 Dock），筛选为 18px 顶部圆角底部弹层；安全区避让、触控目标 44–52dp；下载按钮全宽；查看器顶部为暗色透明头部、底部为半透明缩放浮条，支持连续双指捏合缩放、双击放大、放大后拖动与左右滑动切换；系统返回键依次关闭查看器、解锁框、筛选弹层，再退回详情或其他页面。v0.5.0 修复 Android 视频播放链路并增加浏览器打开兜底；当前截图来自真实后端的 390×844 紧凑布局渲染，Android 真机待验证。</p>
           </article>
 
           <article class="cell half reveal">
@@ -509,8 +509,8 @@
         <div class="gallery-bar">
           <div class="section-head reveal">
             <span class="eyebrow">界面巡礼</span>
-            <h2>棱镜成相，蓝橙有度。</h2>
-            <p>方案 C · 棱镜 Prism：雾白纸面或墨黑夜幕作底，电光钴蓝承担主操作，橘红只留给强调与提醒；大圆角卡片与胶囊控件替代旧版侧栏。点击任意截图可放大查看（截图为 v0.4.3 Prism 界面；v0.4.4 在此基础收紧全端布局密度、优化筛选与视频播放器，并将更新说明改为 Markdown 渲染）。</p>
+            <h2>纸墨为底，内容为先。</h2>
+            <p>v0.5.0「纸墨 Atelier」：暖中性纸面或深夜墨色作底，单一墨色承担主操作，低饱和铜色只留给警告与小强调；去掉 Prism 的复杂装饰，让作品本身成为主角。以下截图为 v0.5.0 真实应用后端与示例插件渲染，点击任意截图可放大查看。</p>
           </div>
           <div class="filters" role="group" aria-label="按主题筛选截图">
             <button type="button" data-filter="all" aria-pressed="true">全部</button>
@@ -520,64 +520,64 @@
         </div>
 
         <div class="shots" id="shots">
-          <figure class="shot-card" data-theme="light" data-title="浏览 · Bento 首屏" data-note="浅色 · 桌面 1360×900" data-src="assets/screenshots/prism/desktop-browse-light.png" tabindex="0" role="button" aria-label="放大查看：浏览 · Bento 首屏">
-            <div class="img-wrap"><img src="assets/screenshots/prism/desktop-browse-light.png" alt="浏览页浅色主题：顶部导航、焦点图集、蓝橙统计磁贴与继续浏览" loading="lazy"></div>
-            <figcaption><strong>浏览 · Bento 首屏</strong><span>浅色</span></figcaption>
+          <figure class="shot-card" data-theme="light" data-title="浏览 · 首屏即画廊" data-note="浅色 · 桌面 1360×900 · v0.5.0" data-src="assets/screenshots/atelier/desktop-browse-light.png" tabindex="0" role="button" aria-label="放大查看：浏览 · 首屏即画廊">
+            <div class="img-wrap"><img src="assets/screenshots/atelier/desktop-browse-light.png" alt="浏览页浅色主题：顶部导航、单条工具栏与干净的五列作品网格" loading="lazy"></div>
+            <figcaption><strong>浏览 · 首屏即画廊</strong><span>浅色</span></figcaption>
           </figure>
-          <figure class="shot-card" data-theme="dark" data-title="浏览 · 深色" data-note="深色 · 桌面 1360×900" data-src="assets/screenshots/prism/desktop-browse-dark.png" tabindex="0" role="button" aria-label="放大查看：浏览 · 深色">
-            <div class="img-wrap"><img src="assets/screenshots/prism/desktop-browse-dark.png" alt="浏览页深色主题：墨黑夜幕与钴蓝橘红磁贴" loading="lazy"></div>
+          <figure class="shot-card" data-theme="dark" data-title="浏览 · 深色" data-note="深色 · 桌面 1360×900 · v0.5.0" data-src="assets/screenshots/atelier/desktop-browse-dark.png" tabindex="0" role="button" aria-label="放大查看：浏览 · 深色">
+            <div class="img-wrap"><img src="assets/screenshots/atelier/desktop-browse-dark.png" alt="浏览页深色主题：深夜墨色纸面与干净作品网格" loading="lazy"></div>
             <figcaption><strong>浏览 · 深色</strong><span>深色</span></figcaption>
           </figure>
-          <figure class="shot-card" data-theme="light" data-title="来源 · 插件卡与渐变接入卡" data-note="浅色 · 桌面 1360×900" data-src="assets/screenshots/prism/desktop-plugins-light.png" tabindex="0" role="button" aria-label="放大查看：来源 · 插件卡与渐变接入卡">
-            <div class="img-wrap"><img src="assets/screenshots/prism/desktop-plugins-light.png" alt="来源页浅色主题：插件卡片与末尾蓝橙渐变接入新来源卡" loading="lazy"></div>
-            <figcaption><strong>来源 · 插件卡与渐变接入卡</strong><span>浅色</span></figcaption>
+          <figure class="shot-card" data-theme="light" data-title="来源 · 单列安静列表" data-note="浅色 · 桌面 1360×900 · v0.5.0" data-src="assets/screenshots/atelier/desktop-plugins-light.png" tabindex="0" role="button" aria-label="放大查看：来源 · 单列安静列表">
+            <div class="img-wrap"><img src="assets/screenshots/atelier/desktop-plugins-light.png" alt="来源页浅色主题：单列插件卡与虚线添加来源入口" loading="lazy"></div>
+            <figcaption><strong>来源 · 单列安静列表</strong><span>浅色</span></figcaption>
           </figure>
-          <figure class="shot-card" data-theme="dark" data-title="来源 · 深色" data-note="深色 · 桌面 1360×900" data-src="assets/screenshots/prism/desktop-plugins-dark.png" tabindex="0" role="button" aria-label="放大查看：来源 · 深色">
-            <div class="img-wrap"><img src="assets/screenshots/prism/desktop-plugins-dark.png" alt="来源页深色主题" loading="lazy"></div>
-            <figcaption><strong>来源 · 深色</strong><span>深色</span></figcaption>
-          </figure>
-          <figure class="shot-card" data-theme="light" data-title="详情 · 下载区前置" data-note="浅色 · 桌面 1360×900" data-src="assets/screenshots/prism/desktop-detail-light.png" tabindex="0" role="button" aria-label="放大查看：详情 · 下载区前置">
-            <div class="img-wrap"><img src="assets/screenshots/prism/desktop-detail-light.png" alt="图集详情页浅色主题：下载区在正文与媒体之前，解压密码高亮" loading="lazy"></div>
-            <figcaption><strong>详情 · 下载区前置</strong><span>浅色</span></figcaption>
-          </figure>
-          <figure class="shot-card" data-theme="dark" data-title="详情 · 深色" data-note="深色 · 桌面 1360×900" data-src="assets/screenshots/prism/desktop-detail-dark.png" tabindex="0" role="button" aria-label="放大查看：详情 · 深色">
-            <div class="img-wrap"><img src="assets/screenshots/prism/desktop-detail-dark.png" alt="图集详情页深色主题" loading="lazy"></div>
-            <figcaption><strong>详情 · 深色</strong><span>深色</span></figcaption>
-          </figure>
-          <figure class="shot-card" data-theme="light" data-title="查看器 · 暗房与白色信息卡" data-note="暗房 · 缩放 / 切换 / 下载" data-src="assets/screenshots/prism/desktop-viewer-light.png" tabindex="0" role="button" aria-label="放大查看：查看器 · 暗房与白色信息卡">
-            <div class="img-wrap"><img src="assets/screenshots/prism/desktop-viewer-light.png" alt="图片查看器：暗色背景、白色圆角信息卡与缩放工具" loading="lazy"></div>
-            <figcaption><strong>查看器 · 暗房与白色信息卡</strong><span>浅色</span></figcaption>
-          </figure>
-          <figure class="shot-card" data-theme="light" data-title="设置 · 两列 Bento" data-note="浅色 · 桌面 1360×900" data-src="assets/screenshots/prism/desktop-settings-light.png" tabindex="0" role="button" aria-label="放大查看：设置 · 两列 Bento">
-            <div class="img-wrap"><img src="assets/screenshots/prism/desktop-settings-light.png" alt="设置页浅色主题：下载、网络、外观、缓存与关于更新卡片" loading="lazy"></div>
-            <figcaption><strong>设置 · 两列 Bento</strong><span>浅色</span></figcaption>
-          </figure>
-          <figure class="shot-card" data-theme="dark" data-title="设置 · 深色" data-note="深色 · 桌面 1360×900" data-src="assets/screenshots/prism/desktop-settings-dark.png" tabindex="0" role="button" aria-label="放大查看：设置 · 深色">
-            <div class="img-wrap"><img src="assets/screenshots/prism/desktop-settings-dark.png" alt="设置页深色主题" loading="lazy"></div>
+          <figure class="shot-card" data-theme="dark" data-title="设置 · 深色" data-note="深色 · 桌面 1360×900 · v0.5.0" data-src="assets/screenshots/atelier/desktop-settings-dark.png" tabindex="0" role="button" aria-label="放大查看：设置 · 深色">
+            <div class="img-wrap"><img src="assets/screenshots/atelier/desktop-settings-dark.png" alt="设置页深色主题：安静分组与中性控件" loading="lazy"></div>
             <figcaption><strong>设置 · 深色</strong><span>深色</span></figcaption>
           </figure>
-          <figure class="shot-card" data-theme="light" data-title="下载中心 · 汇总磁贴" data-note="浅色 · 桌面 1360×900" data-src="assets/screenshots/prism/desktop-downloads-light.png" tabindex="0" role="button" aria-label="放大查看：下载中心 · 汇总磁贴">
-            <div class="img-wrap"><img src="assets/screenshots/prism/desktop-downloads-light.png" alt="下载中心浅色主题：钴蓝、白、橘红三枚统计磁贴与空态卡片" loading="lazy"></div>
-            <figcaption><strong>下载中心 · 汇总磁贴</strong><span>浅色</span></figcaption>
+          <figure class="shot-card" data-theme="light" data-title="详情 · 文章式阅读" data-note="浅色 · 桌面 1360×900 · v0.5.0" data-src="assets/screenshots/atelier/desktop-detail-light.png" tabindex="0" role="button" aria-label="放大查看：详情 · 文章式阅读">
+            <div class="img-wrap"><img src="assets/screenshots/atelier/desktop-detail-light.png" alt="图集详情页浅色主题：文章式排版、下载区前置与中性标签" loading="lazy"></div>
+            <figcaption><strong>详情 · 文章式阅读</strong><span>浅色</span></figcaption>
           </figure>
-          <figure class="shot-card portrait" data-theme="light" data-title="紧凑浏览 · 圆角 Hero 与浮动 Dock" data-note="390×844 · 紧凑布局（浅色）" data-src="assets/screenshots/prism/mobile-browse-light.png" tabindex="0" role="button" aria-label="放大查看：紧凑浏览 · 圆角 Hero 与浮动 Dock">
-            <div class="img-wrap"><img src="assets/screenshots/prism/mobile-browse-light.png" alt="紧凑布局浏览页：品牌头、搜索胶囊、圆角 Hero、蓝橙统计卡、继续浏览与底部浮动 Dock" loading="lazy"></div>
-            <figcaption><strong>紧凑浏览 · 圆角 Hero 与浮动 Dock</strong><span>浅色</span></figcaption>
+          <figure class="shot-card" data-theme="light" data-title="视频详情 · 克制播放器" data-note="浅色 · 桌面 1360×900 · v0.5.0" data-src="assets/screenshots/atelier/desktop-video-light.png" tabindex="0" role="button" aria-label="放大查看：视频详情 · 克制播放器">
+            <div class="img-wrap"><img src="assets/screenshots/atelier/desktop-video-light.png" alt="视频详情页：16:9 视频卡与克制的暗色播放器" loading="lazy"></div>
+            <figcaption><strong>视频详情 · 克制播放器</strong><span>浅色</span></figcaption>
           </figure>
-          <figure class="shot-card portrait" data-theme="light" data-title="紧凑筛选 · 底部圆角弹层" data-note="390×844 · 紧凑布局（浅色）" data-src="assets/screenshots/prism/mobile-filter-light.png" tabindex="0" role="button" aria-label="放大查看：紧凑筛选 · 底部圆角弹层">
-            <div class="img-wrap"><img src="assets/screenshots/prism/mobile-filter-light.png" alt="紧凑布局筛选底部弹层：来源、分类与标签胶囊" loading="lazy"></div>
-            <figcaption><strong>紧凑筛选 · 底部圆角弹层</strong><span>浅色</span></figcaption>
+          <figure class="shot-card" data-theme="light" data-title="查看器 · 暗房与半透明缩放浮条" data-note="暗房 · 缩放 / 切换 / 下载" data-src="assets/screenshots/atelier/desktop-viewer-light.png" tabindex="0" role="button" aria-label="放大查看：查看器 · 暗房与半透明缩放浮条">
+            <div class="img-wrap"><img src="assets/screenshots/atelier/desktop-viewer-light.png" alt="图片查看器：暗色背景、透明头部与半透明缩放浮条" loading="lazy"></div>
+            <figcaption><strong>查看器 · 暗房与半透明缩放浮条</strong><span>浅色</span></figcaption>
           </figure>
-          <figure class="shot-card portrait" data-theme="light" data-title="紧凑来源 · 单列插件卡" data-note="390×844 · 紧凑布局（浅色）" data-src="assets/screenshots/prism/mobile-plugins-light.png" tabindex="0" role="button" aria-label="放大查看：紧凑来源 · 单列插件卡">
-            <div class="img-wrap"><img src="assets/screenshots/prism/mobile-plugins-light.png" alt="紧凑布局来源页：单列插件卡与渐变接入卡" loading="lazy"></div>
+          <figure class="shot-card" data-theme="light" data-title="筛选弹层 · 条件再多也不淹没画廊" data-note="浅色 · 桌面 1360×900 · v0.5.0" data-src="assets/screenshots/atelier/desktop-filter-light.png" tabindex="0" role="button" aria-label="放大查看：筛选弹层">
+            <div class="img-wrap"><img src="assets/screenshots/atelier/desktop-filter-light.png" alt="筛选弹层：来源、分类与标签在弹层内选择" loading="lazy"></div>
+            <figcaption><strong>筛选弹层</strong><span>浅色</span></figcaption>
+          </figure>
+          <figure class="shot-card" data-theme="light" data-title="设置 · 安静分组" data-note="浅色 · 1360×900 · v0.5.0" data-src="assets/screenshots/atelier/desktop-settings-light.png" tabindex="0" role="button" aria-label="放大查看：设置 · 安静分组">
+            <div class="img-wrap"><img src="assets/screenshots/atelier/desktop-settings-light.png" alt="设置页浅色主题：下载、网络、外观、缓存与关于更新分组" loading="lazy"></div>
+            <figcaption><strong>设置 · 安静分组</strong><span>浅色</span></figcaption>
+          </figure>
+          <figure class="shot-card" data-theme="light" data-title="下载中心 · 汇总文本与中性任务卡" data-note="浅色 · 桌面 1360×900 · v0.5.0" data-src="assets/screenshots/atelier/desktop-downloads-light.png" tabindex="0" role="button" aria-label="放大查看：下载中心 · 汇总文本与中性任务卡">
+            <div class="img-wrap"><img src="assets/screenshots/atelier/desktop-downloads-light.png" alt="下载中心浅色主题：无彩色统计磁贴，空态中性安静" loading="lazy"></div>
+            <figcaption><strong>下载中心</strong><span>浅色</span></figcaption>
+          </figure>
+          <figure class="shot-card portrait" data-theme="light" data-title="紧凑浏览 · 贴底四项导航" data-note="390×844 · 紧凑布局（浅色）· v0.5.0" data-src="assets/screenshots/atelier/mobile-browse-light.png" tabindex="0" role="button" aria-label="放大查看：紧凑浏览 · 贴底四项导航">
+            <div class="img-wrap"><img src="assets/screenshots/atelier/mobile-browse-light.png" alt="紧凑布局浏览页：品牌头、搜索框、工具条、两列作品卡与贴底四项导航" loading="lazy"></div>
+            <figcaption><strong>紧凑浏览 · 贴底四项导航</strong><span>浅色</span></figcaption>
+          </figure>
+          <figure class="shot-card portrait" data-theme="light" data-title="紧凑筛选 · 底部弹层" data-note="390×844 · 紧凑布局（浅色）· v0.5.0" data-src="assets/screenshots/atelier/mobile-filter-light.png" tabindex="0" role="button" aria-label="放大查看：紧凑筛选 · 底部弹层">
+            <div class="img-wrap"><img src="assets/screenshots/atelier/mobile-filter-light.png" alt="紧凑布局筛选底部弹层：来源、分类与标签" loading="lazy"></div>
+            <figcaption><strong>紧凑筛选 · 底部弹层</strong><span>浅色</span></figcaption>
+          </figure>
+          <figure class="shot-card portrait" data-theme="light" data-title="紧凑来源 · 单列插件卡" data-note="390×844 · 紧凑布局（浅色）· v0.5.0" data-src="assets/screenshots/atelier/mobile-plugins-light.png" tabindex="0" role="button" aria-label="放大查看：紧凑来源 · 单列插件卡">
+            <div class="img-wrap"><img src="assets/screenshots/atelier/mobile-plugins-light.png" alt="紧凑布局来源页：单列插件卡与虚线添加来源入口" loading="lazy"></div>
             <figcaption><strong>紧凑来源 · 单列插件卡</strong><span>浅色</span></figcaption>
           </figure>
-          <figure class="shot-card portrait" data-theme="light" data-title="紧凑详情 · 下载按钮全宽" data-note="390×844 · 紧凑布局（浅色）" data-src="assets/screenshots/prism/mobile-detail-light.png" tabindex="0" role="button" aria-label="放大查看：紧凑详情 · 下载按钮全宽">
-            <div class="img-wrap"><img src="assets/screenshots/prism/mobile-detail-light.png" alt="紧凑布局详情页：下载区前置、解压密码 chip 与全宽下载按钮" loading="lazy"></div>
+          <figure class="shot-card portrait" data-theme="light" data-title="紧凑详情 · 下载按钮全宽" data-note="390×844 · 紧凑布局（浅色）· v0.5.0" data-src="assets/screenshots/atelier/mobile-detail-light.png" tabindex="0" role="button" aria-label="放大查看：紧凑详情 · 下载按钮全宽">
+            <div class="img-wrap"><img src="assets/screenshots/atelier/mobile-detail-light.png" alt="紧凑布局详情页：文章式标题、下载区前置与全宽下载按钮" loading="lazy"></div>
             <figcaption><strong>紧凑详情 · 下载按钮全宽</strong><span>浅色</span></figcaption>
           </figure>
         </div>
-        <p class="gallery-note">以上 14 张截图均由真实应用后端与示例插件 fixture-site 渲染：桌面 1360×900 浅 / 深色，紧凑布局 390×844 浅色（Windows 宿主渲染，已裁掉仅桌面出现的窗口标题栏）。方案 C · 棱镜 Prism 随 v0.4.3 发布（Issue #16）；Android 真机尚未验证。</p>
+        <p class="gallery-note">以上 14 张截图均由真实 Windows 宿主 + 真实应用后端与示例插件 fixture-site 渲染：桌面 1360×900（浅 / 深色），紧凑布局 390×844 浅色（Windows 宿主渲染，含仅桌面宿主出现的自绘标题栏）。纸墨 Atelier 随 v0.5.0 发布（Issue #22–#28）；Android 真机尚未验证。</p>
       </div>
     </section>
 
@@ -585,7 +585,7 @@
     <section class="section" id="download">
       <div class="wrap">
         <div class="section-head reveal">
-          <span class="eyebrow">下载 Vitrine v0.4.4</span>
+          <span class="eyebrow">下载 Vitrine v0.5.0</span>
           <h2>选一个平台，开始布置你的橱窗。</h2>
           <p>所有安装包都发布在 GitHub Releases。Windows 与 Android 共用同一份代码与同一套插件。</p>
         </div>
@@ -623,7 +623,7 @@
                 <h3>Android <small>arm64-v8a · Android 8.0+（API 26）</small></h3>
               </div>
             </div>
-            <p>手机上的完整画廊：同一套 TSX 紧凑布局、白色浮动胶囊 Dock、底部圆角筛选弹层、安全区避让、连续触控手势灯箱、下载中心任务管理与系统文件选择器安装插件。v0.4.0 起修复 Android 视频播放失败；v0.4.4 补强 <code>content:// → file://</code> 自动回退与 15 秒无进度超时兜底，修复下载页面滚动异常、收紧布局密度并重做视频播放器，尚待 Android 真机验证。</p>
+            <p>手机上的完整画廊：同一套 TSX 紧凑布局、贴底全宽四项导航、底部圆角筛选弹层、安全区避让、连续触控手势灯箱、下载中心任务管理与系统文件选择器安装插件。v0.5.0 重做纸墨 Atelier 界面并修复 Android 视频播放链路：HTTP(S) 视频默认远端直连（原生 MediaPlayer 处理重定向 / HLS），失败自动回退 <code>content://</code> 缓存再退回 <code>file://</code>，错误层提供重试与浏览器打开；宿主侧拒绝把 HLS / DASH 当普通文件缓存并按文件头识别真实类型，尚待 Android 真机验证。</p>
             <div class="dl-actions">
               <a class="btn btn-primary" href="https://github.com/tiramission/vitrine/releases/latest" data-asset-suffix="-android-aarch64.apk">
                 下载 APK <span style="font-weight:500;opacity:.75">arm64-v8a</span>
@@ -638,7 +638,7 @@
 
         <div class="steps reveal">
           <div class="step"><b><i>01</i>安装并启动</b><span>首次打开是一扇干净的空橱窗——Vitrine 本身不预置任何站点。</span></div>
-          <div class="step"><b><i>02</i>装一个 .wasm 插件</b><span>在「来源」页选择 .wasm 文件，核对权限清单后确认安装；浏览页随即出现对应站点与焦点图集。</span></div>
+          <div class="step"><b><i>02</i>装一个 .wasm 插件</b><span>在「来源」页选择 .wasm 文件，核对权限清单后确认安装；浏览页随即出现对应站点与作品网格。</span></div>
           <div class="step"><b><i>03</i>看图、看视频、下图集</b><span>图集帖自带的下载链接与解压密码就在详情页最前面，下载进度在下载中心统一管理。</span></div>
         </div>
       </div>

@@ -1,4 +1,4 @@
-// 下载中心（Prism）：蓝色统计磁贴 + 胶囊筛选 + 白色圆角任务卡。
+// 下载中心（纸墨 Atelier）：干净的分段筛选 + 任务列表，无彩色统计磁贴。
 // 功能保持：全部 / 进行中 / 已完成 / 未完成、暂停/继续、重试、取消、删除文件与清理记录。
 import { effect, Scroll, signal, Text, untracked, View } from "nsh";
 import {
@@ -67,10 +67,9 @@ function statusLabel(status: string): string {
   }
 }
 
-function statusTone(status: string): "neutral" | "primary" | "danger" | "success" | "warning" {
+function statusTone(status: string): "neutral" | "danger" | "success" | "warning" {
   if (status === "done") return "success";
   if (status === "failed") return "danger";
-  if (status === "running" || status === "paused") return "primary";
   if (status === "queued") return "warning";
   return "neutral";
 }
@@ -122,11 +121,11 @@ function TaskRow(props: { task: DownloadTask }) {
   return (
     <Surface class="p-3.5 gap-2.5" testID={`task-${t().id}`}>
       <View class="flex-row items-start gap-2.5">
-        <View class={cx("items-center justify-center bg-primary/12 shrink-0", isTouch() ? "size-11" : "size-10", RADIUS.control)}>
-          <Icon name={kindIcon(t().kind)} size={isTouch() ? 19 : 17} tone="primary" />
+        <View class={cx("items-center justify-center bg-muted border border-border shrink-0", isTouch() ? "size-11" : "size-10", RADIUS.control)}>
+          <Icon name={kindIcon(t().kind)} size={isTouch() ? 18 : 16} tone="muted" />
         </View>
         <View class="flex-1 gap-1">
-          <Text class={cx("font-bold text-foreground", pick("text-sm", "text-[15px]"))} style={{ numberOfLines: 1 }}>
+          <Text class={cx("font-semibold text-foreground", pick("text-sm", "text-[15px]"))} style={{ numberOfLines: 1 }}>
             {t().title}
           </Text>
           <Text class={cx("text-muted-foreground", pick("text-[11px]", "text-xs"))} style={{ numberOfLines: 1 }}>
@@ -137,13 +136,13 @@ function TaskRow(props: { task: DownloadTask }) {
       </View>
 
       <If when={showProgress()}>
-        <View class="gap-1.5 rounded-2xl bg-muted/50 px-3 py-2.5">
+        <View class="gap-1.5 rounded-[10px] bg-muted px-3 py-2.5">
           <Progress value={percent()} accessibilityLabel={`下载进度 ${percent()}%`} />
           <View class="flex-row items-center justify-between gap-2">
             <Text class={cx("text-muted-foreground", pick("text-[11px]", "text-xs"))} style={{ fontVariant: ["tabular-nums"] }}>
               {bytesText()}
             </Text>
-            <Text class={cx("font-bold text-foreground", pick("text-xs", "text-[13px]"))} style={{ fontVariant: ["tabular-nums"] }}>
+            <Text class={cx("font-semibold text-foreground", pick("text-xs", "text-[13px]"))} style={{ fontVariant: ["tabular-nums"] }}>
               {percent()}%
             </Text>
           </View>
@@ -151,9 +150,9 @@ function TaskRow(props: { task: DownloadTask }) {
       </If>
 
       <If when={!!t().password}>
-        <View class="flex-row items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-warning/10 border border-warning/25">
+        <View class="flex-row items-center gap-1.5 px-3 py-1.5 rounded-[10px] bg-muted border border-border">
           <Icon name="key-round" size={isTouch() ? 15 : 13} tone="warning" />
-          <Text class={cx("flex-1 text-warning font-semibold", pick("text-xs", "text-[13px]"))} style={{ numberOfLines: 1 }}>
+          <Text class={cx("flex-1 text-foreground font-medium", pick("text-xs", "text-[13px]"))} style={{ numberOfLines: 1 }}>
             {`解压密码：${t().password ?? ""}`}
           </Text>
           <IconButton
@@ -168,7 +167,7 @@ function TaskRow(props: { task: DownloadTask }) {
       </If>
 
       <If when={!!t().error && t().status !== "paused"}>
-        <View class="flex-row items-start gap-2 rounded-2xl bg-destructive/8 px-3 py-2.5">
+        <View class="flex-row items-start gap-2 rounded-[10px] bg-destructive/8 px-3 py-2.5">
           <View class="mt-0.5">
             <Icon name="circle-alert" size={14} tone="danger" />
           </View>
@@ -185,7 +184,7 @@ function TaskRow(props: { task: DownloadTask }) {
       </If>
 
       <If when={t().status === "done" && !!t().filePath}>
-        <View class="flex-row items-center gap-2 px-3 py-2 rounded-2xl bg-muted/60">
+        <View class="flex-row items-center gap-2 px-3 py-2 rounded-[10px] bg-muted border border-border">
           <Icon name="folder" size={14} tone="muted" />
           <Text class={cx("flex-1 text-muted-foreground", pick("text-[11px]", "text-xs"))} style={{ numberOfLines: 1 }}>
             {t().filePath ?? ""}
@@ -236,23 +235,6 @@ function TaskRow(props: { task: DownloadTask }) {
         </If>
       </View>
     </Surface>
-  );
-}
-
-function StatTile(props: { label: string; value: number; accent: "blue" | "orange" | "white" }) {
-  const root = () =>
-    props.accent === "blue" ? "bg-primary" : props.accent === "orange" ? "bg-highlight" : "bg-card border border-border/70";
-  const fg = () =>
-    props.accent === "blue" ? "text-primary-foreground" : props.accent === "orange" ? "text-highlight-foreground" : "text-foreground";
-  const sub = () =>
-    props.accent === "blue" ? "text-primary-foreground/80" : props.accent === "orange" ? "text-highlight-foreground/75" : "text-muted-foreground";
-  return (
-    <View class={cx("flex-1 justify-between shadow-sm", RADIUS.control, root(), isCompact() ? "p-3 h-[72px]" : "p-3.5 h-[84px]")}>
-      <Text class={cx("font-semibold", sub(), isCompact() ? "text-[11px]" : "text-xs")}>{props.label}</Text>
-      <Text class={cx("font-bold tracking-tight", fg(), isCompact() ? "text-[22px]" : "text-[26px]")} style={{ lineHeight: isCompact() ? 26 : 30, fontVariant: ["tabular-nums"] }}>
-        {props.value}
-      </Text>
-    </View>
   );
 }
 
@@ -337,24 +319,24 @@ export function DownloadsPage() {
               paddingLeft: isCompact() ? (isPhone() ? 16 : 20) : 32,
               paddingRight: isCompact() ? (isPhone() ? 16 : 20) : 32,
               paddingTop: isCompact() ? 2 : 4,
-              paddingBottom: isCompact() ? 92 + safeBottom() : 28,
+              paddingBottom: isCompact() ? 76 + safeBottom() : 28,
             }}
           >
             <View class="gap-3">
-              <View class="flex-row items-stretch gap-2.5">
-                <StatTile label="进行中" value={countActive()} accent="blue" />
-                <StatTile label="已完成" value={countDone()} accent="white" />
-                <StatTile label="全部任务" value={downloadTasks().length} accent="orange" />
-              </View>
               <View class="flex-row items-center justify-between gap-3 flex-wrap">
                 <Segmented
                   value={filter()}
                   options={FILTERS}
                   onChange={(v) => filter.set(v as TaskFilter)}
                   accessibilityLabel="筛选下载任务"
-                  class={isCompact() ? "w-full" : undefined}
+                  class={isCompact() ? "w-full" : "w-[360px]"}
                   testID="downloads-filter"
                 />
+                <If when={!isCompact()}>
+                  <Text class="text-xs text-muted-foreground" style={{ fontVariant: ["tabular-nums"] }}>
+                    {`进行中 ${countActive()} · 已完成 ${countDone()} · 共 ${downloadTasks().length}`}
+                  </Text>
+                </If>
               </View>
               {() => {
                 const list = visibleTasks();

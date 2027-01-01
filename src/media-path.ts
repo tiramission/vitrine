@@ -34,6 +34,24 @@ export function mediaFileUri(path: string, os: string, options: MediaUriOptions 
   return `file://${encoded}`;
 }
 
+/** 是否为 HLS / DASH 这类分片流媒体地址（不能当普通文件下载后本地播放）。 */
+export function isStreamingVideoUrl(url: string | null | undefined): boolean {
+  const raw = (url ?? "").trim();
+  if (!raw) return false;
+  const path = raw.split("#")[0].split("?")[0].toLowerCase();
+  return /\.(m3u8|mpd)$/.test(path);
+}
+
+/** 是否可直接交给系统播放器的远端 HTTP(S) 地址。 */
+export function isRemoteHttpUrl(url: string | null | undefined): boolean {
+  return /^https?:\/\//i.test((url ?? "").trim());
+}
+
+/** 播放器首选播放源：Android 上 HTTP(S) 直接交给系统播放器（原生支持重定向与 HLS），失败再回退本地缓存。 */
+export function prefersRemotePlayback(os: string, url: string): boolean {
+  return os === "android" && isRemoteHttpUrl(url);
+}
+
 /** 把播放器的原始错误转成面向用户的中文说明。 */
 export function videoErrorText(raw: string | null | undefined): string {
   const t = (raw ?? "").trim();
@@ -49,7 +67,7 @@ export function videoErrorText(raw: string | null | undefined): string {
       return "视频播放失败：视频文件损坏或封装格式异常，可重试或下载后用其他播放器打开。";
     }
     if (extra === -1010) {
-      return "视频播放失败：当前设备的系统播放器无法解码这个视频（编码格式不受支持），可下载后用其他播放器打开。";
+      return "视频播放失败：当前设备的系统播放器无法解码这个视频（编码格式不受支持）。可重试、用浏览器打开，或下载后用其他播放器播放。";
     }
     if (extra === -110) {
       return "视频播放失败：加载视频超时，请检查网络后重试。";

@@ -1,4 +1,4 @@
-// 浏览筛选（Prism）：来源胶囊 + 分类 / 标签胶囊。内联在浏览页，也复用于紧凑布局的筛选底部弹层。
+// 浏览筛选（纸墨 Atelier）：来源与分类 / 标签选择项。只出现在筛选弹层中，不铺在画廊主视图。
 import { signal, Text, View } from "nsh";
 import {
   activeSiteId,
@@ -31,12 +31,12 @@ function FilterPill(props: {
     <View
       class={cx(
         "flex-row items-center gap-1.5 px-3.5 border",
-        pick("h-9", "h-11"),
-        RADIUS.pill,
+        pick("h-8", "h-10"),
+        RADIUS.control,
         FOCUS_RING,
         motionClass("instant", "colors"),
         props.selected
-          ? "bg-primary border-transparent shadow-sm"
+          ? "bg-primary border-primary"
           : "bg-card border-border hover:bg-accent active:bg-accent",
       )}
       role="button"
@@ -52,7 +52,7 @@ function FilterPill(props: {
       <Text
         class={cx(
           "font-semibold",
-          pick("text-xs", "text-[14px]"),
+          pick("text-xs", "text-[13px]"),
           props.selected ? "text-primary-foreground" : "text-foreground",
         )}
         style={{ numberOfLines: 1 }}
@@ -142,9 +142,9 @@ export function CategoryPills(props: { showTestIds?: boolean; onPicked?: () => v
           if (st.status === "loading" && st.items.length === 0) {
             return (
               <View class="flex-row items-center gap-2">
-                <Skeleton class="h-9 w-20 rounded-full" />
-                <Skeleton class="h-9 w-24 rounded-full" />
-                <Skeleton class="h-9 w-16 rounded-full" />
+                <Skeleton class="h-8 w-20" />
+                <Skeleton class="h-8 w-24" />
+                <Skeleton class="h-8 w-16" />
               </View>
             );
           }
@@ -213,9 +213,9 @@ export function CategoryPills(props: { showTestIds?: boolean; onPicked?: () => v
                   <If when={tops.length > previewTagCount()}>
                     <View
                       class={cx(
-                        "flex-row items-center gap-1.5 px-3.5 border border-dashed border-border bg-transparent",
-                        pick("h-9", "h-11"),
-                        RADIUS.pill,
+                        "flex-row items-center gap-1.5 px-3 border border-dashed border-border bg-transparent",
+                        pick("h-8", "h-10"),
+                        RADIUS.control,
                         FOCUS_RING,
                         motionClass("instant", "colors"),
                         "hover:bg-accent active:bg-accent",

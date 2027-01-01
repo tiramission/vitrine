@@ -1,4 +1,4 @@
-// 输入控件（Prism）：包装 nsh/base Input，提供统一外观、Field 组合与搜索胶囊。
+// 输入控件（纸墨 Atelier）：包装 nsh/base Input，提供统一外观、Field 组合与搜索框。
 import type { InputRef, JSX } from "nsh";
 import { Text, View } from "nsh";
 import { Input as BaseInput } from "nsh/base";
@@ -103,11 +103,11 @@ export function SearchInput(props: {
         testID={props.testID}
         class={cx(
           "flex-1 bg-card pl-9 pr-9 placeholder:text-muted-foreground",
-          pick("h-9", "h-12"),
+          pick("h-8", "h-11"),
           pick("text-[13px]", "text-[16px]"),
           "text-foreground",
-          RADIUS.pill,
-          "border border-border focus-visible:border-primary shadow-sm",
+          RADIUS.control,
+          "border border-border focus-visible:border-foreground",
           FOCUS_RING,
           motionClass("instant", "colors"),
         )}

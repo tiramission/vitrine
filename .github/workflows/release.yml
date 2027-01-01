@@ -142,7 +142,7 @@ jobs:
   # ---------------------------------------------------------------------------
   package-android:
     name: Package · Android (arm64-v8a)
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
       ANDROID_NDK_VERSION: 27.2.12479018
@@ -167,11 +167,14 @@ jobs:
           packages: "platform-tools platforms;android-36 build-tools;36.0.0 ndk;27.2.12479018"
 
       - name: Expose Android NDK path
-        shell: pwsh
+        shell: bash
         run: |
-          $ndk = Join-Path $env:ANDROID_HOME "ndk\$env:ANDROID_NDK_VERSION"
-          if (-not (Test-Path $ndk)) { throw "Android NDK not found at $ndk" }
-          "ANDROID_NDK_HOME=$ndk" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          ndk="$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION"
+          if [ ! -d "$ndk" ]; then
+            echo "Android NDK not found at $ndk" >&2
+            exit 1
+          fi
+          echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
 
       - name: Setup Rust (stable + Android target)
         uses: dtolnay/rust-toolchain@stable
@@ -182,15 +185,15 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: ext/vitrine-native -> target
-          key: android-arm64
+          key: android-arm64-linux-x64
 
       - name: Cache NSH compiler cache
         uses: actions/cache@v6
         with:
           path: ~/.nsh/cache/rustc
-          key: nsh-rustc-android-${{ env.NSH_VERSION }}-${{ hashFiles('nsh.lock', 'ext/vitrine-native/Cargo.lock') }}-v1
+          key: nsh-rustc-android-linux-x64-${{ env.NSH_VERSION }}-${{ hashFiles('nsh.lock', 'ext/vitrine-native/Cargo.lock') }}-v1
           restore-keys: |
-            nsh-rustc-android-${{ env.NSH_VERSION }}-
+            nsh-rustc-android-linux-x64-${{ env.NSH_VERSION }}-
 
       - name: Prepare Android release keystore (optional)
         id: keystore
@@ -202,12 +205,12 @@ jobs:
 
       - name: Package Android (release signed)
         if: steps.keystore.outputs.filePath != ''
-        shell: pwsh
+        shell: bash
         env:
           NSH_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEYSTORE_FILE: ${{ steps.keystore.outputs.filePath }}
-        run: nsh package --target android --abi arm64-v8a --keystore "$env:ANDROID_KEYSTORE_FILE" --key-alias "$env:ANDROID_KEY_ALIAS"
+        run: nsh package --target android --abi arm64-v8a --keystore "${ANDROID_KEYSTORE_FILE}" --key-alias "${ANDROID_KEY_ALIAS}"
 
       - name: Package Android (debug fallback)
         if: steps.keystore.outputs.filePath == ''
