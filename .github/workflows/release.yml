@@ -57,9 +57,9 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.nsh/cache/rustc
-          key: nsh-rustc-windows-${{ env.NSH_VERSION }}-${{ hashFiles('nsh.lock', 'ext/vitrine-native/Cargo.lock') }}-v1
+          key: nsh-rustc-windows-package-${{ env.NSH_VERSION }}-${{ hashFiles('nsh.lock', 'ext/vitrine-native/Cargo.lock') }}-v1
           restore-keys: |
-            nsh-rustc-windows-${{ env.NSH_VERSION }}-
+            nsh-rustc-windows-package-${{ env.NSH_VERSION }}-
 
       - name: Prepare MSIX signing certificate (optional)
         id: cert
