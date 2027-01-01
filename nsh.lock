@@ -3,7 +3,7 @@
   "packages": [
     {
       "name": "vitrine-native",
-      "version": "0.5.0",
+      "version": "0.5.1",
       "path": "ext/vitrine-native",
       "module": "vitrine-native"
     }

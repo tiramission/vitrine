@@ -53,29 +53,29 @@ export function Badge(props: {
   const style = () => {
     switch (props.tone ?? "neutral") {
       case "primary":
-        return { root: "bg-primary/12 border-primary/25", text: "text-foreground", icon: "primary" as Tone };
+        return { root: "bg-primary/10", text: "text-foreground", icon: "primary" as Tone };
       case "highlight":
       case "brass":
-        return { root: "bg-highlight/15 border-highlight/30", text: "text-foreground", icon: "highlight" as Tone };
+        return { root: "bg-highlight/12", text: "text-foreground", icon: "highlight" as Tone };
       case "danger":
-        return { root: "bg-destructive/12 border-destructive/25", text: "text-destructive", icon: "danger" as Tone };
+        return { root: "bg-destructive/10", text: "text-destructive", icon: "danger" as Tone };
       case "success":
-        return { root: "bg-success/12 border-success/25", text: "text-success", icon: "success" as Tone };
+        return { root: "bg-success/10", text: "text-success", icon: "success" as Tone };
       case "warning":
-        return { root: "bg-warning/12 border-warning/25", text: "text-warning", icon: "warning" as Tone };
+        return { root: "bg-warning/10", text: "text-warning", icon: "warning" as Tone };
       case "overlay":
-        return { root: "bg-scrim/75 border-transparent", text: "text-on-media", icon: "onMedia" as Tone };
+        return { root: "bg-scrim/75", text: "text-on-media", icon: "onMedia" as Tone };
       default:
-        return { root: "bg-secondary/80 border-border/70", text: "text-muted-foreground", icon: "muted" as Tone };
+        return { root: "bg-secondary", text: "text-muted-foreground", icon: "muted" as Tone };
     }
   };
   return (
-    <View class={cx("flex-row items-center gap-1 px-2 py-0.5 border rounded-full", RADIUS.pill, style().root, props.class)}>
+    <View class={cx("flex-row items-center gap-1 px-1.5 py-0.5", RADIUS.tag, style().root, props.class)}>
       <If when={props.icon}>
         <Icon name={props.icon as IconName} size={isTouch() ? 12 : 11} tone={style().icon} />
       </If>
       <If when={props.label}>
-        <Text class={cx("font-semibold", pick("text-[11px]", "text-xs"), style().text)}>{props.label}</Text>
+        <Text class={cx("font-medium", pick("text-[11px]", "text-xs"), style().text)}>{props.label}</Text>
       </If>
       <If when={props.children}>{props.children}</If>
     </View>

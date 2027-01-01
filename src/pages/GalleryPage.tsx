@@ -159,7 +159,7 @@ export function GalleryPage() {
               <Badge tone="success" icon="circle-check" label="成功" />
               <Badge tone="warning" icon="lock" label="提醒" />
               <Badge tone="danger" icon="circle-alert" label="错误" />
-              <View class="px-3 py-2 bg-scrim rounded-full">
+              <View class="px-3 py-2 bg-scrim rounded-[8px]">
                 <Badge tone="overlay" icon="zoom-in" label="叠加在媒体上" />
               </View>
             </View>

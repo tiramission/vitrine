@@ -13,7 +13,7 @@ import {
   retryUpdate,
   updateState,
 } from "../update";
-import { Badge, Banner, ProgressBar, Spinner } from "../ui/Feedback";
+import { Banner, ProgressBar, Spinner } from "../ui/Feedback";
 import { Button } from "../ui/Button";
 import { Icon } from "../ui/Icon";
 import { cx } from "../ui/tokens";
@@ -40,12 +40,12 @@ function subtitle(phase: string, hasUpdate: boolean): string {
   }
 }
 
-function statusTone(phase: string): "neutral" | "success" | "danger" | "warning" {
-  if (phase === "latest") return "success";
-  if (phase === "available" || phase === "downloading" || phase === "ready") return "neutral";
-  if (phase === "error") return "danger";
-  if (phase === "checking" || phase === "installing") return "warning";
-  return "neutral";
+function statusTextClass(phase: string): string {
+  if (phase === "latest") return "text-success";
+  if (phase === "error") return "text-destructive";
+  if (phase === "checking" || phase === "installing") return "text-warning";
+  if (phase === "available" || phase === "downloading" || phase === "ready") return "text-foreground";
+  return "text-muted-foreground";
 }
 
 function statusLabel(phase: string, hasUpdate: boolean): string {
@@ -73,7 +73,7 @@ function statusLabel(phase: string, hasUpdate: boolean): string {
 export function UpdateNotes(props: { notes?: string | null }) {
   const raw = () => (props.notes ?? "").trim();
   return (
-    <View class="gap-1.5 px-3 py-2.5 border border-border bg-card rounded-[10px]" testID="update-notes">
+    <View class="gap-1.5 pt-2.5 border-t border-border" testID="update-notes">
       <Text class={cx("font-medium text-muted-foreground", pick("text-[11px]", "text-xs"))}>更新说明</Text>
       {() => {
         const md = raw();
@@ -129,20 +129,14 @@ export function UpdatePanel() {
   };
 
   return (
-    <View class="gap-3 p-3.5 border border-border bg-muted rounded-[10px]" testID="update-panel">
-      <View class="flex-row items-center gap-2.5">
-        <View class="size-8 items-center justify-center shrink-0">
-          <If when={phase() === "checking"}>
-            <Spinner size={16} tone="muted" />
-          </If>
-          <If when={phase() !== "checking"}>
-            <Icon name="refresh-cw" size={16} tone="muted" />
-          </If>
-        </View>
+    <View class="gap-2.5 pt-2.5 border-t border-border" testID="update-panel">
+      <View class="flex-row items-center gap-3">
         <View class="flex-1 gap-1">
           <View class="flex-row items-center gap-2 flex-wrap">
             <Text class="text-sm font-semibold text-foreground">应用更新</Text>
-            <Badge tone={statusTone(phase())} label={statusLabel(phase(), !!update())} />
+            <Text class={cx("text-xs font-medium", statusTextClass(phase()))}>
+              {statusLabel(phase(), !!update())}
+            </Text>
           </View>
           <Text class={cx("text-muted-foreground", pick("text-[11px]", "text-xs"))} style={{ lineHeight: isTouch() ? 18 : 16 }}>
             {subtitle(phase(), !!update())}
@@ -151,7 +145,7 @@ export function UpdatePanel() {
         <If when={showTopCheck()}>
           <Button
             label={checkLabel()}
-            variant="outline"
+            variant="ghost"
             size="sm"
             icon="refresh-cw"
             loading={phase() === "checking"}
@@ -178,9 +172,9 @@ export function UpdatePanel() {
         // ---- 检查中 ----
         if (s.phase === "checking") {
           return (
-            <View class="flex-row items-center gap-2 px-3 py-3 border border-border bg-card rounded-[10px]" testID="update-checking">
-              <Spinner size={16} tone="primary" />
-              <Text class={cx("text-foreground", pick("text-xs", "text-[13px]"))}>正在检查最新版本…</Text>
+            <View class="flex-row items-center gap-2 py-1" testID="update-checking">
+              <Spinner size={14} tone="primary" />
+              <Text class={cx("text-muted-foreground", pick("text-xs", "text-[13px]"))}>正在检查最新版本…</Text>
             </View>
           );
         }
@@ -201,7 +195,10 @@ export function UpdatePanel() {
             <View class="gap-3" testID="update-available">
               <View class="flex-row items-center gap-2 flex-wrap">
                 <Text class="text-sm font-semibold text-foreground">{`发现新版本 v${u.version}`}</Text>
-                <Badge tone="neutral" label="已签名" icon="shield-check" />
+                <View class="flex-row items-center gap-1">
+                  <Icon name="shield-check" size={12} tone="muted" />
+                  <Text class="text-[11px] text-muted-foreground">已签名</Text>
+                </View>
               </View>
               <UpdateNotes notes={u.notes} />
               <View class="flex-row items-center gap-2 flex-wrap">
@@ -240,7 +237,7 @@ export function UpdatePanel() {
             return `正在下载 v${u.version}… 已下载 ${got}`;
           };
           return (
-            <View class="gap-2.5 px-3 py-3 border border-border bg-card rounded-[10px]" testID="update-downloading">
+            <View class="gap-2.5 py-1" testID="update-downloading">
               <View class="flex-row items-center gap-2">
                 <Spinner size={15} tone="primary" />
                 <Text class={cx("flex-1 text-foreground", pick("text-xs", "text-[13px]"))} style={{ fontVariant: ["tabular-nums"] }}>
@@ -293,9 +290,9 @@ export function UpdatePanel() {
         // ---- 安装中 ----
         if (s.phase === "installing" && u) {
           return (
-            <View class="flex-row items-center gap-2 px-3 py-3 border border-border bg-card rounded-[10px]" testID="update-installing">
-              <Spinner size={16} tone="primary" />
-              <Text class="flex-1 text-xs text-foreground" style={{ lineHeight: 18 }}>
+            <View class="flex-row items-center gap-2 py-1" testID="update-installing">
+              <Spinner size={15} tone="primary" />
+              <Text class="flex-1 text-xs text-muted-foreground" style={{ lineHeight: 18 }}>
                 {isDesktop() ? `正在安装 v${u.version}，应用即将重启…` : `正在准备安装 v${u.version}…`}
               </Text>
             </View>

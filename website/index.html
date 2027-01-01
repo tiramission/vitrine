@@ -388,14 +388,14 @@
           <p class="lede">Vitrine（橱窗）是一个<strong>不内置任何站点</strong>的自定义站点画廊。所有来源都以 <code>.wasm</code> 插件的形式由你安装：看图、看视频、下载图集。你的画廊，只摆你选择的内容。</p>
           <div class="cta-row">
             <a class="btn btn-primary" href="#download">
-              下载 v0.5.0
+              下载 v0.5.1
               <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
             </a>
             <a class="btn btn-outline" href="https://github.com/tiramission/vitrine/blob/main/docs/plugin-spec.md">阅读插件规范</a>
             <a class="btn btn-ghost" href="#gallery">先看看界面</a>
           </div>
           <div class="hero-meta">
-            <span><i class="dot"></i> v0.5.0 已发布 · 纸墨 Atelier</span>
+            <span><i class="dot"></i> v0.5.1 已发布 · 去胶囊化与顶栏融合</span>
             <span>Windows 10 1809+ x64</span>
             <span>Android 8.0+（arm64-v8a）</span>
             <span>MIT 开源 · 无遥测</span>
@@ -409,7 +409,7 @@
               <b>Vitrine</b>
               <span class="sep"></span>
               <span>浏览 · 示例画廊</span>
-              <span class="right">本地画廊 · v0.5.0</span>
+              <span class="right">本地画廊 · v0.5.1</span>
             </div>
             <img class="shot" src="assets/screenshots/atelier/desktop-browse-light.png" alt="Vitrine 纸墨 Atelier 桌面浏览页截图：顶部导航、单条工具栏与干净的作品网格" width="2040" height="1350">
           </div>
@@ -472,7 +472,7 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
             </div>
             <h3>像样的画廊体验</h3>
-            <p>v0.5.0「纸墨 Atelier」以专业设计视角重做两端界面：暖中性纸面、单一墨色主操作、低饱和铜色仅作提醒，去掉 Bento、渐变、装饰阴影与大圆角胶囊叠层。浏览页首屏直接是单条工具栏与作品网格（无 Dashboard 装饰），来源与筛选收进弹层，来源再多也不淹没画廊；作品卡为无阴影细边框白卡，桌面 5 列、紧凑 2–4 列，游标分页自动加载并去重、320ms 防抖搜索与竞态保护、从详情返回保留滚动位置。详情页为文章式阅读并把图集下载区前置；查看器改为暗色透明头部与半透明缩放浮条，支持适应窗口、1:1、键盘切换与 Esc，移动端由原生 pinch 连续驱动双指缩放、双击放大与切图尺寸缓存；内嵌视频播放器在 Android 上默认远端直连（原生 MediaPlayer 处理重定向 / HLS），失败自动回退本地缓存，错误可重试或交给浏览器打开；密码帖输入错误会保留输入并给出明确提示。</p>
+            <p>v0.5.0「纸墨 Atelier」以专业设计视角重做两端界面：暖中性纸面、单一墨色主操作、低饱和铜色仅作提醒，去掉 Bento、渐变与装饰阴影；v0.5.1 继续去胶囊化——信息标签、状态、版本与计数改为 4px 小圆角扁平标签或纯文本，移动端设置页改为扁平分组 + 分隔线，桌面删除独立标题栏并与顶栏融合为单个 48px TitleBar。浏览页首屏直接是单条工具栏与作品网格（无 Dashboard 装饰），来源与筛选收进弹层，来源再多也不淹没画廊；作品卡为无阴影细边框白卡，桌面 5 列、紧凑 2–4 列，游标分页自动加载并去重、320ms 防抖搜索与竞态保护、从详情返回保留滚动位置。详情页为文章式阅读并把图集下载区前置；查看器改为暗色透明头部与小圆角半透明缩放浮条，支持适应窗口、1:1、键盘切换与 Esc，移动端由原生 pinch 连续驱动双指缩放、双击放大与切图尺寸缓存；内嵌视频播放器在 Android 上默认远端直连（原生 MediaPlayer 处理重定向 / HLS），失败自动回退本地缓存，错误可重试或交给浏览器打开；密码帖输入错误会保留输入并给出明确提示。</p>
           </article>
 
           <article class="cell half reveal">
@@ -489,7 +489,7 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg>
             </div>
             <h3>手机上同样完整</h3>
-            <p>同一套 TSX 代码适配 Android 紧凑布局：品牌头 + 搜索框 + 来源 / 筛选 / 结果数工具条，配贴底全宽四项导航（浏览 / 来源 / 下载 / 设置，v0.5.0 取代浮动胶囊 Dock），筛选为 18px 顶部圆角底部弹层；安全区避让、触控目标 44–52dp；下载按钮全宽；查看器顶部为暗色透明头部、底部为半透明缩放浮条，支持连续双指捏合缩放、双击放大、放大后拖动与左右滑动切换；系统返回键依次关闭查看器、解锁框、筛选弹层，再退回详情或其他页面。v0.5.0 修复 Android 视频播放链路并增加浏览器打开兜底；当前截图来自真实后端的 390×844 紧凑布局渲染，Android 真机待验证。</p>
+            <p>同一套 TSX 代码适配 Android 紧凑布局：品牌头 + 搜索框 + 来源 / 筛选 / 结果数工具条，配贴底全宽四项导航（浏览 / 来源 / 下载 / 设置，v0.5.0 取代浮动胶囊 Dock），筛选为 18px 顶部圆角底部弹层；安全区避让、触控目标 44–52dp；下载按钮全宽；v0.5.1 设置页改为扁平分组 + 分隔线，运行诊断纯文本 + 图标、版本单行、次要操作与外链统一 ghost，标签与计数全部去胶囊化；查看器顶部为暗色透明头部、底部为小圆角半透明缩放浮条，支持连续双指捏合缩放、双击放大、放大后拖动与左右滑动切换；系统返回键依次关闭查看器、解锁框、筛选弹层，再退回详情或其他页面。v0.5.0 修复 Android 视频播放链路并增加浏览器打开兜底；当前截图来自真实后端的 390×844 紧凑布局渲染，Android 真机待验证。</p>
           </article>
 
           <article class="cell half reveal">
@@ -510,7 +510,7 @@
           <div class="section-head reveal">
             <span class="eyebrow">界面巡礼</span>
             <h2>纸墨为底，内容为先。</h2>
-            <p>v0.5.0「纸墨 Atelier」：暖中性纸面或深夜墨色作底，单一墨色承担主操作，低饱和铜色只留给警告与小强调；去掉 Prism 的复杂装饰，让作品本身成为主角。以下截图为 v0.5.0 真实应用后端与示例插件渲染，点击任意截图可放大查看。</p>
+            <p>v0.5.1「去胶囊化与顶栏融合」：暖中性纸面或深夜墨色作底，单一墨色承担主操作，低饱和铜色只留给警告与小强调；全局移除胶囊标签，改用 4px 小圆角扁平标签或纯文本，桌面把标题栏与顶栏融合为单个 48px TitleBar。以下截图为 v0.5.1 真实应用后端与示例插件渲染，点击任意截图可放大查看。</p>
           </div>
           <div class="filters" role="group" aria-label="按主题筛选截图">
             <button type="button" data-filter="all" aria-pressed="true">全部</button>
@@ -520,27 +520,27 @@
         </div>
 
         <div class="shots" id="shots">
-          <figure class="shot-card" data-theme="light" data-title="浏览 · 首屏即画廊" data-note="浅色 · 桌面 1360×900 · v0.5.0" data-src="assets/screenshots/atelier/desktop-browse-light.png" tabindex="0" role="button" aria-label="放大查看：浏览 · 首屏即画廊">
+          <figure class="shot-card" data-theme="light" data-title="浏览 · 首屏即画廊" data-note="浅色 · 桌面 1360×900 · v0.5.1" data-src="assets/screenshots/atelier/desktop-browse-light.png" tabindex="0" role="button" aria-label="放大查看：浏览 · 首屏即画廊">
             <div class="img-wrap"><img src="assets/screenshots/atelier/desktop-browse-light.png" alt="浏览页浅色主题：顶部导航、单条工具栏与干净的五列作品网格" loading="lazy"></div>
             <figcaption><strong>浏览 · 首屏即画廊</strong><span>浅色</span></figcaption>
           </figure>
-          <figure class="shot-card" data-theme="dark" data-title="浏览 · 深色" data-note="深色 · 桌面 1360×900 · v0.5.0" data-src="assets/screenshots/atelier/desktop-browse-dark.png" tabindex="0" role="button" aria-label="放大查看：浏览 · 深色">
+          <figure class="shot-card" data-theme="dark" data-title="浏览 · 深色" data-note="深色 · 桌面 1360×900 · v0.5.1" data-src="assets/screenshots/atelier/desktop-browse-dark.png" tabindex="0" role="button" aria-label="放大查看：浏览 · 深色">
             <div class="img-wrap"><img src="assets/screenshots/atelier/desktop-browse-dark.png" alt="浏览页深色主题：深夜墨色纸面与干净作品网格" loading="lazy"></div>
             <figcaption><strong>浏览 · 深色</strong><span>深色</span></figcaption>
           </figure>
-          <figure class="shot-card" data-theme="light" data-title="来源 · 单列安静列表" data-note="浅色 · 桌面 1360×900 · v0.5.0" data-src="assets/screenshots/atelier/desktop-plugins-light.png" tabindex="0" role="button" aria-label="放大查看：来源 · 单列安静列表">
+          <figure class="shot-card" data-theme="light" data-title="来源 · 单列安静列表" data-note="浅色 · 桌面 1360×900 · v0.5.1" data-src="assets/screenshots/atelier/desktop-plugins-light.png" tabindex="0" role="button" aria-label="放大查看：来源 · 单列安静列表">
             <div class="img-wrap"><img src="assets/screenshots/atelier/desktop-plugins-light.png" alt="来源页浅色主题：单列插件卡与虚线添加来源入口" loading="lazy"></div>
             <figcaption><strong>来源 · 单列安静列表</strong><span>浅色</span></figcaption>
           </figure>
-          <figure class="shot-card" data-theme="dark" data-title="设置 · 深色" data-note="深色 · 桌面 1360×900 · v0.5.0" data-src="assets/screenshots/atelier/desktop-settings-dark.png" tabindex="0" role="button" aria-label="放大查看：设置 · 深色">
+          <figure class="shot-card" data-theme="dark" data-title="设置 · 深色" data-note="深色 · 桌面 1360×900 · v0.5.1" data-src="assets/screenshots/atelier/desktop-settings-dark.png" tabindex="0" role="button" aria-label="放大查看：设置 · 深色">
             <div class="img-wrap"><img src="assets/screenshots/atelier/desktop-settings-dark.png" alt="设置页深色主题：安静分组与中性控件" loading="lazy"></div>
             <figcaption><strong>设置 · 深色</strong><span>深色</span></figcaption>
           </figure>
-          <figure class="shot-card" data-theme="light" data-title="详情 · 文章式阅读" data-note="浅色 · 桌面 1360×900 · v0.5.0" data-src="assets/screenshots/atelier/desktop-detail-light.png" tabindex="0" role="button" aria-label="放大查看：详情 · 文章式阅读">
+          <figure class="shot-card" data-theme="light" data-title="详情 · 文章式阅读" data-note="浅色 · 桌面 1360×900 · v0.5.1" data-src="assets/screenshots/atelier/desktop-detail-light.png" tabindex="0" role="button" aria-label="放大查看：详情 · 文章式阅读">
             <div class="img-wrap"><img src="assets/screenshots/atelier/desktop-detail-light.png" alt="图集详情页浅色主题：文章式排版、下载区前置与中性标签" loading="lazy"></div>
             <figcaption><strong>详情 · 文章式阅读</strong><span>浅色</span></figcaption>
           </figure>
-          <figure class="shot-card" data-theme="light" data-title="视频详情 · 克制播放器" data-note="浅色 · 桌面 1360×900 · v0.5.0" data-src="assets/screenshots/atelier/desktop-video-light.png" tabindex="0" role="button" aria-label="放大查看：视频详情 · 克制播放器">
+          <figure class="shot-card" data-theme="light" data-title="视频详情 · 克制播放器" data-note="浅色 · 桌面 1360×900 · v0.5.1" data-src="assets/screenshots/atelier/desktop-video-light.png" tabindex="0" role="button" aria-label="放大查看：视频详情 · 克制播放器">
             <div class="img-wrap"><img src="assets/screenshots/atelier/desktop-video-light.png" alt="视频详情页：16:9 视频卡与克制的暗色播放器" loading="lazy"></div>
             <figcaption><strong>视频详情 · 克制播放器</strong><span>浅色</span></figcaption>
           </figure>
@@ -548,36 +548,36 @@
             <div class="img-wrap"><img src="assets/screenshots/atelier/desktop-viewer-light.png" alt="图片查看器：暗色背景、透明头部与半透明缩放浮条" loading="lazy"></div>
             <figcaption><strong>查看器 · 暗房与半透明缩放浮条</strong><span>浅色</span></figcaption>
           </figure>
-          <figure class="shot-card" data-theme="light" data-title="筛选弹层 · 条件再多也不淹没画廊" data-note="浅色 · 桌面 1360×900 · v0.5.0" data-src="assets/screenshots/atelier/desktop-filter-light.png" tabindex="0" role="button" aria-label="放大查看：筛选弹层">
+          <figure class="shot-card" data-theme="light" data-title="筛选弹层 · 条件再多也不淹没画廊" data-note="浅色 · 桌面 1360×900 · v0.5.1" data-src="assets/screenshots/atelier/desktop-filter-light.png" tabindex="0" role="button" aria-label="放大查看：筛选弹层">
             <div class="img-wrap"><img src="assets/screenshots/atelier/desktop-filter-light.png" alt="筛选弹层：来源、分类与标签在弹层内选择" loading="lazy"></div>
             <figcaption><strong>筛选弹层</strong><span>浅色</span></figcaption>
           </figure>
-          <figure class="shot-card" data-theme="light" data-title="设置 · 安静分组" data-note="浅色 · 1360×900 · v0.5.0" data-src="assets/screenshots/atelier/desktop-settings-light.png" tabindex="0" role="button" aria-label="放大查看：设置 · 安静分组">
+          <figure class="shot-card" data-theme="light" data-title="设置 · 安静分组" data-note="浅色 · 1360×900 · v0.5.1" data-src="assets/screenshots/atelier/desktop-settings-light.png" tabindex="0" role="button" aria-label="放大查看：设置 · 安静分组">
             <div class="img-wrap"><img src="assets/screenshots/atelier/desktop-settings-light.png" alt="设置页浅色主题：下载、网络、外观、缓存与关于更新分组" loading="lazy"></div>
             <figcaption><strong>设置 · 安静分组</strong><span>浅色</span></figcaption>
           </figure>
-          <figure class="shot-card" data-theme="light" data-title="下载中心 · 汇总文本与中性任务卡" data-note="浅色 · 桌面 1360×900 · v0.5.0" data-src="assets/screenshots/atelier/desktop-downloads-light.png" tabindex="0" role="button" aria-label="放大查看：下载中心 · 汇总文本与中性任务卡">
+          <figure class="shot-card" data-theme="light" data-title="下载中心 · 汇总文本与中性任务卡" data-note="浅色 · 桌面 1360×900 · v0.5.1" data-src="assets/screenshots/atelier/desktop-downloads-light.png" tabindex="0" role="button" aria-label="放大查看：下载中心 · 汇总文本与中性任务卡">
             <div class="img-wrap"><img src="assets/screenshots/atelier/desktop-downloads-light.png" alt="下载中心浅色主题：无彩色统计磁贴，空态中性安静" loading="lazy"></div>
             <figcaption><strong>下载中心</strong><span>浅色</span></figcaption>
           </figure>
-          <figure class="shot-card portrait" data-theme="light" data-title="紧凑浏览 · 贴底四项导航" data-note="390×844 · 紧凑布局（浅色）· v0.5.0" data-src="assets/screenshots/atelier/mobile-browse-light.png" tabindex="0" role="button" aria-label="放大查看：紧凑浏览 · 贴底四项导航">
+          <figure class="shot-card portrait" data-theme="light" data-title="紧凑浏览 · 贴底四项导航" data-note="390×844 · 紧凑布局（浅色）· v0.5.1" data-src="assets/screenshots/atelier/mobile-browse-light.png" tabindex="0" role="button" aria-label="放大查看：紧凑浏览 · 贴底四项导航">
             <div class="img-wrap"><img src="assets/screenshots/atelier/mobile-browse-light.png" alt="紧凑布局浏览页：品牌头、搜索框、工具条、两列作品卡与贴底四项导航" loading="lazy"></div>
             <figcaption><strong>紧凑浏览 · 贴底四项导航</strong><span>浅色</span></figcaption>
           </figure>
-          <figure class="shot-card portrait" data-theme="light" data-title="紧凑筛选 · 底部弹层" data-note="390×844 · 紧凑布局（浅色）· v0.5.0" data-src="assets/screenshots/atelier/mobile-filter-light.png" tabindex="0" role="button" aria-label="放大查看：紧凑筛选 · 底部弹层">
+          <figure class="shot-card portrait" data-theme="light" data-title="紧凑筛选 · 底部弹层" data-note="390×844 · 紧凑布局（浅色）· v0.5.1" data-src="assets/screenshots/atelier/mobile-filter-light.png" tabindex="0" role="button" aria-label="放大查看：紧凑筛选 · 底部弹层">
             <div class="img-wrap"><img src="assets/screenshots/atelier/mobile-filter-light.png" alt="紧凑布局筛选底部弹层：来源、分类与标签" loading="lazy"></div>
             <figcaption><strong>紧凑筛选 · 底部弹层</strong><span>浅色</span></figcaption>
           </figure>
-          <figure class="shot-card portrait" data-theme="light" data-title="紧凑来源 · 单列插件卡" data-note="390×844 · 紧凑布局（浅色）· v0.5.0" data-src="assets/screenshots/atelier/mobile-plugins-light.png" tabindex="0" role="button" aria-label="放大查看：紧凑来源 · 单列插件卡">
+          <figure class="shot-card portrait" data-theme="light" data-title="紧凑来源 · 单列插件卡" data-note="390×844 · 紧凑布局（浅色）· v0.5.1" data-src="assets/screenshots/atelier/mobile-plugins-light.png" tabindex="0" role="button" aria-label="放大查看：紧凑来源 · 单列插件卡">
             <div class="img-wrap"><img src="assets/screenshots/atelier/mobile-plugins-light.png" alt="紧凑布局来源页：单列插件卡与虚线添加来源入口" loading="lazy"></div>
             <figcaption><strong>紧凑来源 · 单列插件卡</strong><span>浅色</span></figcaption>
           </figure>
-          <figure class="shot-card portrait" data-theme="light" data-title="紧凑详情 · 下载按钮全宽" data-note="390×844 · 紧凑布局（浅色）· v0.5.0" data-src="assets/screenshots/atelier/mobile-detail-light.png" tabindex="0" role="button" aria-label="放大查看：紧凑详情 · 下载按钮全宽">
+          <figure class="shot-card portrait" data-theme="light" data-title="紧凑详情 · 下载按钮全宽" data-note="390×844 · 紧凑布局（浅色）· v0.5.1" data-src="assets/screenshots/atelier/mobile-detail-light.png" tabindex="0" role="button" aria-label="放大查看：紧凑详情 · 下载按钮全宽">
             <div class="img-wrap"><img src="assets/screenshots/atelier/mobile-detail-light.png" alt="紧凑布局详情页：文章式标题、下载区前置与全宽下载按钮" loading="lazy"></div>
             <figcaption><strong>紧凑详情 · 下载按钮全宽</strong><span>浅色</span></figcaption>
           </figure>
         </div>
-        <p class="gallery-note">以上 14 张截图均由真实 Windows 宿主 + 真实应用后端与示例插件 fixture-site 渲染：桌面 1360×900（浅 / 深色），紧凑布局 390×844 浅色（Windows 宿主渲染，含仅桌面宿主出现的自绘标题栏）。纸墨 Atelier 随 v0.5.0 发布（Issue #22–#28）；Android 真机尚未验证。</p>
+        <p class="gallery-note">以上截图均由真实 Windows 宿主 + 真实应用后端与示例插件 fixture-site 渲染：桌面 1360×900（浅 / 深色），紧凑布局 390×844 浅色（Windows 宿主渲染，含仅桌面宿主出现的自绘标题栏）。纸墨 Atelier 随 v0.5.0 发布，v0.5.1（Issue #30）完成去胶囊化与桌面顶栏融合；Android 真机尚未验证。</p>
       </div>
     </section>
 
@@ -585,7 +585,7 @@
     <section class="section" id="download">
       <div class="wrap">
         <div class="section-head reveal">
-          <span class="eyebrow">下载 Vitrine v0.5.0</span>
+          <span class="eyebrow">下载 Vitrine v0.5.1</span>
           <h2>选一个平台，开始布置你的橱窗。</h2>
           <p>所有安装包都发布在 GitHub Releases。Windows 与 Android 共用同一份代码与同一套插件。</p>
         </div>
@@ -623,7 +623,7 @@
                 <h3>Android <small>arm64-v8a · Android 8.0+（API 26）</small></h3>
               </div>
             </div>
-            <p>手机上的完整画廊：同一套 TSX 紧凑布局、贴底全宽四项导航、底部圆角筛选弹层、安全区避让、连续触控手势灯箱、下载中心任务管理与系统文件选择器安装插件。v0.5.0 重做纸墨 Atelier 界面并修复 Android 视频播放链路：HTTP(S) 视频默认远端直连（原生 MediaPlayer 处理重定向 / HLS），失败自动回退 <code>content://</code> 缓存再退回 <code>file://</code>，错误层提供重试与浏览器打开；宿主侧拒绝把 HLS / DASH 当普通文件缓存并按文件头识别真实类型，尚待 Android 真机验证。</p>
+            <p>手机上的完整画廊：同一套 TSX 紧凑布局、贴底全宽四项导航、底部圆角筛选弹层、安全区避让、连续触控手势灯箱、下载中心任务管理与系统文件选择器安装插件。v0.5.0 重做纸墨 Atelier 界面并修复 Android 视频播放链路：HTTP(S) 视频默认远端直连（原生 MediaPlayer 处理重定向 / HLS），失败自动回退 <code>content://</code> 缓存再退回 <code>file://</code>，错误层提供重试与浏览器打开；宿主侧拒绝把 HLS / DASH 当普通文件缓存并按文件头识别真实类型，v0.5.1 继续优化移动端设置页与标签视觉，尚待 Android 真机验证。</p>
             <div class="dl-actions">
               <a class="btn btn-primary" href="https://github.com/tiramission/vitrine/releases/latest" data-asset-suffix="-android-aarch64.apk">
                 下载 APK <span style="font-weight:500;opacity:.75">arm64-v8a</span>

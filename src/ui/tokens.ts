@@ -46,12 +46,12 @@ export const TONE_TOKEN: Record<Tone, ColorToken> = {
   onMedia: "on-media",
 };
 
-/** 圆角令牌：控件 10px，卡片 14px，弹层 18px，胶囊 999px（仅用于状态标签与计数）。 */
+/** 圆角令牌：控件 10px，卡片 14px，弹层 18px，小标签 4px（不使用胶囊形）。 */
 export const RADIUS = {
   control: "rounded-(--radius)",
   card: "rounded-(--radius-card)",
   sheet: "rounded-(--radius-sheet)",
-  pill: "rounded-(--radius-pill)",
+  tag: "rounded-[4px]",
 } as const;
 
 /** 键盘焦点环（focus-visible）。 */
@@ -61,8 +61,8 @@ export const FOCUS_RING =
 /** 网格卡片封面比例（宽 / 高）。 */
 export const COVER_ASPECT = 1.4;
 
-/** 桌面顶栏高度（点）。 */
-export const TOP_NAV_HEIGHT = 52;
+/** 桌面合并顶栏高度（点，同时作为自绘 TitleBar 高度）。 */
+export const TOP_NAV_HEIGHT = 48;
 
 /** 移动端底部导航高度（点，不含安全区）。 */
 export const DOCK_HEIGHT = 56;

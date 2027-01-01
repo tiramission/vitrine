@@ -1,12 +1,11 @@
 // Vitrine 应用入口（纸墨 Atelier）：
-// 桌面端：自绘标题栏 + 单行顶栏（品牌 / 文字 Tab / 搜索框 / 动作 / 添加来源），主区由各页面组成；
-// 紧凑布局：无侧栏，标准贴底导航（浏览 / 来源 / 下载 / 设置）；筛选在浏览页工具条内。
+// 桌面端：单个自绘 TitleBar 融合标题栏与导航（品牌 / 路由上下文 / 文字 Tab / 搜索框 / 动作 / 添加来源）；
+// 紧凑布局：标准贴底导航（浏览 / 来源 / 下载 / 设置）；筛选在浏览页工具条内。
 // 浏览页常驻底层，详情 / 下载 / 插件 / 设置 / 组件总览为覆盖层；灯箱、解锁框、toast 挂在根容器下。
 import { effect, mount, Text, View } from "nsh";
 import { BackHandler } from "nsh/mobile";
 import { ToastHost } from "./src/ui/Toast";
 import { ErrorState, Spinner } from "./src/ui/Feedback";
-import { AppTitleBar } from "./src/components/AppTitleBar";
 import { MobileDock, TopNav } from "./src/components/AppNav";
 import { BrowsePage } from "./src/pages/BrowsePage";
 import { DetailPage } from "./src/pages/DetailPage";
@@ -32,7 +31,6 @@ import {
 } from "./src/store";
 import { errorText } from "./src/format";
 import { isCompact, isDesktop } from "./src/ui/responsive";
-
 function App() {
   // 启动：读取设置并应用主题、加载站点与插件、启动下载轮询。
   effect(() => {
@@ -73,11 +71,8 @@ function App() {
 
   return (
     <View class="flex-1 h-full w-full flex-col bg-background relative overflow-hidden" testID="app-root">
-      {/* 桌面端隐藏原生标题栏，改由 nsh/base TitleBar 自绘（支持拖拽、双击最大化并为系统窗口按钮留白）。 */}
+      {/* 桌面端隐藏原生标题栏，由融合的顶部 TitleBar 自绘（同时承担拖拽与系统窗口按钮避让）。 */}
       <If when={isDesktop()}>
-        <AppTitleBar />
-      </If>
-      <If when={!isCompact()}>
         <TopNav />
       </If>
       <View class="flex-1 w-full relative overflow-hidden" testID="app-body">

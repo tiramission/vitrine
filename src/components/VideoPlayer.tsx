@@ -349,7 +349,7 @@ export function VideoPlayer(props: {
               style={{ pointerEvents: "none" }}
               testID={`${tid()}-buffering`}
             >
-              <View class="flex-row items-center gap-2 px-3 h-9 rounded-full bg-viewer/80">
+              <View class="flex-row items-center gap-2 px-3 h-9 rounded-[8px] bg-viewer/80">
                 <Spinner size={14} tone="onMedia" />
                 <Text class="text-xs font-medium text-on-media">缓冲中…</Text>
               </View>
