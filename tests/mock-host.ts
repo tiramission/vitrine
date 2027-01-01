@@ -129,6 +129,9 @@ export interface MockState {
   tasks: DownloadTask[];
   taskSeq: number;
   openedTasks: string[];
+  pausedTasks: string[];
+  removedTasks: { id: string; deleteFile: boolean }[];
+  clearedFinishedCalls: number;
   settings: Settings;
   settingsSaves: Settings[];
   cacheTotalBytes: number;
@@ -204,6 +207,9 @@ export function makeState(options?: HostOptions): MockState {
     tasks: options?.tasks ?? [],
     taskSeq: (options?.tasks ?? []).length + 1,
     openedTasks: [],
+    pausedTasks: [],
+    removedTasks: [],
+    clearedFinishedCalls: 0,
     settings: { ...defaultSettings(), ...(options?.settings ?? {}) },
     settingsSaves: [],
     cacheTotalBytes: 8 * 1024 * 1024,
@@ -534,7 +540,7 @@ export function makeHost(options?: HostOptions): MockHost {
 
   const native: Record<string, {} | null | ((...args: any[]) => unknown)> = {
     // ---- 应用信息 ----
-    "AppInfo.version": () => "0.3.1",
+    "AppInfo.version": () => "0.4.0",
     "AppInfo.repoUrl": () => "https://github.com/tiramission/vitrine",
     "AppInfo.dataDir": () => "C:\\Users\\mock\\AppData\\Vitrine",
 
@@ -734,6 +740,34 @@ export function makeHost(options?: HostOptions): MockHost {
       if (t && t.status !== "done") t.status = "cancelled";
       return "";
     },
+    "Downloads.pause": (id: string) => {
+      const t = state.tasks.find((x) => x.id === id);
+      if (t && (t.status === "queued" || t.status === "running")) {
+        t.status = "paused";
+        t.error = null;
+        t.speedBps = 0;
+        state.pausedTasks.push(id);
+      }
+      return "";
+    },
+    "Downloads.remove": (id: string, deleteFile: boolean) => {
+      const idx = state.tasks.findIndex((x) => x.id === id);
+      state.removedTasks.push({ id, deleteFile });
+      if (idx < 0) return "record";
+      const t = state.tasks[idx]!;
+      if (deleteFile && t.status === "done" && t.filePath) {
+        state.tasks.splice(idx, 1);
+        return "file";
+      }
+      state.tasks.splice(idx, 1);
+      return deleteFile ? "missing" : "record";
+    },
+    "Downloads.clearFinished": () => {
+      state.clearedFinishedCalls += 1;
+      const before = state.tasks.length;
+      state.tasks = state.tasks.filter((t) => t.status === "queued" || t.status === "running");
+      return before - state.tasks.length;
+    },
     "Downloads.retry": (id: string) => {
       const t = state.tasks.find((x) => x.id === id);
       if (t) {
@@ -823,7 +857,7 @@ export function makeHost(options?: HostOptions): MockHost {
     installOnQuit: async () => {
       state.updateInstallOnQuitCalls += 1;
     },
-    shellInfo: () => ({ version: "0.3.1", build: 4, nshVersion: "0.12.0", packages: false }),
+    shellInfo: () => ({ version: "0.4.0", build: 5, nshVersion: "0.12.0", packages: false }),
   };
 
   return {

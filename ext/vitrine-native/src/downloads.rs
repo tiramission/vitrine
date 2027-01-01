@@ -43,7 +43,7 @@ pub struct DownloadTask {
     pub title: String,
     /// `single` | `album` | `external`
     pub kind: String,
-    /// `queued` | `running` | `done` | `failed` | `cancelled`
+    /// `queued` | `running` | `paused` | `done` | `failed` | `cancelled`
     pub status: String,
     /// 0–100.
     pub progress: f64,
@@ -83,6 +83,8 @@ struct TaskLive {
     bytes_total: AtomicU64,
     speed_bps: AtomicU64,
     cancel: AtomicBool,
+    /// Set when the user pauses instead of cancels, so the worker records `paused`.
+    paused: AtomicBool,
     /// Progress in basis points (0–10000); used when bytes alone cannot express progress
     /// (album downloads, unknown Content-Length).
     fraction_bp: AtomicU64,
@@ -528,7 +530,102 @@ impl DownloadManager {
         }
     }
 
-    /// Re-queues a failed or cancelled task.
+    /// Pauses a queued or running task. A paused task keeps its history entry and can be
+    /// resumed with `retry`; resuming restarts the transfer from the beginning (no HTTP Range
+    /// resume in this version).
+    pub fn pause(&self, id: &str) -> Result<(), String> {
+        let mut inner = lock(&self.inner);
+        let task = inner
+            .tasks
+            .iter_mut()
+            .find(|t| t.id == id)
+            .ok_or_else(|| "任务不存在".to_string())?;
+        match task.status.as_str() {
+            "queued" => {
+                task.status = "paused".into();
+                task.error = None;
+                task.speed_bps = 0;
+                task.updated_at_ms = now_ms();
+                drop(inner);
+                self.persist();
+                Ok(())
+            }
+            "running" => {
+                drop(inner);
+                let live = lock(&self.live);
+                if let Some(l) = live.get(id) {
+                    l.paused.store(true, Ordering::Relaxed);
+                    l.cancel.store(true, Ordering::Relaxed);
+                    Ok(())
+                } else {
+                    Err("任务未在运行中".into())
+                }
+            }
+            "paused" => Err("任务已暂停".into()),
+            _ => Err("任务已结束，无法暂停".into()),
+        }
+    }
+
+    /// Removes one finished task record. With `delete_file`, also deletes the saved file of a
+    /// completed task. Returns `"file"` (file deleted), `"missing"` (file already absent) or
+    /// `"record"` (record only), so the UI can word the confirmation.
+    pub fn remove(&self, id: &str, delete_file: bool) -> Result<String, String> {
+        let file_path = {
+            let inner = lock(&self.inner);
+            let task = inner
+                .tasks
+                .iter()
+                .find(|t| t.id == id)
+                .ok_or_else(|| "任务不存在".to_string())?;
+            if task.is_active() {
+                return Err("任务正在进行，请先暂停或取消".into());
+            }
+            task.file_path.clone()
+        };
+        let mut deleted = false;
+        if delete_file && let Some(path) = file_path.as_deref() {
+            let file = PathBuf::from(path);
+            if file.is_file() {
+                std::fs::remove_file(&file).map_err(|e| format!("删除文件失败：{e}"))?;
+                deleted = true;
+                if let Some(parent) = file.parent() {
+                    // Best effort: drop the now-empty post folder, keep anything else.
+                    let _ = std::fs::remove_dir(parent);
+                }
+            }
+        }
+        {
+            let mut inner = lock(&self.inner);
+            if let Some(pos) = inner.tasks.iter().position(|t| t.id == id) {
+                inner.tasks.remove(pos);
+            }
+        }
+        self.persist();
+        Ok(if !delete_file {
+            "record".into()
+        } else if deleted {
+            "file".into()
+        } else {
+            "missing".into()
+        })
+    }
+
+    /// Removes every finished task record (done / failed / cancelled / paused), keeping all
+    /// files on disk. Returns how many records were removed.
+    pub fn clear_finished(&self) -> u32 {
+        let removed = {
+            let mut inner = lock(&self.inner);
+            let before = inner.tasks.len();
+            inner.tasks.retain(|t| t.is_active());
+            (before - inner.tasks.len()) as u32
+        };
+        if removed > 0 {
+            self.persist();
+        }
+        removed
+    }
+
+    /// Re-queues a failed, cancelled or paused task.
     pub fn retry(&self, id: &str) -> Result<(), String> {
         let mut inner = lock(&self.inner);
         let task = inner
@@ -615,6 +712,7 @@ impl DownloadManager {
             Err(_) => Err(TaskFailure::fatal("下载线程异常终止")),
         };
 
+        let was_paused = live_arc.paused.load(Ordering::Relaxed);
         {
             let mut inner = lock(&self.inner);
             if let Some(task) = inner.tasks.iter_mut().find(|t| t.id == id) {
@@ -635,7 +733,24 @@ impl DownloadManager {
                         task.error = None;
                     }
                     Err(fail) => {
-                        if fail.cancelled {
+                        if fail.cancelled && was_paused {
+                            task.status = "paused".into();
+                            task.error = None;
+                            let done = live_arc.bytes_done.load(Ordering::Relaxed);
+                            let total = live_arc.bytes_total.load(Ordering::Relaxed);
+                            let bp = live_arc.fraction_bp.load(Ordering::Relaxed);
+                            task.bytes_done = done;
+                            if total > 0 {
+                                task.bytes_total = Some(total);
+                            }
+                            if bp > 0 {
+                                task.progress = (bp as f64 / 100.0).clamp(0.0, 99.5);
+                            } else if let Some(t) = task.bytes_total
+                                && t > 0
+                            {
+                                task.progress = ((done as f64 / t as f64) * 100.0).clamp(0.0, 99.5);
+                            }
+                        } else if fail.cancelled {
                             task.status = "cancelled".into();
                             task.error = Some(fail.message);
                         } else {
@@ -1272,5 +1387,67 @@ mod tests {
         // Persisted across reopen.
         let dm2 = DownloadManager::new(dir.path());
         assert_eq!(dm2.get("t1").unwrap().status, "failed");
+    }
+
+    #[test]
+    fn pause_remove_and_clear_finished_lifecycle() {
+        let dir = tempfile::tempdir().unwrap();
+        let dm = DownloadManager::new(dir.path());
+        let make_task = |id: &str, status: &str, path: Option<String>| DownloadTask {
+            id: id.into(),
+            plugin_id: "p".into(),
+            plugin_name: "P".into(),
+            post_id: None,
+            title: format!("{id}.zip"),
+            kind: "single".into(),
+            status: status.into(),
+            progress: 0.0,
+            bytes_done: 0,
+            bytes_total: None,
+            speed_bps: 0,
+            file_path: path,
+            error: None,
+            password: None,
+            created_at_ms: 1,
+            updated_at_ms: 1,
+            base_title: id.into(),
+            items: vec![],
+            external_kind: None,
+            needs_resolve: false,
+            make_zip: false,
+            filename_hint: None,
+            attempts: 0,
+        };
+        dm.push_task(make_task("q1", "queued", None));
+        dm.pause("q1").unwrap();
+        assert_eq!(dm.get("q1").unwrap().status, "paused");
+        assert!(!dm.get("q1").unwrap().is_active());
+        assert!(dm.remove("q1", false).unwrap().contains("record"));
+        assert!(dm.get("q1").is_none());
+
+        let file = dir.path().join("album.zip");
+        std::fs::write(&file, b"zip").unwrap();
+        dm.push_task(make_task(
+            "d1",
+            "done",
+            Some(file.to_string_lossy().to_string()),
+        ));
+        dm.push_task(make_task("f1", "failed", None));
+        dm.push_task(make_task("r1", "running", None));
+        assert_eq!(
+            dm.remove("r1", false).unwrap_err(),
+            "任务正在进行，请先暂停或取消"
+        );
+        let outcome = dm.remove("d1", true).unwrap();
+        assert_eq!(outcome, "file");
+        assert!(!file.exists());
+        assert!(dm.get("d1").is_none());
+
+        assert_eq!(dm.clear_finished(), 1);
+        assert!(dm.get("f1").is_none());
+        assert!(dm.get("r1").is_some());
+        // Active tasks are kept; failed/done records are removed and persisted.
+        let reopened = DownloadManager::new(dir.path());
+        assert!(reopened.get("f1").is_none());
     }
 }

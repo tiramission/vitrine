@@ -7,6 +7,7 @@ import {
   appRepoUrl,
   appVersion,
   cancelDownload,
+  clearFinishedDownloads,
   clearMediaCache,
   enqueueAlbum,
   enqueueExternal,
@@ -28,6 +29,8 @@ import {
   openDownloadDir,
   openDownloadInFolder,
   parseError,
+  pauseDownload,
+  removeDownload,
   retryDownload,
   setPluginEnabled,
   uninstallPlugin,
@@ -106,7 +109,7 @@ export function applyTheme(theme: string) {
 
 // 应用信息（版本 / 仓库 / 数据目录）：启动时向宿主读取一次，供侧栏与设置页展示。
 const appInfoSig = signal<{ version: string; repoUrl: string; dataDir: string }>({ version: "", repoUrl: "", dataDir: "" });
-export const appVersionLabel = () => appInfoSig().version || "0.3.1";
+export const appVersionLabel = () => appInfoSig().version || "0.4.0";
 export const appRepoUrlLabel = () => appInfoSig().repoUrl || "https://github.com/tiramission/vitrine";
 
 let initialized = false;
@@ -747,12 +750,54 @@ export async function cancelTask(id: string) {
   }
 }
 
+export async function pauseTask(id: string) {
+  try {
+    await pauseDownload(id);
+    toast.info("任务已暂停");
+    await afterDownloadChange();
+  } catch (e) {
+    toast.error("暂停失败：" + errorText(parseError(e)));
+  }
+}
+
 export async function retryTask(id: string) {
   try {
     await retryDownload(id);
     await afterDownloadChange();
   } catch (e) {
     toast.error("重试失败：" + errorText(parseError(e)));
+  }
+}
+
+/** 删除任务记录；`deleteFile` 为真时同时删除已完成任务保存的文件。 */
+export async function removeTask(id: string, deleteFile: boolean) {
+  try {
+    const outcome = await removeDownload(id, deleteFile);
+    if (!deleteFile) {
+      toast.info("任务记录已删除");
+    } else if (outcome === "file") {
+      toast.success("已删除文件并移除任务");
+    } else {
+      toast.info("文件已不存在，已移除任务");
+    }
+    await afterDownloadChange();
+  } catch (e) {
+    toast.error("删除失败：" + errorText(parseError(e)));
+  }
+}
+
+/** 清理已完成 / 失败 / 取消 / 暂停的任务记录（本地文件保留）。 */
+export async function clearFinishedTasks() {
+  try {
+    const count = await clearFinishedDownloads();
+    if (count > 0) {
+      toast.success(`已清理 ${count} 条记录（本地文件保留）`);
+    } else {
+      toast.info("没有可清理的任务记录");
+    }
+    await afterDownloadChange();
+  } catch (e) {
+    toast.error("清理失败：" + errorText(parseError(e)));
   }
 }
 

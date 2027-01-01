@@ -23,12 +23,12 @@ import { Button, IconButton } from "../ui/Button";
 import { Icon, type IconName } from "../ui/Icon";
 import { cx, FOCUS_RING, RADIUS } from "../ui/tokens";
 import { motionClass } from "../ui/motion";
-import { isCompact, pick, safeBottom, safeInsets, safeTop, screenWidth } from "../ui/responsive";
+import { isCompact, isPhone, isTouch, pick, safeBottom, safeInsets, safeTop, screenWidth } from "../ui/responsive";
 
 function SectionTitle(props: { title: string; hint?: string }) {
   return (
     <View class="flex-row items-end justify-between gap-3">
-      <Text class="text-[15px] font-semibold text-foreground">{props.title}</Text>
+      <Text class={cx("font-semibold text-foreground", pick("text-[15px]", "text-[16px]"))}>{props.title}</Text>
       <If when={props.hint && !isCompact()}>
         <Text class="text-[11px] text-muted-foreground" style={{ numberOfLines: 1 }}>
           {props.hint ?? ""}
@@ -52,36 +52,45 @@ function DownloadRow(props: {
   index: number;
 }) {
   const opt = () => props.option;
+  const meta = () =>
+    [opt().filename, opt().size != null ? formatBytes(opt().size ?? 0) : null, opt().url]
+      .filter((x) => !!x)
+      .join(" · ");
   return (
-    <Surface class="p-3 gap-2.5">
+    <Surface class="p-4 gap-3">
       <View class="flex-row items-center gap-3">
-        <View class={cx("size-9 items-center justify-center bg-muted shrink-0", RADIUS.control)}>
-          <Icon name={downloadIcon(opt().kind)} size={17} tone="brass" />
+        <View class={cx("items-center justify-center bg-muted shrink-0", isTouch() ? "size-11" : "size-9", RADIUS.control)}>
+          <Icon name={downloadIcon(opt().kind)} size={isTouch() ? 20 : 17} tone="brass" />
         </View>
-        <View class="flex-1 gap-0.5">
-          <Text class="text-sm font-medium text-foreground" style={{ numberOfLines: 1 }}>
+        <View class="flex-1 gap-1">
+          <Text class={cx("font-medium text-foreground", pick("text-sm", "text-[15px]"))} style={{ numberOfLines: 1 }}>
             {opt().label}
           </Text>
-          <Text class="text-[11px] text-muted-foreground" style={{ numberOfLines: 1 }}>
-            {[opt().filename, opt().size != null ? formatBytes(opt().size ?? 0) : null, opt().url]
-              .filter((x) => !!x)
-              .join(" · ")}
+          <Text
+            class={cx("text-muted-foreground", pick("text-[11px]", "text-xs"))}
+            style={{ numberOfLines: isCompact() ? 2 : 1, lineHeight: 17 }}
+          >
+            {meta()}
           </Text>
         </View>
-        <Button
-          label="下载"
-          size="sm"
-          variant="outline"
-          icon="download"
-          onPress={() => void queueExternal(props.pluginId, props.detail.summary, opt())}
-          accessibilityLabel={`下载 ${opt().label}`}
-          testID={`download-option-${props.index}`}
-        />
+        <If when={!isCompact()}>
+          <Button
+            label="下载"
+            size="sm"
+            variant="outline"
+            icon="download"
+            onPress={() => void queueExternal(props.pluginId, props.detail.summary, opt())}
+            accessibilityLabel={`下载 ${opt().label}`}
+            testID={`download-option-${props.index}`}
+          />
+        </If>
       </View>
       <If when={opt().password}>
-        <View class={isCompact() ? "flex-row items-center gap-1.5 flex-wrap pl-0" : "flex-row items-center gap-1.5 pl-12"}>
-          <Icon name="key-round" size={13} tone="brass" />
-          <Text class="text-xs text-brass font-medium">{`解压密码：${opt().password ?? ""}`}</Text>
+        <View class={cx("flex-row items-center gap-1.5 flex-wrap", isCompact() ? "rounded-(--radius) bg-brass/8 border border-brass/25 px-3 py-1" : "pl-12")}>
+          <Icon name="key-round" size={isTouch() ? 15 : 13} tone="brass" />
+          <Text class={cx("flex-1 text-brass font-medium", pick("text-xs", "text-[13px]"))} style={{ lineHeight: 20 }}>
+            {`解压密码：${opt().password ?? ""}`}
+          </Text>
           <IconButton
             icon="copy"
             label="复制解压密码"
@@ -90,6 +99,18 @@ function DownloadRow(props: {
             onPress={() => void copyText(opt().password ?? "", "解压密码已复制")}
           />
         </View>
+      </If>
+      <If when={isCompact()}>
+        <Button
+          label="下载"
+          size="md"
+          variant="primary"
+          icon="download"
+          class="w-full"
+          onPress={() => void queueExternal(props.pluginId, props.detail.summary, opt())}
+          accessibilityLabel={`下载 ${opt().label}`}
+          testID={`download-option-${props.index}`}
+        />
       </If>
     </Surface>
   );
@@ -106,8 +127,16 @@ function MediaBlock(props: { pluginId: string; detail: PostDetail; item: MediaIt
     if (it.width && it.height) return `${it.width}×${it.height}`;
     return "图片";
   };
+  const contentW = () => screenWidth() - (isPhone() ? 24 : 32) - 2;
   /** 窄屏里视频按 16:9 适应当前宽度；桌面固定 384 高。 */
-  const videoHeight = () => (isCompact() ? Math.min(384, Math.round(((screenWidth() - 32) * 9) / 16)) : 384);
+  const videoHeight = () => (isCompact() ? Math.min(384, Math.round((contentW() * 9) / 16)) : 384);
+  /** 窄屏图片按原始比例展示（未返回尺寸时按 3:2），并限制在 200–420 高度内。 */
+  const imageHeight = () => {
+    if (!isCompact()) return 320;
+    const it = item();
+    const ratio = it.width && it.height ? it.height / it.width : 0.66;
+    return Math.max(200, Math.min(420, Math.round(contentW() * ratio)));
+  };
   return (
     <View class={cx("border border-border bg-card overflow-hidden", RADIUS.card)} testID={`media-${props.index}`}>
       {() => {
@@ -128,7 +157,8 @@ function MediaBlock(props: { pluginId: string; detail: PostDetail; item: MediaIt
         }
         return (
           <View
-            class={cx("relative w-full bg-muted", isCompact() ? "h-56" : "h-80", FOCUS_RING, "active:opacity-95")}
+            class={cx("relative w-full bg-muted", FOCUS_RING, "active:opacity-95")}
+            style={{ height: imageHeight() }}
             role="button"
             focusable
             accessibilityLabel={`查看大图：${it.caption ?? `${props.index + 1}`}`}
@@ -138,7 +168,7 @@ function MediaBlock(props: { pluginId: string; detail: PostDetail; item: MediaIt
             <RemoteImage
               pluginId={props.pluginId}
               src={it.thumb ?? it.url}
-              mode="cover"
+              mode={isCompact() ? "contain" : "cover"}
               class="w-full h-full"
               showErrorText
             />
@@ -152,7 +182,7 @@ function MediaBlock(props: { pluginId: string; detail: PostDetail; item: MediaIt
         );
       }}
       <View class="flex-row items-center gap-2 px-3 py-2 border-t border-border">
-        <Text class="flex-1 text-xs text-muted-foreground" style={{ numberOfLines: 1 }}>
+        <Text class={cx("flex-1 text-muted-foreground", pick("text-xs", "text-[13px]"))} style={{ numberOfLines: 1 }}>
           {item().caption ? item().caption : `${props.index + 1} / ${mediaList().length}`}
         </Text>
         <Button
@@ -171,7 +201,7 @@ function MediaBlock(props: { pluginId: string; detail: PostDetail; item: MediaIt
 
 function DetailLoading() {
   return (
-    <View class={isCompact() ? "w-full px-4 py-4 gap-4" : "w-full max-w-4xl px-7 py-6 gap-4"}>
+    <View class={isCompact() ? (isPhone() ? "w-full px-3 py-4 gap-4" : "w-full px-4 py-4 gap-4") : "w-full max-w-4xl px-7 py-6 gap-4"}>
       <Skeleton class="h-7 w-[62%]" />
       <Skeleton class="h-4 w-[38%]" />
       <Skeleton class={isCompact() ? "w-full h-56 rounded-(--radius-card)" : "w-full h-80 rounded-(--radius-card)"} />
@@ -191,13 +221,13 @@ function DetailContent(props: { pluginId: string; detail: PostDetail }) {
   return (
     <Scroll class="flex-1" contentClass="items-center" testID="detail-scroll">
       <View
-        class={isCompact() ? "w-full max-w-4xl px-4 pt-4 gap-4" : "w-full max-w-4xl px-7 py-6 gap-5"}
-        style={isCompact() ? { paddingBottom: 24 + safeBottom() } : undefined}
+        class={isCompact() ? (isPhone() ? "w-full max-w-4xl px-3 pt-4 gap-4" : "w-full max-w-4xl px-4 pt-4 gap-4") : "w-full max-w-4xl px-7 py-6 gap-5"}
+        style={isCompact() ? { paddingBottom: 28 + safeBottom() } : undefined}
       >
         <View class="gap-2.5">
           <Text
-            class={isCompact() ? "text-[20px] font-semibold text-foreground tracking-tight" : "text-[24px] font-semibold text-foreground tracking-tight"}
-            style={{ lineHeight: isCompact() ? 28 : 32 }}
+            class={isCompact() ? "text-[21px] font-semibold text-foreground tracking-tight" : "text-[24px] font-semibold text-foreground tracking-tight"}
+            style={{ lineHeight: isCompact() ? 29 : 32 }}
           >
             {summary().title}
           </Text>
@@ -212,11 +242,12 @@ function DetailContent(props: { pluginId: string; detail: PostDetail }) {
               {(cid) => (
                 <View
                   class={cx(
-                    "flex-row items-center gap-1 h-6 px-2 border border-border bg-card",
+                    "flex-row items-center gap-1.5 border border-border bg-card",
+                    pick("h-6 px-2", "h-11 px-3.5"),
                     RADIUS.pill,
                     FOCUS_RING,
                     motionClass("instant", "colors"),
-                    "hover:bg-accent",
+                    "hover:bg-accent active:bg-accent",
                   )}
                   role="button"
                   focusable
@@ -230,8 +261,8 @@ function DetailContent(props: { pluginId: string; detail: PostDetail }) {
                   }
                   testID={`detail-cat-${cid()}`}
                 >
-                  <Icon name={catKind(cid()) === "tag" ? "tag" : "folder"} size={11} tone="muted" />
-                  <Text class="text-[11px] text-foreground">{catName(cid())}</Text>
+                  <Icon name={catKind(cid()) === "tag" ? "tag" : "folder"} size={isTouch() ? 14 : 11} tone="muted" />
+                  <Text class={cx("text-foreground", pick("text-[11px]", "text-[13px]"))}>{catName(cid())}</Text>
                 </View>
               )}
             </Each>
@@ -240,7 +271,7 @@ function DetailContent(props: { pluginId: string; detail: PostDetail }) {
             </If>
           </View>
           <If when={!!summary().excerpt && summary().excerpt !== ""}>
-            <Text class="text-sm text-muted-foreground" style={{ lineHeight: 22 }}>
+            <Text class={cx("text-muted-foreground", pick("text-sm", "text-[15px]"))} style={{ lineHeight: isTouch() ? 24 : 22 }}>
               {summary().excerpt ?? ""}
             </Text>
           </If>
@@ -280,7 +311,7 @@ function DetailContent(props: { pluginId: string; detail: PostDetail }) {
 
         <If when={!!d().content && d().content.trim().length > 0}>
           <Surface class="p-4" selectable>
-            <Text class="text-sm text-foreground" style={{ lineHeight: 24 }}>
+            <Text class={cx("text-foreground", pick("text-sm", "text-[15px]"))} style={{ lineHeight: isTouch() ? 26 : 24 }}>
               {d().content}
             </Text>
           </Surface>
@@ -295,20 +326,21 @@ function DetailContent(props: { pluginId: string; detail: PostDetail }) {
           </If>
           <If when={d().media.length > 0}>
             <View
-              class={isCompact() ? "flex-col items-stretch gap-2.5 px-3 py-3 border border-brass/30 bg-brass/8" : "flex-row items-center gap-2 px-3 py-2.5 border border-brass/30 bg-brass/8"}
-              style={{ borderRadius: 10 }}
+              class={isCompact() ? "flex-col items-stretch gap-3 p-3.5 border border-brass/30 bg-brass/8" : "flex-row items-center gap-2 px-3 py-2.5 border border-brass/30 bg-brass/8"}
+              style={{ borderRadius: 12 }}
             >
               <View class={isCompact() ? "flex-row items-start gap-2" : "flex-1 flex-row items-center gap-2"}>
-                <Icon name="package" size={16} tone="brass" />
-                <Text class="flex-1 text-xs text-foreground" style={{ lineHeight: 18 }}>
+                <Icon name="package" size={isTouch() ? 18 : 16} tone="brass" />
+                <Text class={cx("flex-1 text-foreground", pick("text-xs", "text-[13px]"))} style={{ lineHeight: isTouch() ? 20 : 18 }}>
                   {`共 ${d().media.length} 个媒体，可一键打包为 ZIP 下载；单个媒体也可单独保存。`}
                 </Text>
               </View>
               <Button
                 label="下载图集 (ZIP)"
-                size="sm"
+                size={isCompact() ? "md" : "sm"}
                 variant="brass"
                 icon="archive"
+                class={isCompact() ? "w-full" : undefined}
                 onPress={() => void queueAlbum(props.pluginId, summary(), d().media)}
                 testID="download-album"
               />
@@ -341,8 +373,8 @@ function DetailContent(props: { pluginId: string; detail: PostDetail }) {
                     testID={`detail-link-${i()}`}
                     onPress={() => void openExternal(l().url)}
                   >
-                    <Icon name="link" size={14} tone="muted" />
-                    <Text class="flex-1 text-sm text-foreground" style={{ numberOfLines: 1 }}>
+                    <Icon name="link" size={isTouch() ? 16 : 14} tone="muted" />
+                    <Text class={cx("flex-1 text-foreground", pick("text-sm", "text-[15px]"))} style={{ numberOfLines: 1 }}>
                       {l().label}
                     </Text>
                     <If when={!isCompact()}>
@@ -350,7 +382,7 @@ function DetailContent(props: { pluginId: string; detail: PostDetail }) {
                         {l().url}
                       </Text>
                     </If>
-                    <Icon name="external-link" size={13} tone="muted" />
+                    <Icon name="external-link" size={isTouch() ? 16 : 13} tone="muted" />
                   </View>
                 )}
               </Each>
@@ -382,8 +414,13 @@ export function DetailPage() {
           height: 52 + safeTop(),
         }}
       >
-        <Button label="返回列表" variant="ghost" size="sm" icon="arrow-left" onPress={() => closeDetail()} testID="detail-back" />
-        <Text class="flex-1 text-sm font-medium text-foreground" style={{ numberOfLines: 1 }}>
+        <If when={isCompact()}>
+          <IconButton icon="arrow-left" label="返回列表" variant="ghost" onPress={() => closeDetail()} testID="detail-back" />
+        </If>
+        <If when={!isCompact()}>
+          <Button label="返回列表" variant="ghost" size="sm" icon="arrow-left" onPress={() => closeDetail()} testID="detail-back" />
+        </If>
+        <Text class={cx("flex-1 font-medium text-foreground", pick("text-sm", "text-[15px]"))} style={{ numberOfLines: 1 }}>
           {headerTitle()}
         </Text>
         {() => {
@@ -414,8 +451,8 @@ export function DetailPage() {
                 <View class="size-14 items-center justify-center bg-brass/15 rounded-(--radius-card)">
                   <Icon name="lock" size={26} tone="brass" />
                 </View>
-                <Text class="text-base font-semibold text-foreground">此图集需要访问密码</Text>
-                <Text class="text-sm text-muted-foreground text-center max-w-96" style={{ lineHeight: 21 }}>
+                <Text class={cx("font-semibold text-foreground", pick("text-base", "text-[17px]"))}>此图集需要访问密码</Text>
+                <Text class={cx("text-muted-foreground text-center max-w-96", pick("text-sm", "text-[15px]"))} style={{ lineHeight: isTouch() ? 24 : 21 }}>
                   输入帖子提供的访问密码后，即可查看媒体与下载项。密码只用于本次解锁，不会上传到别处。
                 </Text>
                 <View class="flex-row items-center justify-center gap-2 mt-1 flex-wrap">

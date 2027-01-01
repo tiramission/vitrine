@@ -56,11 +56,11 @@ const SIZES: Record<ButtonSize, { root: string; text: string; icon: number }> = 
   lg: { root: "h-10 px-4 gap-2", text: "text-sm", icon: 18 },
 };
 
-/** 触控平台（Android / iOS）把按钮加高到 40–48dp 的可点区域。 */
+/** 触控平台（Android / iOS）把按钮加高到 44–52dp 的可点区域，并放大标签字号。 */
 const TOUCH_SIZES: Record<ButtonSize, { root: string; text: string; icon: number }> = {
-  sm: { root: "h-10 px-3 gap-1.5", text: "text-[13px]", icon: 16 },
-  md: { root: "h-11 px-4 gap-2", text: "text-sm", icon: 18 },
-  lg: { root: "h-12 px-5 gap-2", text: "text-[15px]", icon: 20 },
+  sm: { root: "h-11 px-3.5 gap-1.5", text: "text-[14px]", icon: 18 },
+  md: { root: "h-12 px-4 gap-2", text: "text-[15px]", icon: 20 },
+  lg: { root: "h-[52px] px-5 gap-2", text: "text-base", icon: 22 },
 };
 
 /** 提示气泡元素：作为 `tooltip` prop 使用。 */
@@ -96,7 +96,7 @@ export function Button(props: {
       selected={props.selected}
       onPress={() => props.onPress?.()}
       accessibilityLabel={props.accessibilityLabel}
-      tooltip={props.tooltip ? tip(props.tooltip) : undefined}
+      tooltip={props.tooltip && !isTouch() ? tip(props.tooltip) : undefined}
       testID={props.testID}
       class={cx(
         "flex-row items-center justify-center shrink-0",
@@ -137,29 +137,26 @@ export function IconButton(props: {
 }) {
   const v = () => VARIANTS[props.variant ?? "ghost"];
   const box = () => {
-    if (isTouch()) return props.size === "sm" ? "size-9" : props.size === "lg" ? "size-12" : "size-10";
+    if (isTouch()) return props.size === "lg" ? "size-12" : props.size === "sm" ? "size-11" : "size-12";
     return props.size === "sm" ? "size-7" : props.size === "lg" ? "size-10" : "size-8";
   };
-  const ic = () =>
-    props.iconSize ??
-    (isTouch()
-      ? props.size === "sm"
-        ? 16
-        : props.size === "lg"
-          ? 20
-          : 18
-      : props.size === "sm"
-        ? 14
-        : props.size === "lg"
-          ? 18
-          : 16);
+  const ic = () => {
+    if (isTouch()) {
+      const base = props.size === "lg" ? 22 : props.size === "sm" ? 18 : 20;
+      return props.iconSize ? Math.max(18, props.iconSize) : base;
+    }
+    return (
+      props.iconSize ??
+      (props.size === "sm" ? 14 : props.size === "lg" ? 18 : 16)
+    );
+  };
   return (
     <BaseButton
       disabled={props.disabled}
       selected={props.selected}
       onPress={() => props.onPress?.()}
       accessibilityLabel={props.label}
-      tooltip={props.hint === false ? undefined : tip(props.label)}
+      tooltip={isTouch() || props.hint === false ? undefined : tip(props.label)}
       testID={props.testID}
       class={cx(
         "items-center justify-center shrink-0 rounded-(--radius)",

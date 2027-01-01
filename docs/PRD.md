@@ -394,3 +394,38 @@
 - 全仓不再使用无效的 `animate-spin` / `animate-pulse` 类；安装插件按钮、更新检查、加载占位与不确定进度使用 NSH 原生 `createMotion`。
 - 两张 v0.3.0+ 真机截图尺寸为 1860×1172，左右/上下无黑边，文档与官网引用同步。
 - PR CI 只运行 `check` / `test`；tag `v0.3.1` 的 Release 正文与 `latest.json` 的 `notes` 仅含 v0.3.1 章节；Windows / Android 产物与签名清单齐全。
+
+## 19. v0.4.0：移动端体验、下载中心管理与自签名 MSIX
+
+### 19.1 目标
+
+在 v0.3.1 基础上完成用户反馈的五项问题，并交付带自签名证书的 Windows MSIX：
+
+1. MSIX 必须使用自签名证书签名；
+2. 移动端体验全面设计打磨；
+3. 下载中心支持任务管理；
+4. 修复移动端视频打开失败 `media error -2147483648`；
+5. 灯箱切图与缩放顺滑。
+
+### 19.2 问题与方案
+
+| # | 问题 | 根因与方案 | 验收 |
+| --- | --- | --- | --- |
+| 1 | MSIX 未签名 | 用 OpenSSL 生成 `CN=Vitrine` 自签名代码签名证书（RSA 3072 / SHA-256 / 5 年），GitHub Secrets 保存 PFX Base64 与口令；`release.yml` 解码证书、强制 `nsh package --format msix --sign` 并校验签名 Subject，缺少证书直接失败；Release 附带公开证书 `Vitrine-msix-sign.cer` 与安装脚本 `scripts/install-msix-cert.ps1` | 发布流水线产出已签名 `Vitrine.msix` 且签名校验通过；Release 附带公开证书；README/官网提供信任安装步骤 |
+| 2 | 移动端体验不佳 | `App.tsx` 修正抽屉层级为面板在左、遮罩在右并避让安全区；`src/ui/` 统一触控尺寸（按钮 44–52dp、输入框 16px 高 48、段落控件增高）；浏览页单列卡片、详情页下载区按钮全宽且图片按比例定高、插件页与设置页、下载中心、更新面板逐页重排；桌面端布局保持不变 | 无头测试覆盖移动端抽屉位置、下载按钮与文件动作差异；设计规范见 `DESIGN.md` §12 |
+| 3 | 下载中心不能管理 | `ext/vitrine-native/src/downloads.rs` 新增 `pause`（排队/运行任务暂停并保留进度）、`remove`（活动任务拒绝；已完成可删文件并删记录；其他移除记录）、`clearFinished`（清理所有非活动记录并保留文件）；`DownloadsPage` 增加状态筛选、汇总、暂停/继续/取消/重试/删除/复制路径与密码/批量清理 | Rust 生命周期单测与 TSX 下载管理用例通过，确认框二次确认删除文件与清理记录 |
+| 4 | Android 视频 `media error -2147483648` | Android 宿主 `VideoBox` 对无 scheme 的本地绝对路径 `Uri.parse` + `MediaPlayer.setDataSource` 解析失败；`src/media-path.ts` 的 `mediaFileUri` 在 Android 上把本地路径逐段编码为 `file://` URI，桌面保持原样；`videoErrorText` 将播放器错误码映射为中文提示；`VideoPlayer` 错误层与重试按钮优化触控尺寸 | 纯函数测试覆盖 Android 空格/中文路径、已编码 URI、content URI 与桌面路径；无头测试覆盖视频详情；真机需安装 APK 复验 |
+| 5 | 灯箱切图缩放不顺滑 | Android 原生 `Box` 的 `pinch` 属性通过 `transformGesture` 连续更新状态但不逐帧派发 `onPinch`；改为 `pinch={{ scale: pinchScale }}` 绑定 `createAnimatedValue(1)` 直接驱动画面 transform，`onPinchEnd` 才提交缩放并复位；滚轮/触控板按触点锚定缩放，双击触屏切换；`dimsCache` 与沿用上一张尺寸避免切图白屏、预热相邻图片；紧凑底栏只保留缩放条 | 无头测试覆盖缩放/切图/键盘导航；真机触控跟手度需安装 APK 复验 |
+
+### 19.3 流程与版本
+
+- 本轮通过 GitHub Issue #5（MSIX 自签）、#6（移动端打磨）、#7（下载中心管理）、#8（Android 视频）、#9（灯箱顺滑）跟踪，PR #10 合并 MSIX，后续集成分支合并 v0.4.0。
+- 版本号 `0.4.0`、build `5`（`nsh.json`、`ext/vitrine-native/Cargo.toml`、`Cargo.lock`、`nsh.lock` 同步）。
+- 文档：`CHANGELOG.md` 新增 v0.4.0 章节；`README.md`、`DESIGN.md`、`PRIVACY.md`、`website/index.html` 同步版本与说明。
+
+### 19.4 验收（v0.4.0）
+
+- `nsh check`、`nsh test`（66 项：37 项 Rust 单测 + 2 项 Rust e2e + 27 条 TSX 无头测试）通过；`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings` 通过。
+- 发布流水线产出带 `CN=Vitrine` 自签名证书的 `Vitrine.msix`，签名校验通过，Release 附带公开证书。
+- Android 本地视频路径转换与错误文案由纯函数测试覆盖；下载中心筛选、暂停/继续、删除文件、清理记录与移除任务由无头测试覆盖。
+- 受限于当前环境无 Android 真机：Android 真机上的视频播放、触控灯箱缩放跟手度与各页面视觉需在真机安装 v0.4.0 APK 后复验。

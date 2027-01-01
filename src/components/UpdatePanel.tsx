@@ -16,7 +16,7 @@ import { Badge, Banner, ProgressBar, Spinner } from "../ui/Feedback";
 import { Button } from "../ui/Button";
 import { Icon } from "../ui/Icon";
 import { cx, RADIUS } from "../ui/tokens";
-import { isDesktop } from "../ui/responsive";
+import { isDesktop, isTouch, pick } from "../ui/responsive";
 
 function subtitle(phase: string, hasUpdate: boolean): string {
   switch (phase) {
@@ -79,8 +79,8 @@ function UpdateNotes(props: { notes?: string | null }) {
   };
   return (
     <View class="gap-1.5 px-3 py-2.5 border border-border bg-card" style={{ borderRadius: 10 }}>
-      <Text class="text-[11px] font-medium text-muted-foreground">更新说明</Text>
-      <Text class="text-xs text-foreground" style={{ lineHeight: 19 }}>
+      <Text class={cx("font-medium text-muted-foreground", pick("text-[11px]", "text-xs"))}>更新说明</Text>
+      <Text class={cx("text-foreground", pick("text-xs", "text-[13px]"))} style={{ lineHeight: isTouch() ? 21 : 19 }}>
         {text()}
       </Text>
     </View>
@@ -116,7 +116,7 @@ export function UpdatePanel() {
             <Text class="text-sm font-medium text-foreground">应用更新</Text>
             <Badge tone={statusTone(phase())} label={statusLabel(phase(), !!update())} />
           </View>
-          <Text class="text-[11px] text-muted-foreground" style={{ lineHeight: 16 }}>
+          <Text class={cx("text-muted-foreground", pick("text-[11px]", "text-xs"))} style={{ lineHeight: isTouch() ? 18 : 16 }}>
             {subtitle(phase(), !!update())}
           </Text>
         </View>
@@ -141,7 +141,7 @@ export function UpdatePanel() {
         if (s.phase === "idle") {
           return (
             <View class="flex-row items-center gap-2">
-              <Text class="flex-1 text-[11px] text-muted-foreground" style={{ lineHeight: 17 }}>
+              <Text class={cx("flex-1 text-muted-foreground", pick("text-[11px]", "text-xs"))} style={{ lineHeight: isTouch() ? 19 : 17 }}>
                 更新包由 GitHub Releases 提供，并用内置公钥验证清单与安装包。
               </Text>
             </View>
@@ -152,7 +152,7 @@ export function UpdatePanel() {
           return (
             <View class="flex-row items-center gap-2 px-3 py-3 border border-border bg-card" style={{ borderRadius: 10 }} testID="update-checking">
               <Spinner size={16} tone="brass" />
-              <Text class="text-xs text-foreground">正在检查最新版本…</Text>
+              <Text class={cx("text-foreground", pick("text-xs", "text-[13px]"))}>正在检查最新版本…</Text>
             </View>
           );
         }
@@ -215,12 +215,12 @@ export function UpdatePanel() {
             <View class="gap-2.5 px-3 py-3 border border-border bg-card" style={{ borderRadius: 10 }} testID="update-downloading">
               <View class="flex-row items-center gap-2">
                 <Spinner size={15} tone="brass" />
-                <Text class="flex-1 text-xs text-foreground" style={{ fontVariant: ["tabular-nums"] }}>
+                <Text class={cx("flex-1 text-foreground", pick("text-xs", "text-[13px]"))} style={{ fontVariant: ["tabular-nums"] }}>
                   {detail()}
                 </Text>
               </View>
               <ProgressBar value={s.progress} testID="update-progress" />
-              <Text class="text-[11px] text-muted-foreground">支持断点续传；下载完成后会自动校验安装包。</Text>
+              <Text class={cx("text-muted-foreground", pick("text-[11px]", "text-xs"))}>支持断点续传；下载完成后会自动校验安装包。</Text>
             </View>
           );
         }

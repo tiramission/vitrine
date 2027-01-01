@@ -3,18 +3,21 @@
 import { effect, signal, Text, untracked, Video, View } from "nsh";
 import type { VideoRef } from "nsh";
 import { ensureMedia, mediaEpoch, mediaKey, mediaStates, retryMedia } from "../store";
-import { errorText, formatDuration } from "../format";
+import { errorText, formatDuration, playableMediaSrc } from "../format";
+import { videoErrorText } from "../media-path";
 import { Icon, type IconName } from "../ui/Icon";
+import { Button } from "../ui/Button";
 import { Slider } from "../ui/Slider";
 import { Spinner } from "../ui/Feedback";
 import { cx, RADIUS } from "../ui/tokens";
+import { isTouch } from "../ui/responsive";
 
 function CtrlButton(props: { icon: IconName; label: string; onPress: () => void; testID?: string; large?: boolean }) {
   return (
     <View
       class={cx(
         "items-center justify-center rounded-full hover:opacity-80 active:opacity-60",
-        props.large ? "size-10" : "size-8",
+        isTouch() ? (props.large ? "size-12" : "size-11") : props.large ? "size-10" : "size-8",
       )}
       role="button"
       focusable
@@ -22,7 +25,7 @@ function CtrlButton(props: { icon: IconName; label: string; onPress: () => void;
       testID={props.testID}
       onPress={() => props.onPress()}
     >
-      <Icon name={props.icon} size={props.large ? 22 : 17} tone="onMedia" />
+      <Icon name={props.icon} size={isTouch() ? (props.large ? 24 : 20) : props.large ? 22 : 17} tone="onMedia" />
     </View>
   );
 }
@@ -135,25 +138,24 @@ export function VideoPlayer(props: {
               const err = mediaError();
               return (
                 <View class="flex-1 items-center justify-center gap-2 p-4">
-                  <Icon name="circle-alert" size={24} tone="onMedia" />
-                  <Text class="text-xs text-on-media text-center" style={{ numberOfLines: 2 }}>
+                  <Icon name="circle-alert" size={26} tone="onMedia" />
+                  <Text class={isTouch() ? "text-[13px] text-on-media text-center" : "text-xs text-on-media text-center"} style={{ numberOfLines: 2 }}>
                     {err ? errorText(err) : "媒体加载失败"}
                   </Text>
-                  <View
-                    class="mt-1 rounded-(--radius) border border-border bg-card px-3 py-1"
-                    role="button"
-                    focusable
+                  <Button
+                    label="重试"
+                    variant="outline"
+                    size="sm"
+                    icon="rotate-ccw"
                     onPress={() => retryMedia(props.pluginId, props.url)}
-                  >
-                    <Text class="text-xs text-foreground">重试</Text>
-                  </View>
+                  />
                 </View>
               );
             }
             return (
               <View class="flex-1 items-center justify-center gap-2">
                 <Spinner size={22} tone="onMedia" />
-                <Text class="text-xs text-on-media">正在缓存视频…</Text>
+                <Text class={isTouch() ? "text-[13px] text-on-media" : "text-xs text-on-media"}>正在缓存视频…</Text>
               </View>
             );
           }
@@ -162,7 +164,7 @@ export function VideoPlayer(props: {
               ref={(r: VideoRef | null) => {
                 videoRef = r;
               }}
-              src={path}
+              src={playableMediaSrc(path)}
               poster={posterPath() ?? undefined}
               paused={!playing()}
               muted={muted()}
@@ -203,23 +205,23 @@ export function VideoPlayer(props: {
       {() => {
         if (loadState() === "error") {
           return (
-            <View class="absolute inset-0 items-center justify-center gap-2 p-4">
-              <Icon name="triangle-alert" size={26} tone="onMedia" />
-              <Text class="text-xs text-on-media text-center" style={{ numberOfLines: 3 }}>
-                {`视频打开失败：${errMsg() || "未知错误"}`}
+            <View class="absolute inset-0 items-center justify-center gap-2 p-4 bg-scrim/80">
+              <Icon name="triangle-alert" size={28} tone="onMedia" />
+              <Text class={isTouch() ? "text-[13px] text-on-media text-center" : "text-xs text-on-media text-center"} style={{ numberOfLines: 3 }}>
+                {videoErrorText(errMsg())}
               </Text>
-              <View
-                class="mt-1 rounded-(--radius) border border-border bg-card px-3 py-1"
-                role="button"
-                focusable
+              <Button
+                label="重试"
+                variant="outline"
+                size="sm"
+                icon="rotate-ccw"
                 onPress={() => {
                   loadState.set("loading");
                   errMsg.set("");
                   retryMedia(props.pluginId, props.url);
                 }}
-              >
-                <Text class="text-xs text-foreground">重试</Text>
-              </View>
+                testID={`${props.testID ?? "video"}-retry`}
+              />
             </View>
           );
         }
@@ -234,14 +236,23 @@ export function VideoPlayer(props: {
         return null;
       }}
 
-      <View class="flex-row items-center gap-2 px-2.5 h-11 border-t border-border/30">
+      <View
+        class={cx(
+          "flex-row items-center border-t border-border/30 shrink-0",
+          isTouch() ? "gap-1.5 px-2 h-14" : "gap-2 px-2.5 h-11",
+        )}
+      >
         <CtrlButton
           icon={playing() ? "pause" : "play"}
           label={playing() ? "暂停" : "播放"}
           onPress={togglePlay}
+          large={isTouch()}
           testID={`${props.testID ?? "video"}-play`}
         />
-        <Text class="text-[11px] text-on-media w-24" style={{ fontVariant: ["tabular-nums"] }}>
+        <Text
+          class={cx("text-on-media", isTouch() ? "text-xs w-[86px]" : "text-[11px] w-24")}
+          style={{ fontVariant: ["tabular-nums"] }}
+        >
           {`${formatDuration(sliderValue())} / ${formatDuration(totalDuration())}`}
         </Text>
         <Slider
@@ -272,19 +283,22 @@ export function VideoPlayer(props: {
           }}
           testID={`${props.testID ?? "video"}-mute`}
         />
-        <Slider
-          value={muted() ? 0 : volume()}
-          min={0}
-          max={1}
-          step={0.05}
-          accessibilityLabel="音量"
-          class="w-16"
-          onChange={(v) => {
-            volume.set(v);
-            muted.set(v <= 0);
-          }}
-          testID={`${props.testID ?? "video"}-volume`}
-        />
+        {/* 移动端由系统音量键控制响度，控制条只保留静音切换与进度，避免挤占拖动区域。 */}
+        <If when={!isTouch()}>
+          <Slider
+            value={muted() ? 0 : volume()}
+            min={0}
+            max={1}
+            step={0.05}
+            accessibilityLabel="音量"
+            class="w-16"
+            onChange={(v) => {
+              volume.set(v);
+              muted.set(v <= 0);
+            }}
+            testID={`${props.testID ?? "video"}-volume`}
+          />
+        </If>
       </View>
     </View>
   );

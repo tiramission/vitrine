@@ -6,7 +6,7 @@ import { Icon } from "./Icon";
 import { IconButton } from "./Button";
 import { cx, FOCUS_RING, RADIUS } from "./tokens";
 import { motionClass } from "./motion";
-import { pick } from "./responsive";
+import { pick, isTouch } from "./responsive";
 
 export function Input(props: {
   value?: string;
@@ -42,13 +42,14 @@ export function Input(props: {
       accessibilityState={{ invalid: !!props.invalid, disabled: !!props.disabled }}
       testID={props.testID}
       class={cx(
-        "bg-card px-3 text-sm text-foreground placeholder:text-muted-foreground",
-        RADIUS.control,
+        "bg-card px-3 placeholder:text-muted-foreground",
+        pick("text-sm", "text-[16px]"),        RADIUS.control,
         "border",
         props.invalid ? "border-destructive" : "border-input focus-visible:border-ring",
         FOCUS_RING,
         motionClass("instant", "colors"),
-        props.multiline ? "min-h-24 py-2" : pick("h-9 py-1", "h-11 py-2"),
+        "text-foreground",
+        props.multiline ? "min-h-28 py-2.5" : pick("h-9 py-1", "h-12 py-2"),
         props.disabled ? "opacity-60" : "",
         props.class,
       )}
@@ -67,10 +68,10 @@ export function Field(props: {
   const msg = () => props.error ?? props.description ?? null;
   return (
     <View class={cx("gap-1.5", props.class)}>
-      <Text class="text-xs font-medium text-foreground">{props.label}</Text>
+      <Text class={cx("font-medium text-foreground", pick("text-xs", "text-[13px]"))}>{props.label}</Text>
       {props.children}
       <If when={msg()}>
-        <Text class={props.error ? "text-xs text-destructive" : "text-xs text-muted-foreground"}>{msg()}</Text>
+        <Text class={cx(props.error ? "text-destructive" : "text-muted-foreground", pick("text-xs", "text-[13px]"))} style={{ lineHeight: 19 }}>{msg()}</Text>
       </If>
     </View>
   );
@@ -88,7 +89,7 @@ export function SearchInput(props: {
   return (
     <View class={cx("flex-row items-center relative", props.class)}>
       <View class="absolute left-2.5 z-10" style={{ pointerEvents: "none" }}>
-        <Icon name="search" size={15} tone="muted" />
+        <Icon name="search" size={isTouch() ? 18 : 15} tone="muted" />
       </View>
       <BaseInput
         value={props.value}
@@ -98,8 +99,10 @@ export function SearchInput(props: {
         returnKeyType="search"
         testID={props.testID}
         class={cx(
-          "flex-1 bg-card pl-8 pr-8 text-sm text-foreground placeholder:text-muted-foreground",
-          pick("h-9", "h-11"),
+          "flex-1 bg-card pl-8 pr-8 placeholder:text-muted-foreground",
+          pick("h-9", "h-12"),
+          pick("text-sm", "text-[16px]"),
+          "text-foreground",
           RADIUS.pill,
           "border border-input focus-visible:border-ring",
           FOCUS_RING,

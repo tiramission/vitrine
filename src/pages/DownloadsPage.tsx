@@ -1,14 +1,18 @@
-// 下载中心：下载任务列表（排队 / 下载中 / 完成 / 失败 / 取消），进度、速度、解压密码与操作。
-import { effect, Scroll, Text, View } from "nsh";
+// 下载中心：任务列表（全部 / 进行中 / 已完成 / 未完成）、筛选、暂停/继续、重试、取消、删除文件与清理记录。
+import { effect, Scroll, signal, Text, View } from "nsh";
 import {
   activeDownloadCountSig,
   cancelTask,
+  clearFinishedTasks,
   copyText,
   downloadTasks,
   openDownloadFolder,
   openTaskFolder,
+  pauseTask,
   pollDownloads,
+  removeTask,
   retryTask,
+  settingsState,
 } from "../store";
 import { formatBytes, formatClock, formatSpeed } from "../format";
 import type { DownloadTask } from "../types";
@@ -16,9 +20,20 @@ import { PageTop } from "../components/PageTop";
 import { Badge, EmptyState, Surface } from "../ui/Feedback";
 import { Button, IconButton } from "../ui/Button";
 import { Progress } from "../ui/Slider";
+import { Segmented } from "../ui/Segmented";
+import { confirmAction } from "../ui/Dialog";
 import { Icon, type IconName } from "../ui/Icon";
 import { cx, RADIUS } from "../ui/tokens";
 import { isCompact, isTouch, safeBottom } from "../ui/responsive";
+
+type TaskFilter = "all" | "active" | "done" | "incomplete";
+
+const FILTERS: { value: TaskFilter; label: string }[] = [
+  { value: "all", label: "全部" },
+  { value: "active", label: "进行中" },
+  { value: "done", label: "已完成" },
+  { value: "incomplete", label: "未完成" },
+];
 
 function kindLabel(kind: string): string {
   if (kind === "album") return "图集（ZIP）";
@@ -38,6 +53,8 @@ function statusLabel(status: string): string {
       return "排队中";
     case "running":
       return "下载中";
+    case "paused":
+      return "已暂停";
     case "done":
       return "已完成";
     case "failed":
@@ -52,14 +69,46 @@ function statusLabel(status: string): string {
 function statusTone(status: string): "neutral" | "brass" | "danger" | "success" | "warning" {
   if (status === "done") return "success";
   if (status === "failed") return "danger";
-  if (status === "running") return "brass";
+  if (status === "running" || status === "paused") return "brass";
   if (status === "queued") return "warning";
   return "neutral";
 }
 
+function isActiveTask(t: DownloadTask): boolean {
+  return t.status === "running" || t.status === "queued";
+}
+
+function taskRank(t: DownloadTask): number {
+  if (t.status === "running") return 0;
+  if (t.status === "queued") return 1;
+  if (t.status === "paused") return 2;
+  if (t.status === "failed" || t.status === "cancelled") return 3;
+  return 4;
+}
+
+function matchesFilter(t: DownloadTask, filter: TaskFilter): boolean {
+  if (filter === "all") return true;
+  if (filter === "active") return isActiveTask(t);
+  if (filter === "done") return t.status === "done";
+  return t.status !== "done" && !isActiveTask(t);
+}
+
+async function confirmRemoveTask(t: DownloadTask, deleteFile: boolean) {
+  const ok = await confirmAction({
+    title: deleteFile ? `删除文件「${t.title}」？` : "移除任务记录？",
+    description: deleteFile
+      ? "会从下载目录永久删除这个文件，并移除对应的下载记录；此操作不可撤销。"
+      : `将移除「${t.title}」的任务记录，不会删除已下载的文件。`,
+    confirmLabel: deleteFile ? "删除文件" : "移除记录",
+    destructive: deleteFile,
+  });
+  if (ok) await removeTask(t.id, deleteFile);
+}
+
 function TaskRow(props: { task: DownloadTask }) {
   const t = () => props.task;
-  const active = () => t().status === "running" || t().status === "queued";
+  const active = () => isActiveTask(t());
+  const showProgress = () => active() || t().status === "done" || (t().status === "paused" && t().progress > 0);
   const percent = () => Math.max(0, Math.min(100, Math.round(t().progress)));
   const bytesText = () => {
     const task = t();
@@ -72,28 +121,34 @@ function TaskRow(props: { task: DownloadTask }) {
   return (
     <Surface class="p-4 gap-3" testID={`task-${t().id}`}>
       <View class="flex-row items-start gap-3">
-        <View class={cx("size-9 items-center justify-center bg-muted shrink-0", RADIUS.control)}>
-          <Icon name={kindIcon(t().kind)} size={17} tone="brass" />
+        <View
+          class={cx(
+            "items-center justify-center bg-muted shrink-0",
+            isTouch() ? "size-11" : "size-9",
+            RADIUS.control,
+          )}
+        >
+          <Icon name={kindIcon(t().kind)} size={isTouch() ? 20 : 17} tone="brass" />
         </View>
         <View class="flex-1 gap-1">
-          <Text class="text-sm font-medium text-foreground" style={{ numberOfLines: 1 }}>
+          <Text class={isTouch() ? "text-[15px] font-medium text-foreground" : "text-sm font-medium text-foreground"} style={{ numberOfLines: 1 }}>
             {t().title}
           </Text>
-          <Text class="text-[11px] text-muted-foreground" style={{ numberOfLines: 1 }}>
+          <Text class={isTouch() ? "text-xs text-muted-foreground" : "text-[11px] text-muted-foreground"} style={{ numberOfLines: 1 }}>
             {[t().pluginName, kindLabel(t().kind), formatClock(t().createdAtMs)].filter(Boolean).join(" · ")}
           </Text>
         </View>
         <Badge tone={statusTone(t().status)} label={statusLabel(t().status)} />
       </View>
 
-      <If when={active() || t().status === "done"}>
+      <If when={showProgress()}>
         <View class="gap-1.5">
           <Progress value={percent()} accessibilityLabel={`下载进度 ${percent()}%`} />
           <View class="flex-row items-center justify-between gap-2">
-            <Text class="text-[11px] text-muted-foreground" style={{ fontVariant: ["tabular-nums"] }}>
+            <Text class={isTouch() ? "text-xs text-muted-foreground" : "text-[11px] text-muted-foreground"} style={{ fontVariant: ["tabular-nums"] }}>
               {bytesText()}
             </Text>
-            <Text class="text-[11px] font-medium text-foreground" style={{ fontVariant: ["tabular-nums"] }}>
+            <Text class={isTouch() ? "text-xs font-medium text-foreground" : "text-[11px] font-medium text-foreground"} style={{ fontVariant: ["tabular-nums"] }}>
               {percent()}%
             </Text>
           </View>
@@ -102,8 +157,8 @@ function TaskRow(props: { task: DownloadTask }) {
 
       <If when={!!t().password}>
         <View class="flex-row items-center gap-1.5 px-2.5 py-1.5 rounded-(--radius) bg-brass/8 border border-brass/25">
-          <Icon name="key-round" size={13} tone="brass" />
-          <Text class="flex-1 text-xs text-brass font-medium" style={{ numberOfLines: 1 }}>
+          <Icon name="key-round" size={isTouch() ? 15 : 13} tone="brass" />
+          <Text class={isTouch() ? "flex-1 text-[13px] text-brass font-medium" : "flex-1 text-xs text-brass font-medium"} style={{ numberOfLines: 1 }}>
             {`解压密码：${t().password ?? ""}`}
           </Text>
           <IconButton
@@ -112,25 +167,32 @@ function TaskRow(props: { task: DownloadTask }) {
             size="sm"
             iconSize={12}
             onPress={() => void copyText(t().password ?? "", "解压密码已复制")}
+            testID={`task-copy-password-${t().id}`}
           />
         </View>
       </If>
 
-      <If when={!!t().error}>
+      <If when={!!t().error && t().status !== "paused"}>
         <View class="flex-row items-start gap-2">
           <View class="mt-0.5">
-            <Icon name="circle-alert" size={13} tone="danger" />
+            <Icon name="circle-alert" size={14} tone="danger" />
           </View>
-          <Text class="flex-1 text-xs text-destructive" style={{ lineHeight: 18 }}>
+          <Text class={isTouch() ? "flex-1 text-[13px] text-destructive" : "flex-1 text-xs text-destructive"} style={{ lineHeight: isTouch() ? 20 : 18 }}>
             {t().error ?? ""}
           </Text>
         </View>
       </If>
 
+      <If when={t().status === "paused"}>
+        <Text class={isTouch() ? "text-xs text-muted-foreground" : "text-[11px] text-muted-foreground"} style={{ lineHeight: 18 }}>
+          已暂停。点击「继续」会重新开始下载（当前版本不支持断点续传）。
+        </Text>
+      </If>
+
       <If when={t().status === "done" && !!t().filePath}>
         <View class="flex-row items-center gap-2 px-2.5 py-1.5 rounded-(--radius) bg-muted/60">
-          <Icon name="folder" size={13} tone="muted" />
-          <Text class="flex-1 text-[11px] text-muted-foreground" style={{ numberOfLines: 1 }}>
+          <Icon name="folder" size={14} tone="muted" />
+          <Text class={isTouch() ? "flex-1 text-xs text-muted-foreground" : "flex-1 text-[11px] text-muted-foreground"} style={{ numberOfLines: 1 }}>
             {t().filePath ?? ""}
           </Text>
           <IconButton
@@ -139,6 +201,7 @@ function TaskRow(props: { task: DownloadTask }) {
             size="sm"
             iconSize={12}
             onPress={() => void copyText(t().filePath ?? "", "文件路径已复制")}
+            testID={`task-copy-path-${t().id}`}
           />
         </View>
       </If>
@@ -146,12 +209,38 @@ function TaskRow(props: { task: DownloadTask }) {
       <View class="flex-row items-center gap-2 flex-wrap">
         <If when={active()}>
           <Button
-            label="取消"
+            label="暂停"
             size="sm"
             variant="outline"
+            icon="pause"
+            onPress={() => void pauseTask(t().id)}
+            testID={`task-pause-${t().id}`}
+          />
+          <Button
+            label="取消"
+            size="sm"
+            variant="ghost"
             icon="x"
             onPress={() => void cancelTask(t().id)}
             testID={`task-cancel-${t().id}`}
+          />
+        </If>
+        <If when={t().status === "paused"}>
+          <Button
+            label="继续"
+            size="sm"
+            variant="primary"
+            icon="play"
+            onPress={() => void retryTask(t().id)}
+            testID={`task-resume-${t().id}`}
+          />
+          <Button
+            label="删除"
+            size="sm"
+            variant="ghost"
+            icon="trash-2"
+            onPress={() => void confirmRemoveTask(t(), false)}
+            testID={`task-remove-${t().id}`}
           />
         </If>
         <If when={t().status === "failed" || t().status === "cancelled"}>
@@ -163,15 +252,33 @@ function TaskRow(props: { task: DownloadTask }) {
             onPress={() => void retryTask(t().id)}
             testID={`task-retry-${t().id}`}
           />
-        </If>
-        <If when={t().status === "done" && !isTouch()}>
           <Button
-            label="打开所在文件夹"
+            label="删除"
+            size="sm"
+            variant="ghost"
+            icon="trash-2"
+            onPress={() => void confirmRemoveTask(t(), false)}
+            testID={`task-remove-${t().id}`}
+          />
+        </If>
+        <If when={t().status === "done"}>
+          <If when={!isTouch()}>
+            <Button
+              label="打开所在文件夹"
+              size="sm"
+              variant="outline"
+              icon="folder-open"
+              onPress={() => void openTaskFolder(t().id)}
+              testID={`task-open-${t().id}`}
+            />
+          </If>
+          <Button
+            label={t().filePath ? "删除文件" : "移除记录"}
             size="sm"
             variant="outline"
-            icon="folder-open"
-            onPress={() => void openTaskFolder(t().id)}
-            testID={`task-open-${t().id}`}
+            icon="trash-2"
+            onPress={() => void confirmRemoveTask(t(), !!t().filePath)}
+            testID={`task-remove-${t().id}`}
           />
         </If>
       </View>
@@ -180,16 +287,45 @@ function TaskRow(props: { task: DownloadTask }) {
 }
 
 export function DownloadsPage() {
+  const filter = signal<TaskFilter>("all");
+
   effect(() => {
     void pollDownloads(true);
   });
+
+  const countActive = () => downloadTasks().filter(isActiveTask).length;
+  const countDone = () => downloadTasks().filter((t) => t.status === "done").length;
+  const countFinished = () => downloadTasks().filter((t) => !isActiveTask(t)).length;
 
   const subtitle = () => {
     const list = downloadTasks();
     if (list.length === 0) return "下载任务会保存在设置中的下载目录";
     const active = activeDownloadCountSig();
-    return active > 0 ? `进行中 ${active} 个 · 共 ${list.length} 个任务` : `共 ${list.length} 个任务 · 当前没有进行中的下载`;
+    const done = countDone();
+    const finished = countFinished();
+    if (active > 0) return `进行中 ${active} 个 · 已完成 ${done} 个 · 共 ${list.length} 个任务`;
+    return `已完成 ${done} 个 · 已结束 ${finished - done} 个 · 共 ${list.length} 个任务`;
   };
+
+  /** 当前筛选下的任务：进行中优先，其次暂停 / 失败 / 完成，同组内新任务在前。 */
+  const visibleTasks = (): DownloadTask[] => {
+    const list = downloadTasks().filter((t) => matchesFilter(t, filter()));
+    return list.slice().sort((a, b) => {
+      const rank = taskRank(a) - taskRank(b);
+      return rank !== 0 ? rank : b.createdAtMs - a.createdAtMs;
+    });
+  };
+
+  async function askClearFinished() {
+    const finished = countFinished();
+    if (finished <= 0) return;
+    const ok = await confirmAction({
+      title: "清理已结束记录？",
+      description: `将移除 ${finished} 条已完成、失败、取消或暂停的任务记录；已经下载到本地的文件会保留。`,
+      confirmLabel: "清理记录",
+    });
+    if (ok) await clearFinishedTasks();
+  }
 
   return (
     <View class="absolute inset-0 z-20 flex flex-col bg-background" testID="downloads-page">
@@ -197,10 +333,20 @@ export function DownloadsPage() {
         <If when={!isTouch()}>
           <Button label="打开下载目录" variant="outline" size="sm" icon="folder-open" onPress={() => void openDownloadFolder()} />
         </If>
+        <If when={isTouch()}>
+          <IconButton
+            icon="copy"
+            label="复制下载目录路径"
+            variant="outline"
+            onPress={() => void copyText(settingsState()?.downloadDir ?? "", "下载目录已复制")}
+            testID="downloads-copy-dir"
+          />
+        </If>
       </PageTop>
+
       {() => {
-        const list = downloadTasks();
-        if (list.length === 0) {
+        const all = downloadTasks();
+        if (all.length === 0) {
           return (
             <EmptyState
               icon="download"
@@ -210,16 +356,58 @@ export function DownloadsPage() {
           );
         }
         return (
-          <Scroll class="flex-1" contentClass="items-center" testID="downloads-scroll">
+          <>
             <View
-              class={isCompact() ? "w-full max-w-4xl px-4 pt-4 gap-3" : "w-full max-w-4xl px-7 py-6 gap-3"}
-              style={isCompact() ? { paddingBottom: 24 + safeBottom() } : undefined}
+              class={isCompact() ? "px-4 pt-3 pb-3 gap-2 border-b border-border bg-background shrink-0" : "px-7 pt-4 pb-3 gap-2 border-b border-border bg-background shrink-0"}
             >
-              <Each of={list} key={(t) => t.id}>
-                {(task) => <TaskRow task={task()} />}
-              </Each>
+              <Segmented
+                value={filter()}
+                options={FILTERS}
+                onChange={(v) => filter.set(v as TaskFilter)}
+                accessibilityLabel="筛选下载任务"
+                class={isCompact() ? "w-full" : undefined}
+                testID="downloads-filter"
+              />
             </View>
-          </Scroll>
+            {() => {
+              const list = visibleTasks();
+              if (list.length === 0) {
+                return (
+                  <EmptyState
+                    icon="download"
+                    title="这个分类暂无任务"
+                    description="切换到「全部」查看其他下载任务。"
+                  >
+                    <Button label="查看全部任务" variant="outline" icon="download" onPress={() => filter.set("all")} testID="downloads-show-all" />
+                  </EmptyState>
+                );
+              }
+              return (
+                <Scroll class="flex-1" contentClass="items-center" testID="downloads-scroll">
+                  <View
+                    class={isCompact() ? "w-full max-w-4xl px-4 pt-4 gap-3" : "w-full max-w-4xl px-7 py-6 gap-3"}
+                    style={isCompact() ? { paddingBottom: 24 + safeBottom() } : undefined}
+                  >
+                    <Each of={list} key={(t) => t.id}>
+                      {(task) => <TaskRow task={task()} />}
+                    </Each>
+                    <If when={countFinished() > 0}>
+                      <View class="items-center pt-1">
+                        <Button
+                          label={`清理已结束记录（保留文件）· ${countFinished()}`}
+                          size="sm"
+                          variant="ghost"
+                          icon="trash-2"
+                          onPress={() => void askClearFinished()}
+                          testID="downloads-clear-finished"
+                        />
+                      </View>
+                    </If>
+                  </View>
+                </Scroll>
+              );
+            }}
+          </>
         );
       }}
     </View>

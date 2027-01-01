@@ -130,7 +130,7 @@ export interface DownloadTask {
   postId?: string | null;
   title: string;
   kind: "single" | "album" | "external" | string;
-  status: "queued" | "running" | "done" | "failed" | "cancelled" | string;
+  status: "queued" | "running" | "paused" | "done" | "failed" | "cancelled" | string;
   progress: number;
   bytesDone: number;
   bytesTotal?: number | null;

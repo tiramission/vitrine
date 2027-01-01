@@ -30,7 +30,7 @@ import {
   viewerState,
 } from "./src/store";
 import { errorText } from "./src/format";
-import { isCompact, isDesktop, screenWidth } from "./src/ui/responsive";
+import { isCompact, isDesktop, safeInsets, screenWidth } from "./src/ui/responsive";
 
 /** 紧凑布局抽屉宽度：窄屏占 84%，上限 300。 */
 function drawerWidth(): number {
@@ -47,8 +47,21 @@ function SidebarDrawer() {
       keyframes: { translateX: [-(drawerWidth() + 24), 0] },
     },
   });
+  const ins = safeInsets();
   return (
     <View class="absolute inset-0 z-30 flex-row" testID="sidebar-drawer">
+      <View
+        class="h-full bg-background shadow-lg"
+        style={{
+          width: drawerWidth(),
+          paddingLeft: Math.max(0, ins.left),
+          paddingRight: Math.max(0, ins.right),
+          ...panel.style,
+        }}
+        testID="drawer-panel"
+      >
+        <Sidebar drawer />
+      </View>
       <View
         class="flex-1 bg-scrim/60"
         style={scrim.style}
@@ -56,9 +69,6 @@ function SidebarDrawer() {
         accessibilityLabel="关闭侧栏"
         testID="drawer-scrim"
       />
-      <View class="h-full bg-background shadow-lg" style={{ width: drawerWidth(), ...panel.style }} testID="drawer-panel">
-        <Sidebar drawer />
-      </View>
     </View>
   );
 }

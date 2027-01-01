@@ -1,8 +1,8 @@
 {
   "name": "Vitrine",
   "id": "io.github.tiramission.vitrine",
-  "version": "0.3.1",
-  "build": 4,
+  "version": "0.4.0",
+  "build": 5,
   "entry": "App.tsx",
   "icon": "assets/icon.svg",
   "appearance": "system",

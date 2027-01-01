@@ -1,5 +1,12 @@
 // 展示层格式化：字节、速度、时长、日期与错误文案。
+import { platform } from "nsh";
+import { mediaFileUri } from "./media-path";
 import type { SiteError } from "./types";
+
+/** 把宿主媒体缓存返回的本地路径转为播放器可用的地址（Android 补 `file://`，桌面原样返回）。 */
+export function playableMediaSrc(path: string): string {
+  return mediaFileUri(path, platform.os);
+}
 
 export function formatBytes(bytes: number | null | undefined): string {
   if (bytes == null || !isFinite(bytes) || bytes < 0) return "";

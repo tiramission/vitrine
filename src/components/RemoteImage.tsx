@@ -1,4 +1,5 @@
 // 远程图片：经宿主媒体缓存下载到本地后显示；加载中显示占位，失败可点重试。
+import type { ViewStyle } from "nsh";
 import { effect, Image, Text, untracked, View } from "nsh";
 import { ensureMedia, mediaEpoch, mediaKey, mediaStates, retryMedia } from "../store";
 import { errorText } from "../format";
@@ -11,6 +12,8 @@ export interface RemoteImageProps {
   mode?: "cover" | "contain";
   /** 外层容器的类（尺寸、圆角、背景由调用方决定）。 */
   class?: string;
+  /** 外层容器的内联样式（需要按宽度计算封面高度时使用）。 */
+  style?: ViewStyle;
   placeholderIcon?: IconName;
   testID?: string;
   /** 失败时是否直接显示错误原因文本（详情页媒体用）。 */
@@ -51,7 +54,7 @@ export function RemoteImage(props: RemoteImageProps) {
   });
 
   return (
-    <View class={cx("relative overflow-hidden bg-muted flex flex-col items-center justify-center", props.class)}>
+    <View class={cx("relative overflow-hidden bg-muted flex flex-col items-center justify-center", props.class)} style={props.style}>
       {() => {
         const path = readyPath();
         if (path) {
