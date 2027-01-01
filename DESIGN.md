@@ -1,6 +1,6 @@
 # Vitrine 设计系统（DESIGN）
 
-> 适用版本：v0.3.0 · 目标平台：Windows 桌面（键盘 + 鼠标，窗口 1240×780，最小 960×600）与 Android 移动端
+> 适用版本：v0.3.1 · 目标平台：Windows 桌面（键盘 + 鼠标，窗口 1240×780，最小 960×600）与 Android 移动端
 > 主题令牌：[`theme/vitrine.json`](theme/vitrine.json) · TS 侧令牌：[`src/ui/tokens.ts`](src/ui/tokens.ts) / [`src/ui/motion.ts`](src/ui/motion.ts)
 
 ## 1. 设计主张
@@ -80,13 +80,13 @@
 
 - `motionClass(speed, kind)` 统一产出 `transition-{all|colors|transform|opacity} duration-[Nms] ease-out`；**`reduceMotion()` 为真时返回 `transition-none`**，所有过渡瞬时完成。
 - 底座动效：`Dialog`、`AlertDialog`、`Toast`、`Tooltip` 的进入/离开由 `nsh/base` 的原生过渡完成，尊重系统“减少动态效果”；`Toast` 离开时由 `transitionStatus="ending"` + 自身过渡叠一层位移淡出。
-- `createMotion`（NSH 0.12）：抽屉滑入、安装完成徽标采用 `createMotion` 声明式关键帧；自动尊重系统“减少动态效果”（为真时直接落到终点）。
+- `createMotion`（NSH 0.12）：抽屉滑入、安装完成徽标、加载旋转（`spin`）、骨架与不确定进度脉冲（`glow`）采用 `createMotion` 声明式关键帧；自动尊重系统“减少动态效果”（为真时直接落到终点）。NSH 不提供 Tailwind 式 `animate-spin` / `animate-pulse` 关键帧，连续加载动效一律使用原生 motion。
 - 不加装饰性环境动画；只有帮助理解状态变化的动效。
 
 ## 6. 动效清单（按屏幕）
 
 > 每行写清：变化 → 工具与令牌 → 减少动态效果时的行为 → 验证方式。
-> 验证记号：**[截图]** = 真机 1860×1170 截图逐屏核对（`screenshots/01`–`15`、`00`，v0.2.0 拍摄）；**[测试]** = `nsh test` 无头用例覆盖（25 条 TSX + 36 条 Rust 单测 + 2 条 e2e）；**[类]** = 由 `src/ui/` 统一类名/底座动效提供；**[走查]** = v0.3.0 代码与设计走查（截图待重拍）。
+> 验证记号：**[截图]** = 真机 1860×1172 截图逐屏核对（`screenshots/01`–`15`、`00`，v0.2.0/v0.3.1 拍摄）；**[测试]** = `nsh test` 无头用例覆盖（25 条 TSX + 36 条 Rust 单测 + 2 条 e2e）；**[类]** = 由 `src/ui/` 统一类名/底座动效提供；**[走查]** = v0.3.1 代码与设计走查。
 
 ### 6.1 全局壳层（App / Sidebar / Toast 宿主）
 
@@ -97,7 +97,7 @@
 | 下载中心角标计数变化 | 纯文本更新，无动画（数值每秒可能变，不做跳动） | 不变 | [测试] 下载闭环 |
 | Toast 出现 | `nsh/base` Toast 进入过渡 + `fast`（180ms）自下 8pt 淡入（`translate-y-2 → 0`）；最多堆叠 4 条 | 瞬时出现 | [截图] 06/11；[测试] |
 | Toast 离开 | `transitionStatus="ending"`，`fast` 180ms `opacity-0 translate-y-2`，200ms 后出队 | 瞬时消失 | [类] |
-| 桌面自绘标题栏（v0.3.0） | `nsh/base` `TitleBar` 原生拖拽与双击最大化；路由上下文切换为文字即时替换，无动画 | 不变 | [测试] 桌面端自绘标题栏；[截图] 00/01-v030 真机 |
+| 桌面自绘标题栏（v0.3.0） | `nsh/base` `TitleBar` 原生拖拽与双击最大化；路由上下文切换为文字即时替换，无动画 | 不变 | [测试] 桌面端自绘标题栏；[截图] 00/01-v031 真机 |
 | 移动端侧栏抽屉（v0.3.0） | `createMotion`：scrim 淡入 `fadeIn` 180ms；面板 `translateX [-(drawerWidth+24), 0]` 260ms `easeOut`；关闭直接收起（不排队退场） | 直接显示/收起（到终点） | [测试] 移动端抽屉与返回键；[走查] |
 | 侧栏新版本提示（v0.3.0） | `sidebar-update` pill 在待安装更新出现时直接显示，点击关闭抽屉并跳到设置页；无脉冲/闪烁 | 不变 | [测试] 应用内更新流程 |
 
@@ -110,8 +110,8 @@
 | 分类/标签选中 | 选中项 `bg-accent` 立即切换（整页列表刷新） | 不变 | [截图] 01 |
 | 搜索输入 | 300ms 防抖后请求；结果整页替换，无逐项入场（避免每键重排闪烁） | 不变 | [测试] 搜索 |
 | 帖子卡片悬停 / 按压 | 悬停描边转铜色并上浮 2pt（`hover:border-brass/60 hover:-translate-y-0.5`），`fast`（180ms，`motionClass("fast","all")`）；按压 `active:scale-[0.99]`；封面不缩放 | 瞬时 | [类]；[截图] 01/12 |
-| 封面加载中 / 失败 | `Skeleton` `animate-pulse`；失败显示占位图标与“重试” | 骨架屏保留静态占位 | [截图] 有封面；[类] |
-| 分页加载更多 | 底部 `Spinner`（`animate-spin`）旋转；新行直接出现，不逐项延迟 | 旋转保留 | [测试] 分页去重 |
+| 封面加载中 / 失败 | `Skeleton` 用 `createMotion({enter:"glow"})` 呼吸脉冲；失败显示占位图标与“重试” | 骨架屏保留静态占位 | [类] |
+| 分页加载更多 | 底部 `Spinner`（`createMotion({enter:"spin"})` 持续旋转）；新行直接出现，不逐项延迟 | 旋转保留 | [测试] 分页去重 |
 | 刷新按钮 | 按压 `active:scale-[0.95]`，图标不换；刷新中禁用 | 瞬时 | [类] |
 | 主题切换（浏览页整体换肤） | 无整页淡入动画：token 切换即时生效，避免闪屏 | 不变 | [截图] 01 vs 12 |
 
@@ -133,7 +133,7 @@
 | 播放/暂停、静音按钮按压 | `active:scale-[0.95]`，`instant` 颜色 | 瞬时 | [截图] 04；[测试] |
 | 播放进度与时间 | 进度条指示 `Slider`：`transition-all duration-300 ease-out`；时间文本 `tabular-nums` 每 200ms 更新，无过渡（高频数值） | 进度条即时 | [截图] 04（0:01 / 0:02） |
 | 音量滑块 | 轨道填充即时跟手；滑块 `group-hover:scale-110 transition-transform` | 瞬时 | [截图] 04 |
-| 缓存中角标 | `Spinner`（`animate-spin`）+ 半透明 scrim 药丸 | 旋转保留 | [类] |
+| 缓存中角标 | `Spinner`（`createMotion({enter:"spin"})` 持续旋转）+ 半透明 scrim 药丸 | 旋转保留 | [类] |
 | 播放失败 | 整块错误层替换画面，带“重试”；无过渡 | 不变 | [测试] 错误态 |
 
 ### 6.5 图片灯箱查看器（ViewerOverlay）
@@ -153,7 +153,7 @@
 | --- | --- | --- | --- |
 | 对话框出现 / Esc 取消 | `nsh/base` Dialog 原生过渡（居中缩放淡入）；焦点圈定在输入框 | 瞬时 | [截图] 05；[测试] |
 | 错误密码提示 | 输入框描边变 `destructive` + 下方错误文案（`instant` 颜色过渡）；保留已输入内容 | 瞬时 | [测试] 错误密码 |
-| 提交中 | 主按钮 `loading` 显示旋转 `loader-circle` 并禁用 | 旋转保留 | [测试] |
+| 提交中 | 主按钮 `loading` 显示 `Spinner`（原生 `spin` 旋转）并禁用 | 旋转保留 | [测试] |
 
 ### 6.7 下载中心（DownloadsPage）
 
@@ -173,7 +173,7 @@
 | 卸载确认（`AlertDialog`） | 原生过渡；确认按钮 `danger` | 瞬时 | [测试] 取消卸载 |
 | 日志对话框 | `Dialog` 原生过渡；新日志直接追加（高频文本不加动画） | 瞬时 | [截图] 09；[测试] |
 | 安装插件按钮 | 悬停水洗，按压 `active:scale-[0.98]` | 瞬时 | [截图] 08；[类] |
-| 插件安装过渡（v0.3.0） | 确认后对话框内容区替换为 `InstallProgressPanel`：阶段状态机 `preparing`（20%，「正在校验插件清单与组件…」）→ 160ms 后 `installing`（68%，「正在写入插件并注册站点…」）→ 成功 `done`（100%，「安装完成，正在刷新画廊…」）；`ProgressBar` 填充 `transition-all`；`done` 阶段圆形徽标 `InstallDoneBadge` 以 `createMotion({enter:"popIn"})` 弹入；完成态停留 420ms 后收起对话框并弹 toast；出错立即重置并显示原错误 Banner | 阶段仍依次切换（文案与进度为状态反馈），`popIn` 直接到终点；停留时间不变 | [测试] 空画廊首次安装（挂起宿主返回逐阶段断言文案与 68%）；[走查] |
+| 插件安装过渡（v0.3.0；v0.3.1 修复加载图标） | 确认后对话框内容区替换为 `InstallProgressPanel`：阶段状态机 `preparing`（20%，「正在校验插件清单与组件…」）→ 160ms 后 `installing`（68%，「正在写入插件并注册站点…」）→ 成功 `done`（100%，「安装完成，正在刷新画廊…」）；`ProgressBar` 填充 `transition-all`，不确定态用原生 `glow` 脉冲，`Button` loading 图标用 `Spinner`（原生 `spin` 循环）持续旋转；`done` 阶段圆形徽标 `InstallDoneBadge` 以 `createMotion({enter:"popIn"})` 弹入；完成态停留 420ms 后收起对话框并弹 toast；出错立即重置并显示原错误 Banner | 阶段仍依次切换（文案与进度为状态反馈），`popIn` 直接到终点；停留时间不变 | [测试] 空画廊首次安装（挂起宿主返回逐阶段断言文案与 68%）；[走查] v0.3.1 真机 |
 
 ### 6.9 设置页（SettingsPage）与组件总览（GalleryPage）
 
@@ -182,7 +182,7 @@
 | 主题三选一 | `Segmented` 选中项原生 `Toggle` 状态切换（`instant` 颜色）；整个界面一帧内换 token | 瞬时 | [截图] 10 ↔ 11/12/13 |
 | 代理模式分段选择 | 同一 `Segmented` 行为；模式变化时下方地址输入框显隐硬切（表单字段随之出现/禁用，焦点留在当前段） | 瞬时 | [测试] 代理校验 |
 | 并发数 / 缓存上限 `Select` | 底座下拉菜单原生过渡 | 瞬时 | [测试] |
-| 保存代理地址 / 清理缓存 | 按钮 `loading` 旋转图标 → 成功/失败 toast | 旋转保留 | [测试] |
+| 保存代理地址 / 清理缓存 | 按钮 `loading` 显示 `Spinner`（原生 `spin` 旋转）→ 成功/失败 toast | 旋转保留 | [测试] |
 | 设置保存失败 | 错误 toast（`danger` 色标），表单保留用户输入与旧值提示 | 瞬时 | [测试] 保存失败 |
 | 组件总览入口 | 整页覆盖层即时打开/返回 | 不变 | [测试] 组件总览 |
 
@@ -191,7 +191,7 @@
 | 变化 | 动效 | 减少动态效果 | 验证 |
 | --- | --- | --- | --- |
 | 更新状态徽章 | `idle / checking / available / downloading / ready / latest / installing / error` 状态直接切换徽章文字与色调，无跳动 | 不变 | [测试] 更新全流程与失败重试 |
-| 检查中 / 下载中 | 检查按钮 `loading` 旋转 `loader-circle`；`update-downloading` 显示 `ProgressBar`（`value = received / total`，总量未知为脉冲不确定态）与字节数/百分比 `tabular-nums` | 旋转保留；进度条即时 | [测试] 下载进度（42/100 → 100/100） |
+| 检查中 / 下载中 | 检查按钮显示 `Spinner`（原生 `spin` 旋转）替代静态 `refresh-cw`；`update-downloading` 显示 `ProgressBar`（`value = received / total`，总量未知用原生 `glow` 脉冲不确定态）与字节数/百分比 `tabular-nums` | 旋转保留；进度条即时 | [测试] 下载进度（42/100 → 100/100） |
 | 下载完成 | 进入 `update-ready`，显示 `update-ready-banner` / `update-notice`；桌面提供「立即安装并重启」与「退出时安装」，移动端仅「安装更新」；无额外弹窗打断 | 不变 | [测试] 桌面与移动端更新流程 |
 | 安装程序已打开 | 安装后回到 `ready` 并在 `update-notice` Banner 显示「安装程序已打开，请按系统提示完成更新。」 | 不变 | [测试] 桌面与移动端更新流程 |
 | 失败与重试 | `update-error` Banner（`destructive` 色调）+ 中文原因映射 + `update-retry` 按钮；重试直接进入 `checking` | 不变 | [测试] 失败重试 |
@@ -219,7 +219,8 @@
 | 本轮真机修复 | ① 灯箱 `scrim` 由 97% 半透明改为不透明 `#0c0a08`/`#070605`，消除底页透出（重拍 03）；② 视频事件单位为秒，`VideoPlayer` 统一换算为毫秒，真机时长从 `0:00 / 0:00` 修复为 `0:02`（重拍 04） |
 | 截图验收 | 通过：`screenshots/00`–`15` 共 16 张浅/深色真机截图（1860×1170）逐张核对（v0.2.0 拍摄） |
 | v0.3.0 产品化打磨 | 通过：自绘标题栏（`AppTitleBar` + `TitleBar` 避让系统按钮）；图集下载区前移至详情首屏（铜色强调与解压密码芯片不变）；插件安装分阶段进度与完成徽标；抽屉滑入动效；设置页「关于与更新」信息层级（版本徽章 → 构建信息 → 更新面板 → 链接按钮）；安装/更新/下载错误都有中文原因与可操作按钮 |
-| v0.3.0 真机验收 | 通过：用 CI 产出的 v0.3.0 Windows 打包版在 Windows 真机运行（1882×1183），截取空画廊与 fixture 浏览页 `screenshots/00-empty-light-v030.png`、`01-browse-light-v030.png`：自绘标题栏（图标 / Vitrine / 路由上下文 / 右侧「本地画廊 · v0.3.0」）与系统窗口按钮避让正确，无原生标题栏，浅色布局与比例无回归 |
+| v0.3.0 真机验收 | 通过：用 CI 产出的 v0.3.0 Windows 打包版在 Windows 真机运行，截取空画廊与 fixture 浏览页：自绘标题栏（图标 / Vitrine / 路由上下文 / 右侧版本标识）与系统窗口按钮避让正确，无原生标题栏，浅色布局与比例无回归 |
+| v0.3.1 体验修补 | 通过：`Spinner` / `Skeleton` / 不确定态 `ProgressBar` / 更新检查图标改用 NSH 原生 `createMotion`（`spin` / `glow`），按钮 loading 复用 `Spinner`；真机截图裁掉窗口抓取带出的左/右/下各 11px 黑边（1882×1183 → 1860×1172），同步更新官网副本与文档尺寸 |
 | v0.3.0 待重拍 | 其余 14 张截图仍为 v0.2.0：尚未包含详情页下载区前移与「关于与更新」面板；后续版本重拍并替换 |
 
 ## 9. 移动端与紧凑布局（v0.2.0，Android）
@@ -240,7 +241,7 @@
 
 - **窗口配置**：`nsh.json` 的 `window.titleBar = { style: "hidden", height: 40 }`，系统原生标题栏不再显示，窗口拖拽、双击最大化、缩放与系统窗口按钮（最小化/最大化/关闭）仍由 NSH 宿主与 `nsh/base` 的 `TitleBar` 提供；`TitleBar` 在控件与系统按钮重叠时自动留出左右内边距，标题栏内容不与系统按钮打架。
 - **壳层结构**：`App.tsx` 根节点为纵向布局 `flex-col`；桌面端先渲染 40pt 的 `AppTitleBar`，其下是 `app-body`（`flex-1 relative flex-row overflow-hidden`）。侧栏、主区与所有覆盖层（抽屉、灯箱、解锁框、toast）都在 `app-body` 内，因此不会遮住标题栏与窗口按钮。
-- **内容层级**：左侧应用图标 + 「Vitrine」/ 分隔线 / 当前路由上下文（随导航即时更新：浏览、浏览 · 站点名、图集详情、下载中心、插件管理、设置、组件总览）；右侧弱化显示「本地画廊 · v0.3.0」。标题栏高度 40pt，介于 `sm` 控件 32pt 与常规 44pt 触控目标之间，桌面鼠标场景下保持紧凑。
+- **内容层级**：左侧应用图标 + 「Vitrine」/ 分隔线 / 当前路由上下文（随导航即时更新：浏览、浏览 · 站点名、图集详情、下载中心、插件管理、设置、组件总览）；右侧弱化显示「本地画廊 · v0.3.1」。标题栏高度 40pt，介于 `sm` 控件 32pt 与常规 44pt 触控目标之间，桌面鼠标场景下保持紧凑。
 - **移动端**：Android 不使用自绘标题栏，沿用系统状态栏与各页安全区顶栏（v0.2.0 规则不变）。
 
 ### 10.2 详情页下载区前移
@@ -250,8 +251,8 @@
 
 ### 10.3 设置页「关于与更新」信息层级
 
-1. 应用图标 + 应用名 + 版本徽章（`v0.3.0`）；
-2. 构建与运行环境：`build 3`、`NSH 0.12.0`（异步读取 `shellInfo()`，读取中显示占位）；
+1. 应用图标 + 应用名 + 版本徽章（`v0.3.1`）；
+2. 构建与运行环境：`build 4`、`NSH 0.12.0`（异步读取 `shellInfo()`，读取中显示占位）；
 3. `UpdatePanel`：更新状态徽章 → 更新说明 → 操作按钮 / 进度条 / 错误 Banner；
 4. 外链按钮：产品官网（`globe` 图标）、GitHub 仓库、插件规范、隐私政策。
 
@@ -266,3 +267,9 @@
 | 错误文案 | 权限不足 / 尚未下载 / 平台不支持 / 网络失败均有中文解释与下一步动作 |
 | 隐私 | 无账号、无遥测；`PRIVACY.md` 说明本地数据、网络范围、权限与删除方式 |
 | 官网 | `website/index.html` 单文件 + 本地截图资源，暖白画廊视觉延续应用设计系统 |
+
+## 11. v0.3.1：加载动效与截图修正
+
+- **原生加载动效**：新增 `src/ui/Spinner.tsx`（`createMotion({ enter: "spin" })` 绑定在图标容器 `style`，`testID="spinner"`），`Button` 的 `loading` 直接渲染 `Spinner`；`Skeleton` 与不确定态 `ProgressBar` 使用 `createMotion({ enter: "glow" })`；`UpdatePanel` 检查中渲染 `Spinner`，完成后回到静态 `refresh-cw`。减少动态效果时由 NSH motion 落到终点，不再依赖 NSH 中不存在的 `animate-spin` / `animate-pulse` 关键帧。
+- **截图黑边**：真机窗口抓取包含左/右/下各 11px 纯黑边；按有效客户区裁切后两张 v0.3.1 截图（`screenshots/00-empty-light-v031.png`、`01-browse-light-v031.png`）与官网副本均为 1860×1172，同时覆盖旧 v030 文件，文档与官网尺寸同步为 1860×1172。
+- **验证**：`nsh check`、`nsh test`、`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings` 通过；全仓无 `animate-spin` / `animate-pulse` 引用。

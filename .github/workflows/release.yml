@@ -1,0 +1,261 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Create or update the GitHub Release for a tag ref (tag pushes always publish)"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  NSH_VERSION: v0.12.0
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_PROFILE_TEST_DEBUG: "0"
+  CARGO_INCREMENTAL: "0"
+  # 覆盖 nsh runner 默认的 fat LTO / 单 codegen 单元，缩短 Windows 与 Android 打包时间。
+  CARGO_PROFILE_RUNNER_LTO: thin
+  CARGO_PROFILE_RUNNER_CODEGEN_UNITS: "16"
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Windows 打包：安装包 / 便携 zip / 带版本号的更新归档 / MSIX（配置证书时签名）
+  # ---------------------------------------------------------------------------
+  package-windows:
+    name: Package · Windows x64
+    runs-on: windows-latest
+    timeout-minutes: 35
+    env:
+      WINDOWS_CERT_PFX_BASE64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: native-shell/setup-nsh@v1
+        with:
+          version: ${{ env.NSH_VERSION }}
+
+      - name: Setup Rust (stable)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo (vitrine-native)
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ext/vitrine-native -> target
+          key: package-windows
+
+      - name: Cache NSH compiler cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.nsh/cache/rustc
+          key: nsh-rustc-windows-${{ env.NSH_VERSION }}-${{ hashFiles('nsh.lock', 'ext/vitrine-native/Cargo.lock') }}-v1
+          restore-keys: |
+            nsh-rustc-windows-${{ env.NSH_VERSION }}-
+
+      - name: Prepare MSIX signing certificate (optional)
+        id: cert
+        if: env.WINDOWS_CERT_PFX_BASE64 != ''
+        uses: timheuer/base64-to-file@v2
+        with:
+          fileName: vitrine-sign.pfx
+          encodedString: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
+
+      - name: Package Windows (MSIX, unsigned)
+        if: steps.cert.outputs.filePath == ''
+        run: nsh package --target windows --format msix
+
+      - name: Package Windows (MSIX, signed)
+        if: steps.cert.outputs.filePath != ''
+        shell: pwsh
+        env:
+          NSH_WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+          SIGN_PFX: ${{ steps.cert.outputs.filePath }}
+        run: nsh package --target windows --format msix --sign "$env:SIGN_PFX"
+
+      - name: Upload Windows package
+        uses: actions/upload-artifact@v7
+        with:
+          name: vitrine-windows-x64
+          path: |
+            .nsh/out/Vitrine.zip
+            .nsh/out/Vitrine-setup.exe
+            .nsh/out/Vitrine-windows.map
+            .nsh/out/Vitrine.msix
+            .nsh/out/Vitrine-*-windows-*.zip
+          if-no-files-found: error
+
+  # ---------------------------------------------------------------------------
+  # Android 打包：arm64-v8a APK（配置 ANDROID_KEYSTORE_* 时用发布密钥签名）
+  # ---------------------------------------------------------------------------
+  package-android:
+    name: Package · Android (arm64-v8a)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      ANDROID_NDK_VERSION: 27.2.12479018
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: native-shell/setup-nsh@v1
+        with:
+          version: ${{ env.NSH_VERSION }}
+          components: android, android-link-kit
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: "platform-tools platforms;android-36 build-tools;36.0.0 ndk;27.2.12479018"
+
+      - name: Expose Android NDK path
+        shell: pwsh
+        run: |
+          $ndk = Join-Path $env:ANDROID_HOME "ndk\$env:ANDROID_NDK_VERSION"
+          if (-not (Test-Path $ndk)) { throw "Android NDK not found at $ndk" }
+          "ANDROID_NDK_HOME=$ndk" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Setup Rust (stable + Android target)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Cache Cargo (vitrine-native)
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ext/vitrine-native -> target
+          key: android-arm64
+
+      - name: Cache NSH compiler cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.nsh/cache/rustc
+          key: nsh-rustc-android-${{ env.NSH_VERSION }}-${{ hashFiles('nsh.lock', 'ext/vitrine-native/Cargo.lock') }}-v1
+          restore-keys: |
+            nsh-rustc-android-${{ env.NSH_VERSION }}-
+
+      - name: Prepare Android release keystore (optional)
+        id: keystore
+        if: env.ANDROID_KEYSTORE_BASE64 != ''
+        uses: timheuer/base64-to-file@v2
+        with:
+          fileName: vitrine-release.p12
+          encodedString: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+
+      - name: Package Android (release signed)
+        if: steps.keystore.outputs.filePath != ''
+        shell: pwsh
+        env:
+          NSH_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEYSTORE_FILE: ${{ steps.keystore.outputs.filePath }}
+        run: nsh package --target android --abi arm64-v8a --keystore "$env:ANDROID_KEYSTORE_FILE" --key-alias "$env:ANDROID_KEY_ALIAS"
+
+      - name: Package Android (debug fallback)
+        if: steps.keystore.outputs.filePath == ''
+        run: nsh package --target android --abi arm64-v8a
+
+      - name: Upload Android package
+        uses: actions/upload-artifact@v7
+        with:
+          name: vitrine-android-arm64
+          path: |
+            .nsh/out/Vitrine.apk
+            .nsh/out/Vitrine-android.map
+            .nsh/out/Vitrine-*-android-*.apk
+          if-no-files-found: error
+
+  # ---------------------------------------------------------------------------
+  # 标签发布：只提取当前版本更新日志，生成并签名更新清单，用 softprops/action-gh-release 发布
+  # ---------------------------------------------------------------------------
+  release:
+    name: GitHub Release (tag)
+    if: startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'push' || inputs.publish)
+    needs: [package-windows, package-android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: native-shell/setup-nsh@v1
+        with:
+          version: ${{ env.NSH_VERSION }}
+
+      - name: Download Windows package
+        uses: actions/download-artifact@v8
+        with:
+          name: vitrine-windows-x64
+          path: dist
+
+      - name: Download Android package
+        uses: actions/download-artifact@v8
+        with:
+          name: vitrine-android-arm64
+          path: dist
+
+      - name: Extract release notes for this tag
+        id: notes
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const fs = require("fs");
+            const tag = context.ref.replace("refs/tags/", "");
+            const version = tag.replace(/^v/, "");
+            const lines = fs.readFileSync("CHANGELOG.md", "utf8").split(/\r?\n/);
+            const start = lines.findIndex((line) => line.startsWith(`## [v${version}]`));
+            if (start < 0) throw new Error(`CHANGELOG.md 缺少 v${version} 的版本章节`);
+            let end = lines.findIndex((line, index) => index > start && line.startsWith("## ["));
+            if (end < 0) end = lines.length;
+            const body = `${lines.slice(start, end).join("\n").trim()}\n`;
+            fs.writeFileSync("release-notes.md", body);
+            core.setOutput("version", version);
+            core.info(`发布说明来自 CHANGELOG.md v${version}（${body.length} 字符）`);
+
+      - name: Build signed update manifest
+        shell: bash
+        env:
+          UPDATE_SECRET: ${{ secrets.UPDATE_SECRET }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          key="$RUNNER_TEMP/update.secret"
+          printf '%s' "$UPDATE_SECRET" > "$key"
+          chmod 600 "$key"
+          trap 'rm -f "$key"' EXIT
+          shopt -s nullglob
+          archives=(dist/Vitrine-*-windows-*.zip dist/Vitrine-*-android-*.apk)
+          if [ ${#archives[@]} -eq 0 ]; then
+            echo "没有找到带版本号的更新归档" >&2
+            exit 1
+          fi
+          nsh update-manifest "${archives[@]}" \
+            --notes release-notes.md \
+            --key "$key" \
+            --base-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}" \
+            -o dist
+          ls -lh dist
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          name: Vitrine ${{ github.ref_name }}
+          body_path: release-notes.md
+          files: dist/*
+          fail_on_unmatched_files: true
+          overwrite_files: true
+          make_latest: true

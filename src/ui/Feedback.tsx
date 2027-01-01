@@ -1,26 +1,25 @@
-// 反馈与容器控件：Spinner、Skeleton、Badge、Separator、Surface、EmptyState、ErrorState、Banner。
+// 反馈与容器控件：Skeleton、Badge、Separator、Surface、EmptyState、ErrorState、Banner（Spinner 在 Spinner.tsx）。
 import type { JSX } from "nsh";
-import { Text, View } from "nsh";
+import { createMotion, Text, View } from "nsh";
 import { Icon, type IconName } from "./Icon";
 import { Button } from "./Button";
 import { cx, RADIUS, type Tone } from "./tokens";
 import { motionClass } from "./motion";
 
-export function Spinner(props: { size?: number; tone?: Tone; class?: string }) {
-  return <Icon name="loader-circle" size={props.size ?? 16} tone={props.tone ?? "muted"} class={cx("animate-spin", props.class)} />;
-}
+export { Spinner } from "./Spinner";
 
-/** 进度条：value 为 0..1；为 null 时显示不确定进度（脉冲占满条）。 */
+/** 进度条：value 为 0..1；为 null 时显示不确定进度（用原生 glow 循环脉冲）。 */
 export function ProgressBar(props: {
   value: number | null;
   tone?: "brass" | "success";
   class?: string;
   testID?: string;
 }) {
+  const pulse = createMotion({ enter: "glow" });
   const pct = () => (props.value == null ? null : Math.max(0, Math.min(100, Math.round(props.value * 100))));
-  const fillStyle = (): { width: `${number}%` } | undefined => {
+  const fillStyle = () => {
     const v = pct();
-    return v == null ? undefined : { width: `${v}%` };
+    return v == null ? pulse.style : { width: `${v}%` as const };
   };
   return (
     <View class={cx("h-1.5 w-full rounded-full bg-muted overflow-hidden", props.class)} testID={props.testID}>
@@ -29,7 +28,7 @@ export function ProgressBar(props: {
           "h-full rounded-full",
           props.tone === "success" ? "bg-success" : "bg-brass",
           motionClass("base", "all"),
-          pct() == null ? "w-full opacity-60 animate-pulse" : undefined,
+          pct() == null ? "w-full" : undefined,
         )}
         style={fillStyle()}
         testID={props.testID ? `${props.testID}-fill` : undefined}
@@ -39,7 +38,8 @@ export function ProgressBar(props: {
 }
 
 export function Skeleton(props: { class?: string }) {
-  return <View class={cx("bg-muted animate-pulse", RADIUS.control, props.class)} />;
+  const glow = createMotion({ enter: "glow" });
+  return <View class={cx("bg-muted", RADIUS.control, props.class)} style={glow.style} />;
 }
 
 export function Badge(props: {

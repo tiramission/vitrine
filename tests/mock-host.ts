@@ -534,7 +534,7 @@ export function makeHost(options?: HostOptions): MockHost {
 
   const native: Record<string, {} | null | ((...args: any[]) => unknown)> = {
     // ---- 应用信息 ----
-    "AppInfo.version": () => "0.3.0",
+    "AppInfo.version": () => "0.3.1",
     "AppInfo.repoUrl": () => "https://github.com/tiramission/vitrine",
     "AppInfo.dataDir": () => "C:\\Users\\mock\\AppData\\Vitrine",
 
@@ -823,7 +823,7 @@ export function makeHost(options?: HostOptions): MockHost {
     installOnQuit: async () => {
       state.updateInstallOnQuitCalls += 1;
     },
-    shellInfo: () => ({ version: "0.3.0", build: 3, nshVersion: "0.12.0", packages: false }),
+    shellInfo: () => ({ version: "0.3.1", build: 4, nshVersion: "0.12.0", packages: false }),
   };
 
   return {
