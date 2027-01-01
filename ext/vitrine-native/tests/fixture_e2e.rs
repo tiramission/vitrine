@@ -706,3 +706,58 @@ fn trapped_plugin_recovers_and_spinning_plugin_times_out() {
         "elapsed {elapsed:?}"
     );
 }
+
+#[test]
+fn pending_install_uses_cached_bytes_once_and_supports_retry_or_discard() {
+    // 1) 检查后原文件被移除，仍可用缓存字节安装；token 只能消费一次。
+    let tmp = tempfile::tempdir().unwrap();
+    let core = fresh_host(tmp.path());
+    let copied = tmp.path().join("fixture-copy.wasm");
+    std::fs::copy(dist_file("fixture.wasm"), &copied).unwrap();
+    let preview = core
+        .inspect_plugin(&copied.to_string_lossy())
+        .expect("inspect copied fixture");
+    assert!(!preview.token.is_empty());
+    std::fs::remove_file(&copied).unwrap();
+    let meta = core
+        .install_pending(&preview.token)
+        .expect("install from cached bytes");
+    assert_eq!(meta.id, "fixture-site");
+    assert!(meta.enabled);
+    let e = core.install_pending(&preview.token).unwrap_err();
+    assert!(e.contains("失效"), "unexpected: {e}");
+
+    // 2) 写入失败后恢复待安装项，排除故障后可直接用同一 token 重试。
+    let tmp_retry = tempfile::tempdir().unwrap();
+    let core_retry = fresh_host(tmp_retry.path());
+    let preview_retry = core_retry
+        .inspect_plugin(&dist_file("fixture.wasm"))
+        .expect("inspect fixture for retry");
+    let blocked = tmp_retry
+        .path()
+        .join("plugins")
+        .join("fixture-site")
+        .join("plugin.wasm");
+    std::fs::create_dir_all(&blocked).unwrap();
+    let e = core_retry
+        .install_pending(&preview_retry.token)
+        .unwrap_err();
+    assert!(!e.is_empty());
+    std::fs::remove_dir_all(&blocked).unwrap();
+    let meta = core_retry
+        .install_pending(&preview_retry.token)
+        .expect("retry after fixing target");
+    assert_eq!(meta.id, "fixture-site");
+
+    // 3) 丢弃后 token 立即失效，且不会再保留插件字节。
+    let tmp_discard = tempfile::tempdir().unwrap();
+    let core_discard = fresh_host(tmp_discard.path());
+    let preview_discard = core_discard
+        .inspect_plugin(&dist_file("fixture.wasm"))
+        .expect("inspect fixture for discard");
+    core_discard.discard_pending(&preview_discard.token);
+    let e = core_discard
+        .install_pending(&preview_discard.token)
+        .unwrap_err();
+    assert!(e.contains("失效"), "unexpected: {e}");
+}

@@ -1,5 +1,5 @@
 // 插件管理：安装 / 更新（先检查 .wasm 并展示权限摘要）、启用 / 停用、卸载、日志查看。
-import { createMotion, effect, Scroll, signal, Text, View, windowSize } from "nsh";
+import { effect, Scroll, signal, Text, View, windowSize } from "nsh";
 import { Picker } from "nsh";
 import { FileDialog } from "nsh/desktop";
 import { parseError } from "../api";
@@ -7,12 +7,12 @@ import { errorText, formatBytes, formatClock, formatTimestamp } from "../format"
 import {
   clearPluginLogs,
   copyText,
-  installPluginBytes,
-  installPluginFile,
-  installedPlugins,
-  installRequest,
+  discardPluginPreview,
   inspectPluginBytes,
   inspectPluginFile,
+  installPluginPending,
+  installedPlugins,
+  installRequest,
   loadPluginLogs,
   openExternal,
   refreshPlugins,
@@ -21,12 +21,12 @@ import {
 } from "../store";
 import type { InstallPreview, LogEntry, PluginMeta } from "../types";
 import { PageTop } from "../components/PageTop";
-import { Badge, Banner, EmptyState, ErrorState, ProgressBar, Skeleton, Spinner, Surface } from "../ui/Feedback";
-import { Button, IconButton } from "../ui/Button";
+import { Badge, Banner, EmptyState, ErrorState, ProgressBar, Spinner, Surface } from "../ui/Feedback";
+import { Button } from "../ui/Button";
 import { Switch } from "../ui/Switch";
 import { Dialog, confirmAction } from "../ui/Dialog";
 import { Icon, type IconName } from "../ui/Icon";
-import { cx, RADIUS } from "../ui/tokens";
+import { cx, FOCUS_RING, RADIUS } from "../ui/tokens";
 import { toast } from "../ui/Toast";
 import { isCompact, isPhone, isTouch, pick, safeBottom } from "../ui/responsive";
 
@@ -36,58 +36,27 @@ const STORAGE_QUOTA = "16 MiB";
 const MAX_PLUGIN_BYTES = 32 * 1024 * 1024;
 
 let handledInstallRequest = 0;
-/** 移动端文件选择器选中的插件字节（桌面走 FileDialog 的临时路径，不需要这份缓存）。 */
-let pickedBytes: { name: string; bytes: Uint8Array } | null = null;
 
-/** 安装过渡动画的阶段：校验清单 → 写入并注册 → 完成（勾选弹出，短暂停留后关闭对话框）。 */
-type InstallStage = "idle" | "preparing" | "installing" | "done";
-
-/** 完成态徽标：挂载时用 NSH 原生 popIn 动效弹入（尊重“减少动态效果”）。 */
-function InstallDoneBadge() {
-  const pop = createMotion({ enter: "popIn" });
-  return (
-    <View class="size-14 items-center justify-center rounded-full bg-success/15" style={pop.style} testID="install-done">
-      <Icon name="circle-check" size={30} tone="success" />
-    </View>
-  );
-}
-
-function InstallProgressPanel(props: { name: string; version: string; stage: InstallStage; progress: number }) {
-  const label = () => {
-    if (props.stage === "preparing") return "正在校验插件清单与组件…";
-    if (props.stage === "installing") return "正在写入插件并注册站点…";
-    return "安装完成，正在刷新画廊…";
-  };
-  const pct = () => (props.stage === "done" ? 100 : Math.max(0, Math.min(100, props.progress)));
+/** 安装进行中的真实状态反馈：宿主校验并写入时展示转圈与不确定进度条，不额外等待。 */
+function InstallProgressPanel(props: { name: string; version: string }) {
   return (
     <View class="gap-4 py-2" testID="install-progress">
       <View class="items-center gap-3 py-2">
-        <If when={props.stage === "done"}>
-          <InstallDoneBadge />
-        </If>
-        <If when={props.stage !== "done"}>
-          <View class="size-14 items-center justify-center rounded-full bg-brass/15">
-            <Spinner size={26} tone="brass" />
-          </View>
-        </If>
+        <View class="size-14 items-center justify-center rounded-full bg-brass/15">
+          <Spinner size={26} tone="brass" />
+        </View>
         <View class="items-center gap-1">
           <Text class="text-sm font-semibold text-foreground" testID="install-progress-label">
-            {label()}
+            正在安装插件…
           </Text>
           <Text class="text-[11px] text-muted-foreground">{`${props.name} v${props.version}`}</Text>
         </View>
       </View>
       <View class="gap-1.5">
-        <ProgressBar
-          value={pct() / 100}
-          tone={props.stage === "done" ? "success" : "brass"}
-          testID="install-progress-bar"
-        />
+        <ProgressBar value={null} tone="brass" testID="install-progress-bar" />
         <View class="flex-row items-center justify-between">
-          <Text class="text-[11px] text-muted-foreground" style={{ fontVariant: ["tabular-nums"] }}>{`${pct()}%`}</Text>
-          <Text class="text-[11px] text-muted-foreground">
-            {props.stage === "done" ? "即将完成" : "请稍候，不要关闭窗口"}
-          </Text>
+          <Text class="text-[11px] text-muted-foreground">正在写入插件并注册站点</Text>
+          <Text class="text-[11px] text-muted-foreground">请稍候</Text>
         </View>
       </View>
     </View>
@@ -99,27 +68,70 @@ function baseName(path: string): string {
   return parts[parts.length - 1] || path;
 }
 
-function featureList(meta: { features: PluginMeta["features"] }): { label: string; on: boolean }[] {
-  return [
-    { label: "搜索", on: meta.features.search },
-    { label: "分类", on: meta.features.categories },
-    { label: "密码帖", on: meta.features.password },
-    { label: "附加下载", on: meta.features.downloads },
-  ];
+function enabledFeatureLabels(features: PluginMeta["features"]): string[] {
+  const labels: string[] = [];
+  if (features.search) labels.push("搜索");
+  if (features.categories) labels.push("分类");
+  if (features.password) labels.push("密码帖");
+  if (features.downloads) labels.push("附加下载");
+  return labels;
 }
 
-function PermRow(props: { icon: IconName; label: string; value: string }) {
+function PermissionChips(props: { features: PluginMeta["features"] }) {
+  const labels = enabledFeatureLabels(props.features);
   return (
-    <View class="flex-row items-start gap-2.5">
-      <View class="mt-0.5">
-        <Icon name={props.icon} size={isTouch() ? 16 : 14} tone="muted" />
+    <View class="flex-row items-center gap-1.5 flex-wrap">
+      <If when={labels.length > 0}>
+        <Each of={labels} key={(label) => label}>
+          {(label) => <Badge tone="brass" icon="check" label={label()} />}
+        </Each>
+      </If>
+      <If when={labels.length === 0}>
+        <Text class="text-xs text-muted-foreground">仅基础浏览能力</Text>
+      </If>
+    </View>
+  );
+}
+
+function PermissionDetails(props: {
+  fetchHosts: string[];
+  mediaHosts: string[];
+  mediaReferer?: string | null;
+  tickIntervalMs?: number | null;
+}) {
+  const lineHeight = isTouch() ? 20 : 18;
+  return (
+    <View class="gap-3">
+      <View class="gap-1">
+        <Text class="text-[11px] font-medium text-muted-foreground">{`数据请求域名（${props.fetchHosts.length}）`}</Text>
+        <Text class={cx("text-foreground", pick("text-xs", "text-[13px]"))} style={{ lineHeight }}>
+          {props.fetchHosts.length > 0 ? props.fetchHosts.join("、") : "不请求网络（仅使用内置或本地数据）"}
+        </Text>
       </View>
-      <Text class={cx("text-muted-foreground w-24 shrink-0", pick("text-xs", "text-[13px]"))} style={{ lineHeight: isTouch() ? 20 : 18 }}>
-        {props.label}
-      </Text>
-      <Text class={cx("flex-1 text-foreground", pick("text-xs", "text-[13px]"))} style={{ lineHeight: isTouch() ? 20 : 18 }}>
-        {props.value}
-      </Text>
+      <View class="gap-1">
+        <Text class="text-[11px] font-medium text-muted-foreground">{`媒体域名（${props.mediaHosts.length}）`}</Text>
+        <Text class={cx("text-foreground", pick("text-xs", "text-[13px]"))} style={{ lineHeight }}>
+          {props.mediaHosts.length > 0 ? props.mediaHosts.join("、") : "不加载外部媒体"}
+        </Text>
+      </View>
+      <If when={props.mediaReferer}>
+        <View class="gap-1">
+          <Text class="text-[11px] font-medium text-muted-foreground">媒体 Referer</Text>
+          <Text class={cx("text-foreground", pick("text-xs", "text-[13px]"))} style={{ lineHeight }}>
+            {props.mediaReferer ?? ""}
+          </Text>
+        </View>
+      </If>
+      <View class="flex-row items-center justify-between gap-3">
+        <Text class={cx("text-muted-foreground", pick("text-xs", "text-[13px]"))}>定时刷新</Text>
+        <Text class={cx("text-foreground", pick("text-xs", "text-[13px]"))}>
+          {props.tickIntervalMs ? `每 ${Math.round((props.tickIntervalMs ?? 0) / 1000)} 秒` : "不启用"}
+        </Text>
+      </View>
+      <View class="flex-row items-center justify-between gap-3">
+        <Text class={cx("text-muted-foreground", pick("text-xs", "text-[13px]"))}>本地存储配额</Text>
+        <Text class={cx("text-foreground", pick("text-xs", "text-[13px]"))}>{`${STORAGE_QUOTA}（每插件）`}</Text>
+      </View>
     </View>
   );
 }
@@ -132,39 +144,25 @@ function Permissions(props: {
   tickIntervalMs?: number | null;
 }) {
   return (
-    <View class="gap-2">
-      <View class="flex-row items-center gap-2 flex-wrap">
-        <Each of={featureList({ features: props.features })} key={(f) => f.label}>
-          {(f) => (
-            <Badge
-              tone={f().on ? "brass" : "neutral"}
-              icon={f().on ? "check" : "x"}
-              label={f().label}
-            />
-          )}
-        </Each>
+    <View class="gap-3">
+      <View class="gap-1.5">
+        <Text class="text-[11px] font-medium text-muted-foreground">已请求功能</Text>
+        <PermissionChips features={props.features} />
       </View>
-      <PermRow
-        icon="link"
-        label="数据请求域名"
-        value={props.fetchHosts.length > 0 ? props.fetchHosts.join("、") : "不请求网络（仅使用内置或本地数据）"}
+      <PermissionDetails
+        fetchHosts={props.fetchHosts}
+        mediaHosts={props.mediaHosts}
+        mediaReferer={props.mediaReferer}
+        tickIntervalMs={props.tickIntervalMs}
       />
-      <PermRow
-        icon="images"
-        label="媒体域名"
-        value={props.mediaHosts.length > 0 ? props.mediaHosts.join("、") : "不加载外部媒体"}
-      />
-      <If when={props.mediaReferer}>
-        <PermRow icon="shield-check" label="媒体 Referer" value={props.mediaReferer ?? ""} />
-      </If>
-      <PermRow
-        icon="clock"
-        label="定时刷新"
-        value={props.tickIntervalMs ? `每 ${Math.round((props.tickIntervalMs ?? 0) / 1000)} 秒` : "不启用"}
-      />
-      <PermRow icon="hard-drive" label="本地存储配额" value={`${STORAGE_QUOTA}（每插件）`} />
     </View>
   );
+}
+
+function permissionSummary(meta: PluginMeta): string {
+  const data = meta.fetchHosts.length > 0 ? `数据 ${meta.fetchHosts.length} 个域名` : "不请求网络";
+  const media = meta.mediaHosts.length > 0 ? `媒体 ${meta.mediaHosts.length} 个域名` : "不加载媒体";
+  return `${data} · ${media} · 存储 ${STORAGE_QUOTA}`;
 }
 
 function PluginCard(props: {
@@ -175,6 +173,7 @@ function PluginCard(props: {
   onUninstall: () => void;
 }) {
   const m = () => props.meta;
+  const detailsOpen = signal(false);
   return (
     <Surface class="p-4 gap-3" testID={`plugin-${m().id}`}>
       <View class="flex-row items-start gap-3">
@@ -187,17 +186,13 @@ function PluginCard(props: {
               {m().name}
             </Text>
             <Badge tone="neutral" label={`v${m().version}`} />
-            <If when={!m().enabled}>
-              <Badge tone="neutral" label="已停用" />
-            </If>
           </View>
           <Text class={cx("text-muted-foreground", pick("text-[11px]", "text-xs"))} style={{ numberOfLines: 1 }}>
             {m().id}
             {m().author ? ` · ${m().author}` : ""}
           </Text>
         </View>
-        <View class="flex-row items-center gap-2 shrink-0">
-          <Text class={cx("text-muted-foreground", pick("text-xs", "text-[13px]"))}>{() => (m().enabled ? "已启用" : "已停用")}</Text>
+        <View class="items-center gap-1 shrink-0">
           <Switch
             checked={m().enabled}
             disabled={props.busy}
@@ -205,26 +200,60 @@ function PluginCard(props: {
             onChange={(v) => props.onToggle(v)}
             testID={`plugin-switch-${m().id}`}
           />
+          <Text class={cx("text-[11px] font-medium", m().enabled ? "text-success" : "text-muted-foreground")}>
+            {() => (m().enabled ? "已启用" : "已停用")}
+          </Text>
         </View>
       </View>
 
       <If when={!!m().description}>
-        <Text class={cx("text-muted-foreground", pick("text-sm", "text-[15px]"))} style={{ lineHeight: isTouch() ? 23 : 21 }}>
+        <Text class={cx("text-muted-foreground", pick("text-[13px]", "text-sm"))} style={{ lineHeight: isTouch() ? 22 : 20 }}>
           {m().description}
         </Text>
       </If>
 
-      <View class="gap-2 px-3 py-2.5 rounded-(--radius) bg-muted/50 border border-border">
-        <Permissions
-          features={m().features}
-          fetchHosts={m().fetchHosts}
-          mediaHosts={m().mediaHosts}
-          mediaReferer={m().mediaReferer}
-          tickIntervalMs={m().tickIntervalMs}
-        />
+      <View class="gap-1">
+        <PermissionChips features={m().features} />
+        <View
+          class={cx(
+            "flex-row items-center justify-between gap-2 rounded-(--radius) px-1 -mx-1",
+            pick("h-8", "h-11"),
+            FOCUS_RING,
+            "hover:bg-muted/50 active:bg-muted",
+          )}
+          role="button"
+          focusable
+          accessibilityLabel={detailsOpen() ? `收起 ${m().name} 的权限详情` : `查看 ${m().name} 的权限详情`}
+          accessibilityState={{ expanded: detailsOpen() }}
+          testID={`plugin-permissions-toggle-${m().id}`}
+          onPress={() => detailsOpen.set(!detailsOpen())}
+        >
+          <Text class="flex-1 text-xs text-muted-foreground" style={{ numberOfLines: 1 }}>
+            {permissionSummary(m())}
+          </Text>
+          <View class="flex-row items-center gap-1 shrink-0">
+            <Text class={cx("text-xs font-medium", detailsOpen() ? "text-foreground" : "text-brass")}>
+              {detailsOpen() ? "收起权限" : "权限详情"}
+            </Text>
+            <Icon name={detailsOpen() ? "chevron-up" : "chevron-down"} size={14} tone={detailsOpen() ? "muted" : "brass"} />
+          </View>
+        </View>
+        <If when={detailsOpen()}>
+          <View
+            class="gap-2 px-3 py-3 rounded-(--radius) bg-muted/40 border border-border"
+            testID={`plugin-permissions-${m().id}`}
+          >
+            <PermissionDetails
+              fetchHosts={m().fetchHosts}
+              mediaHosts={m().mediaHosts}
+              mediaReferer={m().mediaReferer}
+              tickIntervalMs={m().tickIntervalMs}
+            />
+          </View>
+        </If>
       </View>
 
-      <View class={isCompact() ? "flex-col items-stretch gap-2.5" : "flex-row items-center justify-between gap-2"}>
+      <View class={isCompact() ? "gap-2.5 pt-2 border-t border-border" : "flex-row items-center justify-between gap-2 pt-2 border-t border-border"}>
         <Text class={cx("flex-1 text-muted-foreground", pick("text-[11px]", "text-xs"))} style={{ numberOfLines: 1 }}>
           {`安装于 ${formatTimestamp(m().installedAtMs)} · ${formatBytes(m().sizeBytes)} · sha256 ${m().sha256.slice(0, 12)}…`}
         </Text>
@@ -259,22 +288,14 @@ export function PluginsPage() {
   const inspectError = signal<string | null>(null);
   const installBusy = signal(false);
   const installError = signal<string | null>(null);
-  const installStage = signal<InstallStage>("idle");
-  const installProgress = signal(0);
-  let installStageTimer: number | null = null;
   const busyPluginId = signal<string | null>(null);
 
-  function clearInstallStageTimer() {
-    if (installStageTimer !== null) {
-      clearTimeout(installStageTimer);
-      installStageTimer = null;
-    }
-  }
-
-  function resetInstallAnim() {
-    clearInstallStageTimer();
-    installStage.set("idle");
-    installProgress.set(0);
+  function cancelPreview() {
+    if (installBusy()) return;
+    const pv = preview();
+    preview.set(null);
+    installError.set(null);
+    if (pv?.token) void discardPluginPreview(pv.token);
   }
 
   const logsFor = signal<PluginMeta | null>(null);
@@ -286,7 +307,6 @@ export function PluginsPage() {
   async function pickPluginFile() {
     if (inspectBusy()) return;
     inspectError.set(null);
-    pickedBytes = null;
     if (isTouch()) {
       await pickOnMobile();
       return;
@@ -330,7 +350,6 @@ export function PluginsPage() {
     try {
       const bytes = new Uint8Array(await picked.file.arrayBuffer());
       const pv = await inspectPluginBytes(picked.name, bytes);
-      pickedBytes = { name: picked.name, bytes };
       preview.set(pv);
     } catch (e) {
       inspectError.set(errorText(parseError(e)));
@@ -357,34 +376,13 @@ export function PluginsPage() {
     if (!pv || installBusy()) return;
     installBusy.set(true);
     installError.set(null);
-    installStage.set("preparing");
-    installProgress.set(20);
-    clearInstallStageTimer();
-    // 真实安装耗时通常超过 160ms：先展示“校验中”，随后切到“写入并注册”。
-    installStageTimer = setTimeout(() => {
-      installStageTimer = null;
-      if (installStage() === "preparing") {
-        installStage.set("installing");
-        installProgress.set(68);
-      }
-    }, 160);
-    const picked = pickedBytes && pickedBytes.name === pv.path ? pickedBytes : null;
     try {
-      const meta = picked ? await installPluginBytes(picked.name, picked.bytes) : await installPluginFile(pv.path);
-      clearInstallStageTimer();
-      installStage.set("done");
-      installProgress.set(100);
-      // 完成态停留片刻，让进度条走完、勾选徽标弹入；随后收起对话框并提示结果。
-      await new Promise<void>((resolve) => setTimeout(resolve, 420));
-      if (picked) pickedBytes = null;
+      const meta = await installPluginPending(pv.token);
       preview.set(null);
-      resetInstallAnim();
       toast.success(`${pv.existingVersion ? "已更新" : "已安装"}「${meta.name}」v${meta.version}`);
     } catch (e) {
-      resetInstallAnim();
       installError.set(errorText(parseError(e)));
     } finally {
-      clearInstallStageTimer();
       installBusy.set(false);
     }
   }
@@ -459,12 +457,13 @@ export function PluginsPage() {
 
   return (
     <View class="absolute inset-0 z-20 flex flex-col bg-background" testID="plugins-page">
-      <PageTop title="插件管理" subtitle="安装 .wasm 站点插件来添加画廊来源；Vitrine 本身不内置任何站点。">
+      <PageTop title="插件管理" subtitle="用 .wasm 插件添加画廊来源">
         <If when={isPhone()}>
-          <IconButton
+          <Button
+            label="安装"
             icon="package"
-            label="安装插件…"
-            variant="primary"
+            size="sm"
+            loading={inspectBusy()}
             onPress={() => void pickPluginFile()}
             testID="install-plugin"
           />
@@ -526,11 +525,7 @@ export function PluginsPage() {
       <Dialog
         open={!!preview()}
         onOpenChange={(open) => {
-          if (!open && !installBusy()) {
-            preview.set(null);
-            pickedBytes = null;
-            resetInstallAnim();
-          }
+          if (!open) cancelPreview();
         }}
         title={
           preview()?.existingVersion
@@ -538,7 +533,7 @@ export function PluginsPage() {
             : `安装插件：${preview()?.name ?? ""}`
         }
         description={
-          installStage() !== "idle"
+          installBusy()
             ? "正在安装插件，请稍候。"
             : "请确认插件来源与它申请的权限。插件只能访问下列域名与本地存储配额。"
         }
@@ -546,60 +541,33 @@ export function PluginsPage() {
         testID="install-dialog"
         footer={
           <>
-            <If when={!installBusy() && installStage() === "idle"}>
-              <Button
-                label="取消"
-                variant="outline"
-                onPress={() => {
-                  preview.set(null);
-                  pickedBytes = null;
-                }}
-              />
+            <If when={!installBusy()}>
+              <Button label="取消" variant="outline" onPress={() => cancelPreview()} />
             </If>
-            <If when={installStage() === "done"}>
-              <View
-                class="flex-row items-center gap-1.5 h-9 px-3.5 rounded-(--radius) bg-success/15 border border-success/30"
-                testID="install-done-footer"
-              >
-                <Icon name="circle-check" size={16} tone="success" />
-                <Text class="text-sm font-medium text-success">安装完成</Text>
-              </View>
-            </If>
-            <If when={installStage() !== "done"}>
-              <Button
-                label={
-                  installBusy()
-                    ? installStage() === "installing"
-                      ? "正在安装…"
-                      : "正在校验…"
-                    : preview()?.existingVersion
-                      ? preview()?.downgrade
-                        ? "降级安装"
-                        : "更新"
-                      : "安装"
-                }
-                icon="check"
-                loading={installBusy()}
-                disabled={installBusy()}
-                onPress={() => void confirmInstall()}
-                testID="install-confirm"
-              />
-            </If>
+            <Button
+              label={
+                installBusy()
+                  ? "正在安装…"
+                  : preview()?.existingVersion
+                    ? preview()?.downgrade
+                      ? "降级安装"
+                      : "更新"
+                    : "安装"
+              }
+              icon="check"
+              loading={installBusy()}
+              disabled={installBusy()}
+              onPress={() => void confirmInstall()}
+              testID="install-confirm"
+            />
           </>
         }
       >
         {() => {
           const pv = preview();
           if (!pv) return null;
-          if (installStage() !== "idle") {
-            return (
-              <InstallProgressPanel
-                name={pv.name}
-                version={pv.version}
-                stage={installStage()}
-                progress={installProgress()}
-              />
-            );
+          if (installBusy()) {
+            return <InstallProgressPanel name={pv.name} version={pv.version} />;
           }
           return (
             <View class="gap-3">

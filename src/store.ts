@@ -23,8 +23,8 @@ import {
   getSettings,
   getCacheStats as readCacheStats,
   inspectPluginBytes as inspectPluginBytesApi,
-  installPlugin,
-  installPluginBytes as installPluginBytesApi,
+  installPluginPending as installPluginPendingApi,
+  discardPluginPreview as discardPluginPreviewApi,
   openDataDir,
   openDownloadDir,
   openDownloadInFolder,
@@ -109,7 +109,7 @@ export function applyTheme(theme: string) {
 
 // 应用信息（版本 / 仓库 / 数据目录）：启动时向宿主读取一次，供侧栏与设置页展示。
 const appInfoSig = signal<{ version: string; repoUrl: string; dataDir: string }>({ version: "", repoUrl: "", dataDir: "" });
-export const appVersionLabel = () => appInfoSig().version || "0.4.1";
+export const appVersionLabel = () => appInfoSig().version || "0.4.2";
 export const appRepoUrlLabel = () => appInfoSig().repoUrl || "https://github.com/tiramission/vitrine";
 
 let initialized = false;
@@ -871,32 +871,32 @@ export async function uninstallPluginAction(plugin: PluginMeta) {
   }
 }
 
-/** 检查 .wasm 文件并返回安装/更新预览。 */
-export async function inspectPluginFile(path: string): Promise<InstallPreview> {
-  return await inspectPlugin(path);
-}
-
-/** 确认后安装 / 更新插件。 */
-export async function installPluginFile(path: string): Promise<PluginMeta> {
-  const meta = await installPlugin(path);
+/** 确认后安装 / 更新插件：凭预览 token 安装，宿主直接使用检查阶段缓存的字节。 */
+export async function installPluginPending(token: string): Promise<PluginMeta> {
+  const meta = await installPluginPendingApi(token);
   await refreshPlugins();
   await refreshSites();
   await pollDownloads();
   return meta;
+}
+
+/** 取消 / 关闭安装确认对话框时释放宿主缓存的待安装插件字节。 */
+export async function discardPluginPreview(token: string) {
+  try {
+    await discardPluginPreviewApi(token);
+  } catch {
+    // 释放缓存失败不影响界面；下一次检查或应用退出时会自动覆盖 / 释放。
+  }
+}
+
+/** 检查 .wasm 文件并返回安装/更新预览（宿主会缓存待安装字节并返回 token）。 */
+export async function inspectPluginFile(path: string): Promise<InstallPreview> {
+  return await inspectPlugin(path);
 }
 
 /** 检查应用内选取的 .wasm 字节（移动端文件选择器）并返回安装/更新预览。 */
 export async function inspectPluginBytes(name: string, bytes: Uint8Array): Promise<InstallPreview> {
   return await inspectPluginBytesApi(name, bytes);
-}
-
-/** 确认后安装 / 更新应用内选取的插件字节。 */
-export async function installPluginBytes(name: string, bytes: Uint8Array): Promise<PluginMeta> {
-  const meta = await installPluginBytesApi(name, bytes);
-  await refreshPlugins();
-  await refreshSites();
-  await pollDownloads();
-  return meta;
 }
 
 export async function loadPluginLogs(id: string): Promise<{ entries: LogEntry[]; text: string }> {
