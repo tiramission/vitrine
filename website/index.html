@@ -387,14 +387,14 @@
           <p class="lede">Vitrine（橱窗）是一个<strong>不内置任何站点</strong>的自定义站点画廊。所有来源都以 <code>.wasm</code> 插件的形式由你安装：看图、看视频、下载图集。你的画廊，只摆你选择的内容。</p>
           <div class="cta-row">
             <a class="btn btn-primary" href="#download">
-              下载 v0.3.1
+              下载 v0.4.0
               <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
             </a>
             <a class="btn btn-outline" href="https://github.com/tiramission/vitrine/blob/main/docs/plugin-spec.md">阅读插件规范</a>
             <a class="btn btn-ghost" href="#gallery">先看看界面</a>
           </div>
           <div class="hero-meta">
-            <span><i class="dot"></i> v0.3.1 已发布</span>
+            <span><i class="dot"></i> v0.4.0 已发布</span>
             <span>Windows 10 1809+ x64</span>
             <span>Android 8.0+（arm64-v8a）</span>
             <span>MIT 开源 · 无遥测</span>
@@ -408,7 +408,7 @@
               <b>Vitrine</b>
               <span class="sep"></span>
               <span>浏览 · 示例画廊</span>
-              <span class="right">本地画廊 · v0.3.1</span>
+              <span class="right">本地画廊 · v0.4.0</span>
             </div>
             <img class="shot" src="assets/screenshots/01-browse-light-v031.png" alt="Vitrine v0.3.1 浏览页真机截图：自绘标题栏、侧栏分类树与三列帖子卡片网格" width="1860" height="1172">
           </div>
@@ -471,7 +471,7 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
             </div>
             <h3>像样的画廊体验</h3>
-            <p>游标分页自动加载并去重、300ms 防抖搜索与竞态保护、从详情返回保留滚动位置。图片灯箱支持适应窗口、1:1、键盘切换与 Esc；内嵌视频播放器；密码帖输入错误会保留输入并给出明确提示。</p>
+            <p>游标分页自动加载并去重、300ms 防抖搜索与竞态保护、从详情返回保留滚动位置。图片灯箱支持适应窗口、1:1、键盘切换与 Esc，移动端由原生 pinch 连续驱动双指缩放、双击放大与切图尺寸缓存；内嵌视频播放器（Android 本地路径自动转 file:// URI，修复 media error）；密码帖输入错误会保留输入并给出明确提示。</p>
           </article>
 
           <article class="cell half reveal">
@@ -479,7 +479,7 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 19h16"/></svg>
             </div>
             <h3>下载，连密码一起</h3>
-            <p>单张媒体、整帖图集 ZIP（失败项自动重试）、附加下载项——直链直接入队，非直链由插件解析。图集帖自带的下载区放在详情页靠前的位置，解压密码在下载项旁、下载中心任务行与完成提示里都会展示，并可一键复制。</p>
+            <p>单张媒体、整帖图集 ZIP（失败项自动重试）、附加下载项——直链直接入队，非直链由插件解析。图集帖自带的下载区放在详情页靠前的位置，解压密码在下载项旁、下载中心任务行与完成提示里都会展示，并可一键复制。v0.4.0 下载中心支持按状态筛选、暂停/继续、删除已完成文件、移除记录与批量清理已结束记录。</p>
             <span class="pw-chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>解压密码：vitrine</span>
           </article>
 
@@ -488,7 +488,7 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg>
             </div>
             <h3>手机上同样完整</h3>
-            <p>同一套 TSX 代码适配 Android 紧凑布局：侧栏收进抽屉、安全区避让、触控目标 40–48dp；灯箱支持双指捏合缩放、双击放大、放大后拖动与左右滑动切换；系统返回键依次关灯箱、解锁框、抽屉或退回上一页。</p>
+            <p>同一套 TSX 代码适配 Android 紧凑布局：侧栏收进左侧抽屉、安全区避让、触控目标 44–52dp；v0.4.0 重排浏览、详情、插件、设置与下载中心，下载按钮全宽、媒体按比例定高；灯箱支持连续双指捏合缩放、双击放大、放大后拖动与左右滑动切换；系统返回键依次关灯箱、解锁框、抽屉或退回上一页。</p>
           </article>
 
           <article class="cell half reveal">
@@ -584,7 +584,7 @@
             <figcaption><strong>空画廊 · 全新安装（v0.3.1）</strong><span>浅色 · 真机</span></figcaption>
           </figure>
         </div>
-        <p class="gallery-note">前两张为 v0.3.1 打包版在 Windows 真机的截图（1860×1172，已裁掉窗口抓取黑边），已包含自绘标题栏与空状态文案；其余 14 张为既有真机界面截图（v0.2.0 拍摄），v0.3.0 新增的详情页下载区前移与「关于与更新」面板已由无头测试覆盖，界面截图将随后续版本同步更新。</p>
+        <p class="gallery-note">前两张为 v0.3.1 打包版在 Windows 真机的截图（1860×1172，已裁掉窗口抓取黑边），已包含自绘标题栏与空状态文案；其余 14 张为既有真机界面截图（v0.2.0 拍摄）。v0.4.0 的移动端重设计、下载中心管理与灯箱手势已由无头测试与代码走查覆盖，界面截图将随后续版本同步更新。</p>
       </div>
     </section>
 
@@ -592,7 +592,7 @@
     <section class="section" id="download">
       <div class="wrap">
         <div class="section-head reveal">
-          <span class="eyebrow">下载 Vitrine v0.3.1</span>
+          <span class="eyebrow">下载 Vitrine v0.4.0</span>
           <h2>选一个平台，开始布置你的橱窗。</h2>
           <p>所有安装包都发布在 GitHub Releases。Windows 与 Android 共用同一份代码与同一套插件。</p>
         </div>
@@ -630,7 +630,7 @@
                 <h3>Android <small>arm64-v8a · Android 8.0+（API 26）</small></h3>
               </div>
             </div>
-            <p>手机上的完整画廊：抽屉导航、安全区避让、触控手势灯箱、系统文件选择器安装插件。v0.3.0 修复了 Android 上的网络 TLS 初始化问题，分类加载不再崩溃。</p>
+            <p>手机上的完整画廊：抽屉导航、安全区避让、连续触控手势灯箱、下载中心任务管理与系统文件选择器安装插件。v0.4.0 修复 Android 视频播放失败（本地路径转 file:// URI），并重做移动端布局与触控尺寸。</p>
             <div class="dl-actions">
               <a class="btn btn-primary" href="https://github.com/tiramission/vitrine/releases/latest/download/Vitrine.apk">
                 下载 APK <span style="font-weight:500;opacity:.75">arm64-v8a</span>

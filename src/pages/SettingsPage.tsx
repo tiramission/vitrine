@@ -31,7 +31,7 @@ import { Segmented } from "../ui/Segmented";
 import { AppIcon, Icon, type IconName } from "../ui/Icon";
 import { toast } from "../ui/Toast";
 import { cx } from "../ui/tokens";
-import { isCompact, isTouch, safeBottom } from "../ui/responsive";
+import { isCompact, isPhone, isTouch, pick, safeBottom } from "../ui/responsive";
 import { getShellInfo } from "../update";
 
 const SPEC_URL = "https://github.com/tiramission/vitrine/blob/main/docs/plugin-spec.md";
@@ -60,10 +60,10 @@ function Section(props: { icon: IconName; title: string; children?: JSX.Element 
   return (
     <View class="gap-2.5">
       <View class="flex-row items-center gap-2">
-        <Icon name={props.icon} size={15} tone="brass" />
-        <Text class="text-[13px] font-semibold text-foreground">{props.title}</Text>
+        <Icon name={props.icon} size={isTouch() ? 17 : 15} tone="brass" />
+        <Text class={cx("font-semibold text-foreground", pick("text-[13px]", "text-[14px]"))}>{props.title}</Text>
       </View>
-      <Surface class="p-4 gap-4">{props.children}</Surface>
+      <Surface class={isCompact() ? "p-4 gap-4" : "p-4 gap-4"}>{props.children}</Surface>
     </View>
   );
 }
@@ -71,10 +71,10 @@ function Section(props: { icon: IconName; title: string; children?: JSX.Element 
 function Row(props: { title: string; description?: string; children?: JSX.Element }) {
   return (
     <View class={isCompact() ? "flex-col items-stretch gap-2.5" : "flex-row items-center justify-between gap-6"}>
-      <View class={isCompact() ? "gap-1" : "flex-1 gap-1"}>
-        <Text class="text-sm font-medium text-foreground">{props.title}</Text>
+      <View class={isCompact() ? "gap-1.5" : "flex-1 gap-1"}>
+        <Text class={cx("font-medium text-foreground", pick("text-sm", "text-[15px]"))}>{props.title}</Text>
         <If when={props.description}>
-          <Text class="text-xs text-muted-foreground" style={{ lineHeight: 18 }}>
+          <Text class={cx("text-muted-foreground", pick("text-xs", "text-[13px]"))} style={{ lineHeight: isTouch() ? 20 : 18 }}>
             {props.description ?? ""}
           </Text>
         </If>
@@ -88,9 +88,9 @@ function Row(props: { title: string; description?: string; children?: JSX.Elemen
 
 function PathBox(props: { path: string }) {
   return (
-    <View class="flex-row items-center gap-2.5 px-3 py-2 rounded-(--radius) border border-border bg-muted/50">
-      <Icon name="folder" size={14} tone="muted" />
-      <Text class="flex-1 text-xs text-foreground" style={{ numberOfLines: 2 }}>
+    <View class="flex-row items-center gap-2.5 px-3 py-2.5 rounded-(--radius) border border-border bg-muted/50">
+      <Icon name="folder" size={isTouch() ? 16 : 14} tone="muted" />
+      <Text class={cx("flex-1 text-foreground", pick("text-xs", "text-[13px]"))} style={{ numberOfLines: 2, lineHeight: isTouch() ? 20 : 18 }}>
         {props.path || "（尚未设置）"}
       </Text>
     </View>
@@ -202,7 +202,7 @@ export function SettingsPage() {
       <PageTop title="设置" subtitle="更改会立即生效并保存到本地数据目录。" />
       <Scroll class="flex-1" contentClass="items-center" testID="settings-scroll">
         <View
-          class={isCompact() ? "w-full max-w-4xl px-4 pt-4 gap-5" : "w-full max-w-4xl px-7 py-6 gap-6"}
+          class={isCompact() ? (isPhone() ? "w-full max-w-4xl px-3 pt-4 gap-5" : "w-full max-w-4xl px-4 pt-4 gap-5") : "w-full max-w-4xl px-7 py-6 gap-6"}
           style={isCompact() ? { paddingBottom: 24 + safeBottom() } : undefined}
         >
           {/* 下载 */}
@@ -235,7 +235,7 @@ export function SettingsPage() {
                   if (v) void patch({ downloadConcurrency: Number(v) }, `同时下载数已设为 ${v}`);
                 }}
                 accessibilityLabel="同时下载数"
-                class="w-28"
+                class={isCompact() ? "w-40" : "w-28"}
                 testID="settings-concurrency"
               />
             </Row>
@@ -253,6 +253,7 @@ export function SettingsPage() {
                 ]}
                 onChange={onProxyMode}
                 accessibilityLabel="代理模式"
+                class={isCompact() ? "w-full" : undefined}
                 testID="settings-proxy-mode"
               />
             </Row>
@@ -285,7 +286,7 @@ export function SettingsPage() {
                 <If when={proxyDirty()}>
                   <Button label="还原" size="sm" variant="ghost" icon="undo-2" onPress={() => urlDraft.set(null)} />
                 </If>
-                <Text class="text-[11px] text-muted-foreground">
+                <Text class={cx("text-muted-foreground", pick("text-[11px]", "text-xs"))}>
                   {`当前生效：${PROXY_MODE_LABEL[settings().proxyMode] ?? settings().proxyMode}`}
                 </Text>
               </View>
@@ -309,6 +310,7 @@ export function SettingsPage() {
                 ]}
                 onChange={(v) => void onTheme(v)}
                 accessibilityLabel="主题"
+                class={isCompact() ? "w-full" : undefined}
                 testID="settings-theme"
               />
             </Row>
@@ -412,7 +414,7 @@ export function SettingsPage() {
                     </View>
                   </If>
                   <If when={d}>
-                    <Text class="text-[11px] text-muted-foreground" style={{ numberOfLines: 2 }}>
+                    <Text class={cx("text-muted-foreground", pick("text-[11px]", "text-xs"))} style={{ numberOfLines: 2 }}>
                       {`根目录：${d?.root ?? ""}`}
                     </Text>
                   </If>
@@ -453,7 +455,7 @@ export function SettingsPage() {
                     );
                   }}
                 </View>
-                <Text class="text-xs text-muted-foreground" style={{ lineHeight: 18 }}>
+                <Text class={cx("text-muted-foreground", pick("text-xs", "text-[13px]"))} style={{ lineHeight: isTouch() ? 20 : 18 }}>
                   本地优先的 WASM 插件画廊：不内置站点，看图、看视频、下载图集。
                 </Text>
               </View>

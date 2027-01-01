@@ -175,6 +175,19 @@ export async function cancelDownload(id: string): Promise<string> {
   return await Downloads.cancel(id);
 }
 
+export async function pauseDownload(id: string): Promise<string> {
+  return await Downloads.pause(id);
+}
+
+/** 删除任务记录；`deleteFile` 为真时同时删除已完成任务保存的文件。返回 `file` / `missing` / `record`。 */
+export async function removeDownload(id: string, deleteFile: boolean): Promise<string> {
+  return await Downloads.remove(id, deleteFile);
+}
+
+export async function clearFinishedDownloads(): Promise<number> {
+  return await Downloads.clearFinished();
+}
+
 export async function retryDownload(id: string): Promise<string> {
   return await Downloads.retry(id);
 }

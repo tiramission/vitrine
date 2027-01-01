@@ -2,11 +2,29 @@
 
 本项目的所有重要变更都记录在此文件。格式参照 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
-## [Unreleased]
+## [v0.4.0] - 2027-01-01
+
+**移动端体验与交付打磨**：Android 视频播放修复、灯箱原生级跟手缩放、下载中心任务管理、移动端全面重设计，以及自签名 MSIX 交付。
+
+### 新增
+
+- **MSIX 自签名证书签名**：生成 Subject 为 `CN=Vitrine` 的自签名代码签名证书并配置到 `WINDOWS_CERT_PFX_BASE64` / `WINDOWS_CERT_PASSWORD` Secrets；Windows 发布流水线强制用该证书签名 `Vitrine.msix` 并校验签名主体，缺失证书时直接失败，不再产出未签名 MSIX。仓库与 Release 附带公开证书 `keys/vitrine-msix-sign.cer` / `Vitrine-msix-sign.cer`，新增 `scripts/install-msix-cert.ps1` 与 README/官网信任安装说明
+- **下载中心任务管理**：`vitrine-native` 新增 `pause` / `remove` / `clearFinished` 命令；界面支持「全部 / 进行中 / 已完成 / 未完成」筛选、汇总计数、暂停与继续、取消、重试、复制路径与解压密码、移除记录、删除已完成文件（二次确认）与批量清理已结束记录（保留本地文件）；进行中任务优先排序
+
+### 修复
+
+- **Android 视频播放失败 `media error -2147483648`**：根因是 Android 宿主 `VideoBox` 对无 scheme 的本地缓存绝对路径调用 `MediaPlayer.setDataSource(String)` 解析失败；新增 `src/media-path.ts`，Android 端把非 scheme 的本地路径逐段编码并转为 `file://` URI 后再交给播放器，桌面端保持路径不变。播放错误覆盖层改为中文友好提示（区分解码失败、网络/文件不可读、格式不支持），并提供更大的触控重试按钮
+- **灯箱切图卡顿与缩放不跟手**：Android 两指手势改为原生 `pinch` 属性绑定 `createAnimatedValue` 的连续缩放值直接驱动画面，释放时才提交目标缩放；滚轮/触控板缩放按指针位置锚定，双击触屏按触点放大/还原；切换图片时沿用尺寸缓存与上一张尺寸避免布局跳变与白屏，并预热相邻图片；紧凑布局底栏只保留缩放条，隐藏非必要返回按钮并让出安全区
 
 ### 变更
 
-- **MSIX 自签名证书签名**：生成 Subject 为 `CN=Vitrine` 的自签名代码签名证书并配置到 `WINDOWS_CERT_PFX_BASE64` / `WINDOWS_CERT_PASSWORD` Secrets；Windows 发布流水线强制用该证书签名 `Vitrine.msix` 并校验签名主体，缺失证书时直接失败，不再产出未签名 MSIX。仓库与 Release 附带公开证书 `keys/vitrine-msix-sign.cer` / `Vitrine-msix-sign.cer`，新增 `scripts/install-msix-cert.ps1` 与 README/官网信任安装说明
+- **移动端体验全面打磨**：抽屉面板修正到左侧且避让安全区；触控控件统一加大到 44–52dp、输入框 16px 防系统放大；浏览页、详情页、插件页、设置页、下载中心、更新面板重新排版——单列卡片、下载按钮全宽、详情页图集下载区保持前置、密码行独立底板、标题与正文层级更清晰；桌面端保持原有紧凑布局不变
+
+### 质量门禁
+
+- `nsh check`、`nsh test`（66 项：37 项 Rust 单测 + 2 项 Rust e2e + 27 条 TSX 无头测试）全部通过；`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings` 通过
+- `docs/PRD.md` 新增 §19，`README.md`、`DESIGN.md`、`PRIVACY.md`、产品官网同步至 v0.4.0
+- 说明：Android 真机不可用，视频 `file://` 路径转换、下载管理状态机由单测与无头测试覆盖；Android 真机触控缩放与视频播放需在真机安装 APK 后复验
 
 ## [v0.3.1] - 2027-01-01
 

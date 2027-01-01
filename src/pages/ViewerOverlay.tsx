@@ -1,6 +1,7 @@
 // 灯箱查看器（覆盖全窗口）：图片缩放/平移、视频播放、前后切换、下载当前媒体；Esc 关闭、←/→ 切换。
-// 触屏（Android）：双指捏合缩放、双击放大/还原、单指拖动平移或左右滑动切换、底部缩放条，顶/底栏避开系统安全区。
-import { effect, Image, keymap, signal, Text, untracked, View, windowSize } from "nsh";
+// 触屏（Android）：原生双指捏合缩放（pinch={{ scale }} 绑定 AnimatedValue，跟手无跳变）、
+// 双击在触点处放大/还原、放大后单指拖动平移、未放大时左右滑动切换、邻图预取与尺寸记忆避免切图白屏。
+import { createAnimatedValue, effect, Image, keymap, signal, Text, untracked, View, windowSize } from "nsh";
 import { clamp, errorText } from "../format";
 import {
   closeViewer,
@@ -16,6 +17,7 @@ import {
 import type { MediaItem } from "../types";
 import { VideoPlayer } from "../components/VideoPlayer";
 import { Icon, type IconName } from "../ui/Icon";
+import { Button } from "../ui/Button";
 import { Spinner } from "../ui/Feedback";
 import { cx } from "../ui/tokens";
 import { motionClass } from "../ui/motion";
@@ -23,6 +25,26 @@ import { isCompact, isTouch, safeInsets } from "../ui/responsive";
 
 const MIN_ZOOM = 0.05;
 const MAX_ZOOM = 8;
+/** 紧凑布局顶栏高度（不含状态栏安全区）。 */
+const COMPACT_HEADER = 52;
+/** 紧凑布局图片灯箱底部缩放栏高度（不含手势导航条安全区）。 */
+const COMPACT_ZOOM_BAR = 56;
+
+/** 记住已加载图片的原始尺寸（站点 + URL → 宽高），切回已看过的图片时直接按正确尺寸展示。 */
+const dimsCache = new Map<string, { w: number; h: number }>();
+
+function cacheKey(pluginId: string, url: string): string {
+  return `${pluginId}\n${url}`;
+}
+
+function rememberDims(pluginId: string, url: string, dims: { w: number; h: number }) {
+  if (dims.w <= 0 || dims.h <= 0) return;
+  if (dimsCache.size >= 240) {
+    const oldest = dimsCache.keys().next().value;
+    if (oldest !== undefined) dimsCache.delete(oldest);
+  }
+  dimsCache.set(cacheKey(pluginId, url), dims);
+}
 
 function MediaButton(props: {
   icon?: IconName;
@@ -36,8 +58,8 @@ function MediaButton(props: {
   return (
     <View
       class={cx(
-        "flex-row items-center justify-center gap-1.5 rounded-(--radius)",
-        isTouch() ? "h-11 px-3" : "h-8 px-2.5",
+        "flex-row items-center justify-center gap-1.5 rounded-(--radius) shrink-0",
+        isTouch() ? "h-12 min-w-12 px-3" : "h-8 px-2.5",
         motionClass("instant", "opacity"),
         "hover:opacity-80 active:opacity-60",
         props.disabled ? "opacity-30" : "",
@@ -53,10 +75,10 @@ function MediaButton(props: {
       }}
     >
       <If when={props.icon}>
-        <Icon name={props.icon as IconName} size={isTouch() ? 20 : 17} tone="onMedia" />
+        <Icon name={props.icon as IconName} size={isTouch() ? 22 : 17} tone="onMedia" />
       </If>
       <If when={props.text}>
-        <Text class={isTouch() ? "text-[13px] font-medium text-on-media" : "text-xs font-medium text-on-media"}>
+        <Text class={isTouch() ? "text-[14px] font-medium text-on-media" : "text-xs font-medium text-on-media"}>
           {props.text ?? ""}
         </Text>
       </If>
@@ -72,13 +94,18 @@ export function ViewerOverlay() {
   const panY = signal(0);
   const swipeX = signal(0);
   const imageFailed = signal(false);
+  /** 原生双指捏合的实时倍率：Android 在 UI 线程直接驱动它，松手时再提交到 zoom 状态。 */
+  const pinchScale = createAnimatedValue(1);
 
   // 拖动 / 捏合 / 双击的瞬时状态（不进渲染，不需要响应式）。
   let dragStartX = 0;
   let dragStartY = 0;
   let dragPanX = 0;
   let dragPanY = 0;
+  let pinching = false;
   let pinchBase = 1;
+  let pinchWasFit = true;
+  let lastPinchEndAt = 0;
   let lastTapAt = 0;
 
   const pluginId = () => viewerState()?.pluginId ?? "";
@@ -95,31 +122,51 @@ export function ViewerOverlay() {
     return v && it ? `${v.pluginId}\n${v.index}\n${it.url}` : "";
   };
 
-  // 切换媒体时复位缩放/平移/尺寸状态。
+  // 切换媒体时复位缩放/平移状态；有缓存的尺寸直接沿用，否则先沿用上一张尺寸等 onLoad 更新，避免白屏闪烁。
   effect(() => {
     currentKey();
     untracked(() => {
-      natural.set(null);
+      pinching = false;
+      lastTapAt = 0;
+      pinchScale.set(1);
       zoomMode.set("fit");
       manualZoom.set(1);
       panX.set(0);
       panY.set(0);
       swipeX.set(0);
       imageFailed.set(false);
+      const v = viewerState();
+      const it = current();
+      if (v && it && it.kind !== "video") {
+        const cached = dimsCache.get(cacheKey(v.pluginId, it.url));
+        if (cached) natural.set(cached);
+      } else {
+        natural.set(null);
+      }
     });
   });
 
-  // 当前图片经宿主媒体缓存落盘后再显示。
+  // 当前图片经宿主媒体缓存落盘后再显示；同时预取下一位图片，切图时直接命中本地缓存。
   effect(() => {
     const v = viewerState();
     const it = current();
-    if (!v || !it || it.kind === "video") return;
+    if (!v || !it) return;
     mediaEpoch();
-    const k = mediaKey(v.pluginId, it.url);
-    const cur = untracked(() => mediaStates()[k]);
-    if (!cur || cur.status === "error") {
-      void ensureMedia(v.pluginId, it.url);
-    }
+    const id = v.pluginId;
+    const idx = v.index;
+    const list = v.items;
+    untracked(() => {
+      const cur = mediaStates()[mediaKey(id, it.url)];
+      if (it.kind !== "video" && (!cur || cur.status === "error")) {
+        void ensureMedia(id, it.url);
+      }
+      for (const offset of [-1, 1]) {
+        const nb = list[idx + offset];
+        if (!nb || nb.kind === "video") continue;
+        const st = mediaStates()[mediaKey(id, nb.url)];
+        if (!st) void ensureMedia(id, nb.url);
+      }
+    });
   });
 
   keymap.bind("arrowleft", () => viewerMove(-1));
@@ -133,14 +180,14 @@ export function ViewerOverlay() {
     return !!it && it.kind !== "video";
   };
 
-  /** 查看器四周被界面占去的尺寸（点）：左右切换按钮、顶栏与底栏（含系统安全区）。 */
+  /** 查看器四周被界面占去的尺寸（点）：顶栏与底栏（含系统安全区）。 */
   const chrome = () => {
     const ins = safeInsets();
     if (isCompact()) {
       return {
         side: 0,
-        top: 52 + ins.top,
-        bottom: (isImage() ? 48 : 0) + 28 + ins.bottom,
+        top: COMPACT_HEADER + ins.top,
+        bottom: (isImage() ? COMPACT_ZOOM_BAR : 0) + ins.bottom,
       };
     }
     return { side: 104, top: 52, bottom: 36 };
@@ -157,20 +204,48 @@ export function ViewerOverlay() {
     return clamp(Math.min(vw / nat.w, vh / nat.h), MIN_ZOOM, MAX_ZOOM);
   };
   const zoomNow = () => (zoomMode() === "fit" ? fitZoom() : manualZoom());
+  const minZoom = () => Math.min(fitZoom(), 1);
   const isZoomed = () => zoomNow() > fitZoom() * 1.02;
 
   function setZoom(next: number) {
+    const fit = fitZoom();
     const z = clamp(next, MIN_ZOOM, MAX_ZOOM);
     manualZoom.set(z);
     zoomMode.set("manual");
-    if (z <= fitZoom() * 1.02) {
+    if (z <= fit * 1.02) {
       panX.set(0);
       panY.set(0);
+    } else {
+      panTo(panX(), panY());
     }
   }
 
   function zoomBy(factor: number) {
     setZoom(zoomNow() * factor);
+  }
+
+  /** 以触点（相对舞台中心）为锚点缩放到 `next`。 */
+  function zoomAt(next: number, px: number, py: number) {
+    const z1 = zoomNow();
+    const fit = fitZoom();
+    const z2 = clamp(next, MIN_ZOOM, MAX_ZOOM);
+    if (Math.abs(z2 - z1) < 0.0001) return;
+    const w = windowSize();
+    const c = chrome();
+    const centerX = w.width / 2;
+    const centerY = c.top + (w.height - c.top - c.bottom) / 2;
+    const fx = px - centerX;
+    const fy = py - centerY;
+    const ratio = z2 / z1;
+    const nx = fx - ratio * (fx - panX());
+    const ny = fy - ratio * (fy - panY());
+    if (z2 <= fit * 1.02) {
+      fitToScreen();
+      return;
+    }
+    manualZoom.set(z2);
+    zoomMode.set("manual");
+    panTo(nx, ny);
   }
 
   function fitToScreen() {
@@ -211,12 +286,12 @@ export function ViewerOverlay() {
     panTo(panX() + dx, panY() + dy);
   }
 
-  /** 触屏双击：未放大时放大到 2.2 倍适应尺寸，已放大时还原为适应窗口。 */
-  function toggleDoubleTapZoom() {
+  /** 触屏双击：未放大时在触点处放大到 2.2 倍适应尺寸，已放大时还原为适应窗口。 */
+  function toggleDoubleTapZoom(px: number, py: number) {
     if (isZoomed()) {
       fitToScreen();
     } else {
-      setZoom(fitZoom() * 2.2);
+      zoomAt(fitZoom() * 2.2, px, py);
     }
   }
 
@@ -236,10 +311,6 @@ export function ViewerOverlay() {
   };
 
   const hint = () => {
-    if (isTouch()) {
-      if (isImage()) return "双指缩放 · 双击放大 · 左右滑动切换 · 返回键关闭";
-      return "点按视频播放 · 左右滑动切换 · 返回键关闭";
-    }
     if (isImage()) return "Ctrl+滚轮缩放 · 滚轮平移 · Shift+滚轮横移 · ←/→ 切换 · Esc 关闭";
     return "空格/点按视频播放 · ←/→ 切换 · Esc 关闭";
   };
@@ -260,9 +331,9 @@ export function ViewerOverlay() {
       <View
         class="flex-row items-center gap-2 border-b border-border/30 shrink-0"
         style={{
-          height: 52 + ins().top,
+          height: COMPACT_HEADER + ins().top,
           paddingTop: ins().top,
-          paddingLeft: headerPadX(),
+          paddingLeft: isCompact() ? headerPadX() : headerPadX(),
           paddingRight: headerPadRight(),
         }}
       >
@@ -272,7 +343,7 @@ export function ViewerOverlay() {
           </Text>
         </View>
         <View class="flex-1 gap-0">
-          <Text class="text-sm font-medium text-on-media" style={{ numberOfLines: 1 }}>
+          <Text class={isCompact() ? "text-[15px] font-medium text-on-media" : "text-sm font-medium text-on-media"} style={{ numberOfLines: 1 }}>
             {viewerState()?.title ?? ""}
           </Text>
           {() => {
@@ -323,10 +394,11 @@ export function ViewerOverlay() {
         </If>
         <View
           class="flex-1 self-stretch overflow-hidden items-center justify-center"
+          pinch={{ scale: pinchScale }}
           onWheel={(e) => {
             if (!isImage()) return;
             if (e.modifiers.control || e.modifiers.platform) {
-              zoomBy(e.delta.y > 0 ? 1 / 1.12 : 1.12);
+              zoomAt(zoomNow() * (e.delta.y > 0 ? 1 / 1.12 : 1.12), e.pagePosition.x, e.pagePosition.y);
               return;
             }
             const unit = e.deltaMode === "lines" ? 28 : 1;
@@ -337,30 +409,53 @@ export function ViewerOverlay() {
             }
           }}
           onPinch={(e) => {
-            if (!isImage() || e.phase === "end") return;
-            zoomBy(1 + e.delta);
+            if (!isImage() || e.phase === "end" || pinching) return;
+            zoomAt(zoomNow() * (1 + e.delta), e.pagePosition.x, e.pagePosition.y);
           }}
           onPinchStart={() => {
             if (!isImage()) return;
+            pinching = true;
             pinchBase = zoomNow();
+            pinchWasFit = zoomMode() === "fit";
           }}
           onPinchEnd={(e) => {
-            if (!isImage()) return;
+            pinching = false;
+            lastPinchEndAt = Date.now();
+            if (!isImage()) {
+              pinchScale.set(1);
+              return;
+            }
             const scale = e.scale || 1;
-            if (Math.abs(scale - 1) > 0.01) setZoom(pinchBase * scale);
+            if (Math.abs(scale - 1) > 0.01) {
+              const fit = fitZoom();
+              const next = clamp(pinchBase * scale, minZoom(), MAX_ZOOM);
+              if (pinchWasFit && next <= fit * 1.02) {
+                fitToScreen();
+              } else {
+                setZoom(next);
+              }
+            }
+            // 布局尺寸已按提交后的缩放更新，同一帧把原生临时倍率复位，视觉大小保持连续。
+            pinchScale.set(1);
           }}
-          onPress={() => {
+          onPress={(e) => {
             if (!isTouch() || !isImage()) return;
+            if (pinching || Date.now() - lastPinchEndAt < 180) return;
             const now = Date.now();
-            if (now - lastTapAt < 300) {
+            if (e.clickCount >= 2 || now - lastTapAt < 320) {
               lastTapAt = 0;
-              toggleDoubleTapZoom();
+              toggleDoubleTapZoom(e.pagePosition.x, e.pagePosition.y);
             } else {
               lastTapAt = now;
             }
           }}
           onMoveShouldSetResponder={(_e, g) =>
-            isTouch() && isImage() && g.numberActiveTouches <= 1 && (Math.abs(g.dx) > 8 || Math.abs(g.dy) > 8)
+            isTouch() &&
+            isImage() &&
+            !pinching &&
+            Date.now() - lastPinchEndAt > 120 &&
+            g.numberActiveTouches <= 1 &&
+            (Math.abs(g.dx) > 8 || Math.abs(g.dy) > 8)
           }
           onResponderGrant={(e) => {
             dragStartX = e.pageX;
@@ -370,7 +465,7 @@ export function ViewerOverlay() {
             swipeX.set(0);
           }}
           onResponderMove={(e) => {
-            if (!isImage()) return;
+            if (!isImage() || pinching) return;
             const dx = e.pageX - dragStartX;
             const dy = e.pageY - dragStartY;
             if (isZoomed()) {
@@ -380,11 +475,15 @@ export function ViewerOverlay() {
             }
           }}
           onResponderRelease={(e) => {
-            if (!isImage()) return;
+            if (!isImage() || pinching) {
+              swipeX.set(0);
+              return;
+            }
             const dx = e.pageX - dragStartX;
             const dy = e.pageY - dragStartY;
             swipeX.set(0);
-            if (!isZoomed() && items().length > 1 && Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+            const threshold = Math.min(84, Math.max(56, windowSize().width * 0.18));
+            if (!isZoomed() && items().length > 1 && Math.abs(dx) > threshold && Math.abs(dx) > Math.abs(dy) * 1.2) {
               viewerMove(dx < 0 ? 1 : -1);
             }
           }}
@@ -399,7 +498,10 @@ export function ViewerOverlay() {
               return (
                 <Each of={[it]} key={(m) => m.url}>
                   {(m) => (
-                    <View class={isCompact() ? "flex-1 w-full px-2 py-2" : "flex-1 w-full px-5 py-4"}>
+                    <View
+                      class={isCompact() ? "flex-1 w-full px-2 pt-2" : "flex-1 w-full px-5 py-4"}
+                      style={isCompact() ? { paddingBottom: 8 + ins().bottom } : undefined}
+                    >
                       <VideoPlayer
                         pluginId={pluginId()}
                         url={m().url}
@@ -415,20 +517,19 @@ export function ViewerOverlay() {
             }
             if (imageFailed()) {
               return (
-                <View class="items-center justify-center gap-2 p-6">
-                  <Icon name="triangle-alert" size={26} tone="onMedia" />
-                  <Text class="text-xs text-on-media">图片显示失败</Text>
-                  <View
-                    class="mt-1 rounded-(--radius) border border-border bg-card px-3 py-1"
-                    role="button"
-                    focusable
+                <View class="items-center justify-center gap-3 p-6">
+                  <Icon name="triangle-alert" size={28} tone="onMedia" />
+                  <Text class={isTouch() ? "text-[13px] text-on-media" : "text-xs text-on-media"}>图片显示失败</Text>
+                  <Button
+                    label="重试"
+                    variant="outline"
+                    size="sm"
+                    icon="rotate-ccw"
                     onPress={() => {
                       imageFailed.set(false);
                       if (pluginId() && it) retryMedia(pluginId(), it.url);
                     }}
-                  >
-                    <Text class="text-xs text-foreground">重试</Text>
-                  </View>
+                  />
                 </View>
               );
             }
@@ -437,57 +538,71 @@ export function ViewerOverlay() {
               const err = mediaErr();
               if (err) {
                 return (
-                  <View class="items-center justify-center gap-2 p-6">
-                    <Icon name="circle-alert" size={26} tone="onMedia" />
-                    <Text class="text-xs text-on-media text-center" style={{ numberOfLines: 2 }}>
+                  <View class="items-center justify-center gap-3 p-6">
+                    <Icon name="circle-alert" size={28} tone="onMedia" />
+                    <Text class={isTouch() ? "text-[13px] text-on-media text-center" : "text-xs text-on-media text-center"} style={{ numberOfLines: 2 }}>
                       {errorText(err)}
                     </Text>
-                    <View
-                      class="mt-1 rounded-(--radius) border border-border bg-card px-3 py-1"
-                      role="button"
-                      focusable
+                    <Button
+                      label="重试"
+                      variant="outline"
+                      size="sm"
+                      icon="rotate-ccw"
                       onPress={() => retryMedia(pluginId(), it.url)}
-                    >
-                      <Text class="text-xs text-foreground">重试</Text>
-                    </View>
+                    />
                   </View>
                 );
               }
               return (
                 <View class="items-center justify-center gap-2">
-                  <Spinner size={22} tone="onMedia" />
-                  <Text class="text-xs text-on-media">正在缓存图片…</Text>
+                  <Spinner size={24} tone="onMedia" />
+                  <Text class={isTouch() ? "text-[13px] text-on-media" : "text-xs text-on-media"}>正在缓存图片…</Text>
                 </View>
               );
             }
             const nat = natural();
             const z = zoomNow();
+            const hasDims = !!nat;
             return (
               <Each of={[it]} key={(m) => m.url}>
                 {(m) => (
                   <View class="w-full h-full items-center justify-center">
-                    <Image
-                      src={path}
-                      fadeDuration={120}
-                      accessibilityLabel={m().caption ?? m().url}
-                      testID="viewer-image"
+                    <View
+                      class="items-center justify-center"
                       style={{
-                        width: nat ? Math.max(1, nat.w * z) : 1,
-                        height: nat ? Math.max(1, nat.h * z) : 1,
-                        opacity: nat ? 1 : 0,
-                        transform: [{ translateX: panX() + swipeX() }, { translateY: panY() }],
+                        transform: [
+                          { translateX: panX() + swipeX() },
+                          { translateY: panY() },
+                          { scale: pinchScale },
+                        ],
                       }}
-                      onLoad={(e) => {
-                        natural.set({ w: e.size.width, h: e.size.height });
-                      }}
-                      onError={() => imageFailed.set(true)}
-                    />
-                    <If when={!nat}>
-                      <View class="absolute items-center justify-center gap-2">
-                        <Spinner size={22} tone="onMedia" />
-                        <Text class="text-xs text-on-media">载入图片…</Text>
-                      </View>
-                    </If>
+                    >
+                      <Image
+                        src={path}
+                        fadeDuration={140}
+                        accessibilityLabel={m().caption ?? m().url}
+                        testID="viewer-image"
+                        style={{
+                          width: nat ? Math.max(1, nat.w * z) : 1,
+                          height: nat ? Math.max(1, nat.h * z) : 1,
+                          opacity: hasDims ? 1 : 0,
+                        }}
+                        onLoad={(e) => {
+                          const dims = { w: e.size.width, h: e.size.height };
+                          rememberDims(pluginId(), m().url, dims);
+                          // 仅当当前仍是这张图时采纳尺寸，避免快速切图时旧图的 onLoad 覆盖新图。
+                          const cur = current();
+                          if (cur && cur.url === m().url) natural.set(dims);
+                        }}
+                        onError={() => imageFailed.set(true)}
+                      />
+                      <If when={!hasDims}>
+                        <View class="absolute items-center justify-center gap-2">
+                          <Spinner size={24} tone="onMedia" />
+                          <Text class={isTouch() ? "text-[13px] text-on-media" : "text-xs text-on-media"}>载入图片…</Text>
+                        </View>
+                      </If>
+                    </View>
                   </View>
                 )}
               </Each>
@@ -508,7 +623,7 @@ export function ViewerOverlay() {
       <If when={isCompact() && isImage()}>
         <View
           class="flex-row items-center justify-center gap-1 border-t border-border/30 shrink-0"
-          style={{ height: 48 + ins().bottom, paddingBottom: ins().bottom }}
+          style={{ height: COMPACT_ZOOM_BAR + ins().bottom, paddingBottom: ins().bottom }}
           testID="viewer-zoom-bar"
         >
           <MediaButton
@@ -537,14 +652,14 @@ export function ViewerOverlay() {
         </View>
       </If>
 
-      <View
-        class="items-center justify-center border-t border-border/30 shrink-0"
-        style={{ height: (isCompact() ? 28 : 36) + ins().bottom, paddingBottom: ins().bottom }}
-      >
-        <Text class={isCompact() ? "text-[10px] text-on-media opacity-70" : "text-[11px] text-on-media opacity-70"}>
-          {hint()}
-        </Text>
-      </View>
+      <If when={!isCompact()}>
+        <View
+          class="items-center justify-center border-t border-border/30 shrink-0"
+          style={{ height: 36 }}
+        >
+          <Text class="text-[11px] text-on-media opacity-70">{hint()}</Text>
+        </View>
+      </If>
     </View>
   );
 }

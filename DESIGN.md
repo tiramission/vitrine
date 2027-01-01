@@ -1,6 +1,6 @@
 # Vitrine 设计系统（DESIGN）
 
-> 适用版本：v0.3.1 · 目标平台：Windows 桌面（键盘 + 鼠标，窗口 1240×780，最小 960×600）与 Android 移动端
+> 适用版本：v0.4.0 · 目标平台：Windows 桌面（键盘 + 鼠标，窗口 1240×780，最小 960×600）与 Android 移动端
 > 主题令牌：[`theme/vitrine.json`](theme/vitrine.json) · TS 侧令牌：[`src/ui/tokens.ts`](src/ui/tokens.ts) / [`src/ui/motion.ts`](src/ui/motion.ts)
 
 ## 1. 设计主张
@@ -62,8 +62,8 @@
 | `Slider` | `Slider` + `Progress` | 查看器缩放/视频进度与音量；进度指示 `transition-all duration-300 ease-out`，滑块 `hover:scale-110` |
 | `Dialog` / `AlertDialog` | `Dialog` / `AlertDialog` | 解锁密码、安装确认、卸载确认、插件日志；底座自带焦点圈定、Esc 关闭、遮罩过渡 |
 | `Toast` | `Toast` | 右下角堆叠，最多保留 4 条；`present → ending` 200ms 内 `opacity-100 translate-y-0 → opacity-0 translate-y-2`；`role="status"`、可带操作按钮（复制密码/打开所在文件夹） |
-| `Feedback` | — | `Spinner`（`animate-spin`）、`Skeleton`（`animate-pulse`）、`ProgressBar`（`value` 0–1 填充宽度过渡；`null` 为脉冲不确定态；`tone` neutral/brass/success）、`EmptyState`、`ErrorState`（错误 + 重试）、`Banner`（可带 `testID`） |
-| `AppTitleBar` | `nsh/base` 的 `TitleBar` | v0.3.0 桌面自绘标题栏：高 40pt，拖拽移动 / 双击最大化 / 自动为系统窗口按钮留白；左起应用图标、`Vitrine`、分隔线、路由上下文（浏览 / 浏览 · 站点名 / 图集详情 / 下载中心 / 插件管理 / 设置 / 组件总览），右侧「本地画廊 · v0.3.0」。仅在 `titleBar.style = "hidden"` 且桌面平台渲染，覆盖层（抽屉/灯箱/对话框/toast）位于标题栏之下，不遮挡窗口控制区 |
+| `Feedback` | — | `Spinner`（`createMotion` 原生 `spin`）、`Skeleton`（`createMotion` 原生 `glow`）、`ProgressBar`（`value` 0–1 填充宽度过渡；`null` 为脉冲不确定态；`tone` neutral/brass/success）、`EmptyState`、`ErrorState`（错误 + 重试）、`Banner`（可带 `testID`） |
+| `AppTitleBar` | `nsh/base` 的 `TitleBar` | v0.3.0 桌面自绘标题栏：高 40pt，拖拽移动 / 双击最大化 / 自动为系统窗口按钮留白；左起应用图标、`Vitrine`、分隔线、路由上下文（浏览 / 浏览 · 站点名 / 图集详情 / 下载中心 / 插件管理 / 设置 / 组件总览），右侧「本地画廊 · v0.4.0」。仅在 `titleBar.style = "hidden"` 且桌面平台渲染，覆盖层（抽屉/灯箱/对话框/toast）位于标题栏之下，不遮挡窗口控制区 |
 | `Icon` | SVG 资源 | 单一图标族 Lucide（`assets/icons/lucide/*.svg`），按 `tone` 取语义色；不使用字符/emoji |
 
 ## 5. 动效令牌
@@ -197,6 +197,15 @@
 | 失败与重试 | `update-error` Banner（`destructive` 色调）+ 中文原因映射 + `update-retry` 按钮；重试直接进入 `checking` | 不变 | [测试] 失败重试 |
 | 详情页下载区（v0.3.0） | 静态布局调整：下载区前移到标题/摘要之后，直接呈现，不做展开/折叠动画 | 不变 | [测试] 节点顺序断言 |
 
+### 6.11 v0.4.0：移动端手势与下载任务反馈
+
+| 变化 | 动效 | 减少动态效果 | 验证 |
+| --- | --- | --- | --- |
+| 灯箱双指缩放（Android） | `Box` 原生 `pinch={{ scale: pinchScale }}` 把双指比例连续写入 `createAnimatedValue`，画面 transform 每帧跟手；释放时 `onPinchEnd` 才提交目标缩放并复位基准，无松手回弹 | 系统禁止缩放动画时仍按实时手势值跟手，仅释放提交瞬时完成 | [走查] `ViewerOverlay.tsx`；[测试] 移动端灯箱缩放条与切换；真机复验待做 |
+| 灯箱切图 | 命中 `dimsCache`/沿用上一张尺寸时直接以正确比例渲染，`loaded` 过渡 `opacity` `fast`（180ms）；不重放整页入场 | 瞬时出现 | [测试] 移动端灯箱切换；[类] |
+| 灯箱双击缩放 | 触屏双击按触点放大到 fit × 2.2 或还原，缩放与平移由 transform 直接更新（无布局动画） | 瞬时切到目标缩放 | [走查] `ViewerOverlay.tsx`；[类] |
+| 下载任务状态变化 | 暂停 / 继续 / 删除 / 清理后列表与汇总即时重排；toast 反馈沿用全局规则 | 瞬时 | [测试] 下载中心管理用例 |
+| 移动端按钮与分段点击 | 触控尺寸 44–52dp，`active:scale-[0.98]` 按压反馈，`transition-transform` `fast` | 瞬时 | [测试] 移动端布局与控件；[走查] `src/ui/` |
 ## 7. 可访问性
 
 - **键盘**：Tab 可达全部按钮/输入/开关/分段/滑块；聚焦显示 2px `ring` 焦点环（`FOCUS_RING`）；Esc 关闭灯箱、对话框、toast 焦点所在浮层；灯箱 `←` / `→` 切换、`Ctrl + 滚轮` 缩放、`Shift + 滚轮` 横移；对话框焦点圈定并由底座归还焦点。
@@ -221,9 +230,12 @@
 | v0.3.0 产品化打磨 | 通过：自绘标题栏（`AppTitleBar` + `TitleBar` 避让系统按钮）；图集下载区前移至详情首屏（铜色强调与解压密码芯片不变）；插件安装分阶段进度与完成徽标；抽屉滑入动效；设置页「关于与更新」信息层级（版本徽章 → 构建信息 → 更新面板 → 链接按钮）；安装/更新/下载错误都有中文原因与可操作按钮 |
 | v0.3.0 真机验收 | 通过：用 CI 产出的 v0.3.0 Windows 打包版在 Windows 真机运行，截取空画廊与 fixture 浏览页：自绘标题栏（图标 / Vitrine / 路由上下文 / 右侧版本标识）与系统窗口按钮避让正确，无原生标题栏，浅色布局与比例无回归 |
 | v0.3.1 体验修补 | 通过：`Spinner` / `Skeleton` / 不确定态 `ProgressBar` / 更新检查图标改用 NSH 原生 `createMotion`（`spin` / `glow`），按钮 loading 复用 `Spinner`；真机截图裁掉窗口抓取带出的左/右/下各 11px 黑边（1882×1183 → 1860×1172），同步更新官网副本与文档尺寸 |
-| v0.3.0 待重拍 | 其余 14 张截图仍为 v0.2.0：尚未包含详情页下载区前移与「关于与更新」面板；后续版本重拍并替换 |
+| v0.4.0 移动端打磨 | 通过：抽屉面板修正到左侧并避让安全区；`src/ui/` 触控高度（Button sm 44 / md 48 / lg 52，IconButton 44/48，Segmented 44，Input/Select 48 与 16px 字号）；浏览页单列卡片（phone 24px 留白）、详情页下载按钮全宽且媒体按比例定高、密码行独立底板、ZIP 横幅与相关链接加大、插件页/设置页/下载中心/更新面板重新排版；桌面布局无回归 |
+| v0.4.0 下载中心管理 | 通过：筛选（全部/进行中/已完成/未完成）、汇总、暂停/继续、取消、重试、删除文件（确认框）、移除记录、复制路径/密码、批量清理已结束记录（保留文件），无头测试覆盖 |
+| v0.4.0 视频与灯箱 | 通过：Android 本地路径转 `file://` URI、错误文案中文化（纯函数测试）；灯箱连续 pinch、锚点缩放、双击、尺寸缓存与邻图预热（代码走查 + 无头灯箱测试） |
+| v0.4.0 真机待复验 | 当前环境无 Android 真机：APK 安装后的视频播放、触控 pinch 跟手度与各页面视觉需真机复验；Windows 打包版待重新截图 || v0.3.0 待重拍 | 其余 14 张截图仍为 v0.2.0：尚未包含详情页下载区前移与「关于与更新」面板；后续版本重拍并替换 |
 
-## 9. 移动端与紧凑布局（v0.2.0，Android）
+## 9. 移动端与紧凑布局（v0.2.0，Android）\n\n> v0.4.0 起触控尺寸、页面间距与灯箱手势按 §12 执行，覆盖本节旧数值。
 
 - **断点**：窗口宽度 < 760 进入紧凑布局（`isCompact()`）；桌面 / 触控能力用 `platform.desktop` 判断（`isDesktop()` / `isTouch()`），窄窗桌面进入紧凑布局但保留桌面动作。布局判定放在 `src/ui/responsive.ts`，其余组件只消费布尔判定。
 - **壳层**：紧凑布局隐藏常驻侧栏，各页顶栏最左出现菜单按钮（图标 Lucide `menu`，触控 `size="lg"` 48dp），打开左侧抽屉：宽度 `min(300, 84% 屏宽)`，全屏 scrim `bg-scrim/60` 点击收起，面板 `bg-background shadow-lg`，导航后自动收起。抽屉内行高放大（分类 40dp、站点行 44dp、导航项 48dp）。
@@ -241,7 +253,7 @@
 
 - **窗口配置**：`nsh.json` 的 `window.titleBar = { style: "hidden", height: 40 }`，系统原生标题栏不再显示，窗口拖拽、双击最大化、缩放与系统窗口按钮（最小化/最大化/关闭）仍由 NSH 宿主与 `nsh/base` 的 `TitleBar` 提供；`TitleBar` 在控件与系统按钮重叠时自动留出左右内边距，标题栏内容不与系统按钮打架。
 - **壳层结构**：`App.tsx` 根节点为纵向布局 `flex-col`；桌面端先渲染 40pt 的 `AppTitleBar`，其下是 `app-body`（`flex-1 relative flex-row overflow-hidden`）。侧栏、主区与所有覆盖层（抽屉、灯箱、解锁框、toast）都在 `app-body` 内，因此不会遮住标题栏与窗口按钮。
-- **内容层级**：左侧应用图标 + 「Vitrine」/ 分隔线 / 当前路由上下文（随导航即时更新：浏览、浏览 · 站点名、图集详情、下载中心、插件管理、设置、组件总览）；右侧弱化显示「本地画廊 · v0.3.1」。标题栏高度 40pt，介于 `sm` 控件 32pt 与常规 44pt 触控目标之间，桌面鼠标场景下保持紧凑。
+- **内容层级**：左侧应用图标 + 「Vitrine」/ 分隔线 / 当前路由上下文（随导航即时更新：浏览、浏览 · 站点名、图集详情、下载中心、插件管理、设置、组件总览）；右侧弱化显示「本地画廊 · v0.4.0」。标题栏高度 40pt，介于 `sm` 控件 32pt 与常规 44pt 触控目标之间，桌面鼠标场景下保持紧凑。
 - **移动端**：Android 不使用自绘标题栏，沿用系统状态栏与各页安全区顶栏（v0.2.0 规则不变）。
 
 ### 10.2 详情页下载区前移
@@ -251,8 +263,8 @@
 
 ### 10.3 设置页「关于与更新」信息层级
 
-1. 应用图标 + 应用名 + 版本徽章（`v0.3.1`）；
-2. 构建与运行环境：`build 4`、`NSH 0.12.0`（异步读取 `shellInfo()`，读取中显示占位）；
+1. 应用图标 + 应用名 + 版本徽章（`v0.4.0`）；
+2. 构建与运行环境：`build 5`、`NSH 0.12.0`（异步读取 `shellInfo()`，读取中显示占位）；
 3. `UpdatePanel`：更新状态徽章 → 更新说明 → 操作按钮 / 进度条 / 错误 Banner；
 4. 外链按钮：产品官网（`globe` 图标）、GitHub 仓库、插件规范、隐私政策。
 
@@ -273,3 +285,41 @@
 - **原生加载动效**：新增 `src/ui/Spinner.tsx`（`createMotion({ enter: "spin" })` 绑定在图标容器 `style`，`testID="spinner"`），`Button` 的 `loading` 直接渲染 `Spinner`；`Skeleton` 与不确定态 `ProgressBar` 使用 `createMotion({ enter: "glow" })`；`UpdatePanel` 检查中渲染 `Spinner`，完成后回到静态 `refresh-cw`。减少动态效果时由 NSH motion 落到终点，不再依赖 NSH 中不存在的 `animate-spin` / `animate-pulse` 关键帧。
 - **截图黑边**：真机窗口抓取包含左/右/下各 11px 纯黑边；按有效客户区裁切后两张 v0.3.1 截图（`screenshots/00-empty-light-v031.png`、`01-browse-light-v031.png`）与官网副本均为 1860×1172，同时覆盖旧 v030 文件，文档与官网尺寸同步为 1860×1172。
 - **验证**：`nsh check`、`nsh test`、`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings` 通过；全仓无 `animate-spin` / `animate-pulse` 引用。
+
+## 12. v0.4.0：移动端体验、下载管理与自签名 MSIX
+
+### 12.1 移动端视觉与密度
+
+- **抽屉层级**：修复 `App.tsx` 中遮罩在左、面板在右的层级错误，面板固定左侧并加左右安全区内边距；无头测试断言 `drawer-panel.x === 0`。
+- **触控度量**：`Button` sm 44 / md 48 / lg 52dp，`IconButton` sm 44 / md·lg 48（图标 18–22），`Segmented` 44dp 且等分撑满，输入与下拉 48dp 且文本 16px（避免系统自动放大），对话框标题 18px / 描述 13px，`PageTop` 顶部 12 + 安全区。
+- **页面节奏**：手机左右留白 24px（窄桌面紧凑 32px）、卡片间距 10px；帖子卡片单列封面高为宽度的 0.72，标题 14px/行高 20；详情标题 21px/行高 29，正文 15px/行高 26，媒体按原始宽高比定高（clamp 200–420）；下载项按钮在手机端移到下方全宽，解压密码行带独立底板与复制按钮；设置页并发数下拉占满整行，路径框 13px 可换行。
+- **桌面不变**：所有 >760 且非触控的布局、尺寸与交互保持 v0.3.1 行为。
+
+### 12.2 灯箱手势与切图
+
+- **连续缩放**：Android 原生 `Box` 的 `pinch` 手势只通过 `transformGesture` 更新原生绑定，不逐帧派发 `onPinch`；灯箱改为 `pinch={{ scale: pinchScale }}` 绑定 `createAnimatedValue(1)`，由原生层每帧驱动 `transform: translateX / translateY / scale`，`onPinchEnd` 提交缩放结果并复位基准。
+- **定位缩放**：滚轮 `Ctrl` 与触控板 pinch 按指针位置锚定（`zoomAt`），缩放后平移范围随 `panBounds` 钳制；触屏双击按触点放大至 fit × 2.2 或还原，pinch 结束 180ms 内忽略误触。
+- **切图不白屏**：模块级 `dimsCache`（key 为 `pluginId + url`，上限 240）缓存已加载图片尺寸；切图时优先沿用缓存或上一张尺寸，`RemoteImage` 不再先显示占位再跳变；相邻图片 ±1 且非视频时提前 `ensureMedia` 预热。
+- **紧凑灯箱底栏**：仅图片显示 56dp `viewer-zoom-bar`（缩小 / 百分比 / 放大 / 适应 / 1:1），顶栏 52 + 安全区并隐藏多余的返回类按钮，关闭按钮保留；视频分支控制条 56dp、按钮 48/44dp，隐藏桌面音量滑块仅保留静音。
+
+### 12.3 下载中心任务管理
+
+- **后端能力**（`ext/vitrine-native/src/downloads.rs`）：`pause(id)` 将排队任务直接置为已暂停，运行中任务置暂停标记并取消底层请求，结束后记录 `status = "paused"`、保留已下载字节与进度、速度归零；`remove(id, delete_file)` 拒绝活动任务，已完成任务可删除本地文件（顺带清理空父目录）并移除记录，其他状态仅移除记录；`clearFinished()` 清理全部非活动记录并保留本地文件。
+- **界面**（`DownloadsPage`）：顶部 `Segmented` 筛选「全部 / 进行中 / 已完成 / 未完成」，汇总「进行中 N 个 · 已完成 N 个 · 共 N 个任务」；排序 running → queued → paused → failed/cancelled → done，同组按创建时间倒序；每行按状态显示暂停/取消、继续/删除、重试/删除、复制路径、复制密码与桌面的打开所在文件夹；删除已完成文件与清理记录均二次确认；手机顶栏为复制下载目录路径图标按钮。
+- **语义说明**：继续（retry）会重新开始任务，当前版本不支持断点续传；批量清理只删记录不删文件，单任务删除文件才删除磁盘文件。
+
+### 12.4 视频播放修复（Android）
+
+- **根因**：Android 宿主 `VideoBox` 使用 `Uri.parse` + `MediaPlayer.setDataSource(String)`，宿主缓存返回的无 scheme 绝对路径被当作普通字符串解析失败，抛 `media error -2147483648`。
+- **修复**：`src/media-path.ts` 的 `mediaFileUri(path, os)` 仅在 Android 且路径无 scheme 时转为 `file://` URI（逐段 `encodeURIComponent`，保留前导斜杠）；`playableMediaSrc` 统一调用；`videoErrorText` 将常见底层错误映射为中文（解码失败 / 网络或文件不可读 / 格式不支持），未知错误保留原文；错误覆盖层使用中文说明与 48dp 重试按钮。
+
+### 12.5 自签名 MSIX
+
+- 证书：Subject `CN=Vitrine`，RSA 3072，SHA-256，有效期 5 年；公开证书 `keys/vitrine-msix-sign.cer`，私钥材料仅保存在本地 `vitrine-keys/`（gitignored）与 GitHub Secrets。
+- CI：`release.yml` 解码 `WINDOWS_CERT_PFX_BASE64` / `WINDOWS_CERT_PASSWORD`，缺失即失败；`nsh package --format msix --sign` 签名后用 PowerShell 校验签名主体包含 `CN=Vitrine`；Release 附带 `Vitrine-msix-sign.cer`。
+- 用户安装：先运行 `scripts/install-msix-cert.ps1` 或手动将证书导入「受信任的根证书颁发机构」与「受信任的人」，再安装 `Vitrine.msix`。
+
+### 12.6 验证与未决
+
+- 自动化：`nsh check`、`nsh test`（66 项）通过；MSIX 签名打包与签名校验在 GitHub Actions 验证（PR #10 手动 dispatch run 成功）。
+- 未决/待复验：Android 真机上的视频播放与 pinch 跟手度只能安装 APK 后复验；Windows 新界面截图待重拍（既有 02–15 仍为 v0.2.0）。

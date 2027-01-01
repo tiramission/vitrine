@@ -29,16 +29,18 @@ import { SearchInput } from "../ui/Input";
 import { Icon } from "../ui/Icon";
 import { cx, FOCUS_RING, RADIUS, SIDEBAR_WIDTH } from "../ui/tokens";
 import { motionClass } from "../ui/motion";
-import { isCompact, isTouch, pick, safeBottom, safeTop } from "../ui/responsive";
+import { isCompact, isPhone, isTouch, pick, safeBottom, safeTop } from "../ui/responsive";
 import { MenuButton } from "../components/MenuButton";
 
 const SPEC_URL = "https://github.com/tiramission/vitrine/blob/main/docs/plugin-spec.md";
 
-/** 紧凑布局下页面左右边距（px-4）合计。 */
-const COMPACT_GUTTER = 32;
+/** 紧凑布局下页面左右边距合计：手机 24（px-3），平板 / 窄窗 32（px-4）。 */
+function compactGutter(): number {
+  return isPhone() ? 24 : 32;
+}
 
 function contentWidth(): number {
-  if (isCompact()) return Math.max(240, windowSize().width - COMPACT_GUTTER);
+  if (isCompact()) return Math.max(240, windowSize().width - compactGutter());
   return Math.max(320, windowSize().width - SIDEBAR_WIDTH - 56);
 }
 
@@ -58,8 +60,13 @@ function gridColumns(): number {
 
 function cardWidth(): number {
   const cols = gridColumns();
-  const gap = isCompact() ? 12 : 16;
+  const gap = isPhone() ? 10 : isCompact() ? 12 : 16;
   return Math.floor((contentWidth() - gap * (cols - 1)) / cols);
+}
+
+/** 封面高度按卡片宽度取 3:4 左右的统一比例，不同列数下视觉一致。 */
+function coverHeight(width: number): number {
+  return Math.max(96, Math.round(width * (isCompact() ? 0.72 : 0.66)));
 }
 
 function PostCard(props: { pluginId: string; post: PostSummary; width: number }) {
@@ -82,16 +89,20 @@ function PostCard(props: { pluginId: string; post: PostSummary; width: number })
       <RemoteImage
         pluginId={props.pluginId}
         src={props.post.thumb}
-        class={isCompact() ? "w-full h-36" : "w-full h-40"}
+        class="w-full"
+        style={{ height: coverHeight(props.width) }}
         placeholderIcon={props.post.mediaKind === "video" ? "film" : "image"}
         testID={`post-cover-${props.post.id}`}
       />
-      <View class={isCompact() ? "p-2.5 gap-1.5" : "p-3 gap-2"}>
-        <Text class="text-[13px] font-medium text-foreground" style={{ numberOfLines: 2,  lineHeight: 19 }}>
+      <View class={isPhone() ? "p-2.5 gap-1.5" : "p-3 gap-2"}>
+        <Text
+          class={cx("font-medium text-foreground", pick("text-[13px]", "text-[14px]"))}
+          style={{ numberOfLines: 2, lineHeight: isTouch() ? 20 : 19 }}
+        >
           {props.post.title}
         </Text>
         <View class="flex-row items-center justify-between gap-2">
-          <Text class="flex-1 text-[11px] text-muted-foreground" style={{ numberOfLines: 1 }}>
+          <Text class={cx("flex-1 text-muted-foreground", pick("text-[11px]", "text-xs"))} style={{ numberOfLines: 1 }}>
             {props.post.date ?? ""}
           </Text>
           <View class="flex-row items-center gap-1">
@@ -118,15 +129,15 @@ function PostCard(props: { pluginId: string; post: PostSummary; width: number })
 function SkeletonGrid() {
   const count = () => gridColumns() * 2;
   return (
-    <View class={isCompact() ? "flex-row flex-wrap gap-3" : "flex-row flex-wrap gap-4"}>
+    <View class={isPhone() ? "flex-row flex-wrap gap-2.5" : isCompact() ? "flex-row flex-wrap gap-3" : "flex-row flex-wrap gap-4"}>
       <Each of={Array.from({ length: count() }, (_, i) => i)} key={(n) => n}>
         {(n) => (
           <View
             style={{ width: cardWidth() }}
             class={cx("border border-border bg-card overflow-hidden", RADIUS.card)}
           >
-            <Skeleton class={isCompact() ? "w-full h-36 rounded-none" : "w-full h-40 rounded-none"} />
-            <View class={isCompact() ? "p-2.5 gap-1.5" : "p-3 gap-2"}>
+            <Skeleton class="w-full rounded-none" style={{ height: coverHeight(cardWidth()) }} />
+            <View class={isPhone() ? "p-2.5 gap-1.5" : "p-3 gap-2"}>
               <Skeleton class="h-4 w-[82%]" />
               <Skeleton class="h-3 w-[52%]" />
             </View>
@@ -139,8 +150,9 @@ function SkeletonGrid() {
 
 function FilterChip(props: { icon: "tag" | "search"; label: string; clearLabel: string; onClear: () => void }) {
   return (
-    <View class="flex-row items-center gap-1.5 h-7 pl-2.5 pr-0.5 rounded-full border border-brass/40 bg-brass/10">      <Icon name={props.icon} size={12} tone="brass" />
-      <Text class="text-xs font-medium text-brass" style={{ numberOfLines: 1 }}>
+    <View class={cx("flex-row items-center gap-1.5 pl-2.5 pr-0.5 rounded-full border border-brass/40 bg-brass/10", pick("h-7", "h-11"))}>
+      <Icon name={props.icon} size={isTouch() ? 14 : 12} tone="brass" />
+      <Text class={cx("font-medium text-brass", pick("text-xs", "text-[13px]"))} style={{ numberOfLines: 1 }}>
         {props.label}
       </Text>
       <IconButton icon="x" label={props.clearLabel} size="sm" iconSize={11} onPress={() => props.onClear()} />
@@ -168,7 +180,7 @@ function BrowseHeader(props: { site: PluginMeta; filter: ActiveFilter | null; qu
     <View
       class={cx(
         "gap-3 border-b border-border bg-background shrink-0",
-        isCompact() ? "px-4 pb-3" : "px-7 pt-5 pb-4",
+        isCompact() ? (isPhone() ? "px-3 pb-3" : "px-4 pb-3") : "px-7 pt-5 pb-4",
       )}
       style={isCompact() ? { paddingTop: 12 + safeTop() } : undefined}
     >
@@ -181,7 +193,7 @@ function BrowseHeader(props: { site: PluginMeta; filter: ActiveFilter | null; qu
           >
             {props.site.name}
           </Text>
-          <Text class="text-xs text-muted-foreground" style={{ numberOfLines: 1 }}>
+          <Text class={cx("text-muted-foreground", pick("text-xs", "text-[13px]"))} style={{ numberOfLines: 1 }}>
             {props.site.description}
           </Text>
         </View>
@@ -238,8 +250,8 @@ function BrowseHeader(props: { site: PluginMeta; filter: ActiveFilter | null; qu
           </If>
           <View
             class={cx(
-              "px-2.5 flex-row items-center",
-              pick("h-7", "h-9"),
+              "px-3 flex-row items-center",
+              pick("h-7", "h-11"),
               RADIUS.control,
               FOCUS_RING,
               motionClass("instant", "colors"),
@@ -250,7 +262,7 @@ function BrowseHeader(props: { site: PluginMeta; filter: ActiveFilter | null; qu
             accessibilityLabel="清除全部筛选"
             onPress={() => clearBrowseFilters(id)}
           >
-            <Text class="text-xs text-muted-foreground">清除全部</Text>
+            <Text class={cx("text-muted-foreground", pick("text-xs", "text-[13px]"))}>清除全部</Text>
           </View>
         </View>
       </If>
@@ -322,8 +334,8 @@ export function BrowsePage() {
               testID="browse-scroll"
             >
               <View
-                class={cx("w-full gap-5", isCompact() ? "px-4 pt-4 gap-4" : "px-7 py-6")}
-                style={isCompact() ? { paddingBottom: 16 + safeBottom() } : undefined}
+                class={cx("w-full gap-5", isCompact() ? (isPhone() ? "px-3 pt-3 gap-3" : "px-4 pt-4 gap-4") : "px-7 py-6")}
+                style={isCompact() ? { paddingBottom: 20 + safeBottom() } : undefined}
               >
                 {() => {
                   const cur = s();
@@ -364,7 +376,7 @@ export function BrowsePage() {
                   }
                   return (
                     <>
-                      <View class={isCompact() ? "flex-row flex-wrap gap-3" : "flex-row flex-wrap gap-4"}>
+                      <View class={isPhone() ? "flex-row flex-wrap gap-2.5" : isCompact() ? "flex-row flex-wrap gap-3" : "flex-row flex-wrap gap-4"}>
                         <Each of={cur.items} key={(p) => p.id}>
                           {(post) => <PostCard pluginId={id} post={post()} width={cardWidth()} />}
                         </Each>

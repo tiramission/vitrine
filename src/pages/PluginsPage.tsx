@@ -28,7 +28,7 @@ import { Dialog, confirmAction } from "../ui/Dialog";
 import { Icon, type IconName } from "../ui/Icon";
 import { cx, RADIUS } from "../ui/tokens";
 import { toast } from "../ui/Toast";
-import { isCompact, isTouch, safeBottom } from "../ui/responsive";
+import { isCompact, isPhone, isTouch, pick, safeBottom } from "../ui/responsive";
 
 const SPEC_URL = "https://github.com/tiramission/vitrine/blob/main/docs/plugin-spec.md";
 const STORAGE_QUOTA = "16 MiB";
@@ -112,10 +112,12 @@ function PermRow(props: { icon: IconName; label: string; value: string }) {
   return (
     <View class="flex-row items-start gap-2.5">
       <View class="mt-0.5">
-        <Icon name={props.icon} size={14} tone="muted" />
+        <Icon name={props.icon} size={isTouch() ? 16 : 14} tone="muted" />
       </View>
-      <Text class="text-xs text-muted-foreground w-24 shrink-0">{props.label}</Text>
-      <Text class="flex-1 text-xs text-foreground" style={{ lineHeight: 18 }}>
+      <Text class={cx("text-muted-foreground w-24 shrink-0", pick("text-xs", "text-[13px]"))} style={{ lineHeight: isTouch() ? 20 : 18 }}>
+        {props.label}
+      </Text>
+      <Text class={cx("flex-1 text-foreground", pick("text-xs", "text-[13px]"))} style={{ lineHeight: isTouch() ? 20 : 18 }}>
         {props.value}
       </Text>
     </View>
@@ -176,12 +178,12 @@ function PluginCard(props: {
   return (
     <Surface class="p-4 gap-3" testID={`plugin-${m().id}`}>
       <View class="flex-row items-start gap-3">
-        <View class={cx("size-10 items-center justify-center bg-muted shrink-0", RADIUS.control)}>
-          <Icon name="puzzle" size={19} tone="brass" />
+        <View class={cx("items-center justify-center bg-muted shrink-0", isTouch() ? "size-11" : "size-10", RADIUS.control)}>
+          <Icon name="puzzle" size={isTouch() ? 21 : 19} tone="brass" />
         </View>
         <View class="flex-1 gap-1">
           <View class="flex-row items-center gap-2 flex-wrap">
-            <Text class="text-[15px] font-semibold text-foreground" style={{ numberOfLines: 1 }}>
+            <Text class={cx("font-semibold text-foreground", pick("text-[15px]", "text-[16px]"))} style={{ numberOfLines: 1 }}>
               {m().name}
             </Text>
             <Badge tone="neutral" label={`v${m().version}`} />
@@ -189,13 +191,13 @@ function PluginCard(props: {
               <Badge tone="neutral" label="已停用" />
             </If>
           </View>
-          <Text class="text-[11px] text-muted-foreground" style={{ numberOfLines: 1 }}>
+          <Text class={cx("text-muted-foreground", pick("text-[11px]", "text-xs"))} style={{ numberOfLines: 1 }}>
             {m().id}
             {m().author ? ` · ${m().author}` : ""}
           </Text>
         </View>
         <View class="flex-row items-center gap-2 shrink-0">
-          <Text class="text-xs text-muted-foreground">{() => (m().enabled ? "已启用" : "已停用")}</Text>
+          <Text class={cx("text-muted-foreground", pick("text-xs", "text-[13px]"))}>{() => (m().enabled ? "已启用" : "已停用")}</Text>
           <Switch
             checked={m().enabled}
             disabled={props.busy}
@@ -207,7 +209,7 @@ function PluginCard(props: {
       </View>
 
       <If when={!!m().description}>
-        <Text class="text-sm text-muted-foreground" style={{ lineHeight: 21 }}>
+        <Text class={cx("text-muted-foreground", pick("text-sm", "text-[15px]"))} style={{ lineHeight: isTouch() ? 23 : 21 }}>
           {m().description}
         </Text>
       </If>
@@ -222,17 +224,18 @@ function PluginCard(props: {
         />
       </View>
 
-      <View class={isCompact() ? "flex-col items-stretch gap-2" : "flex-row items-center justify-between gap-2"}>
-        <Text class="flex-1 text-[11px] text-muted-foreground" style={{ numberOfLines: 1 }}>
+      <View class={isCompact() ? "flex-col items-stretch gap-2.5" : "flex-row items-center justify-between gap-2"}>
+        <Text class={cx("flex-1 text-muted-foreground", pick("text-[11px]", "text-xs"))} style={{ numberOfLines: 1 }}>
           {`安装于 ${formatTimestamp(m().installedAtMs)} · ${formatBytes(m().sizeBytes)} · sha256 ${m().sha256.slice(0, 12)}…`}
         </Text>
-        <View class={isCompact() ? "flex-row items-center gap-1.5 justify-end" : "flex-row items-center gap-1.5"}>
-          <Button label="日志" size="sm" variant="outline" icon="file-text" onPress={() => props.onLogs()} testID={`plugin-logs-${m().id}`} />
+        <View class={isCompact() ? "flex-row items-center gap-2" : "flex-row items-center gap-1.5"}>
+          <Button label="日志" size="sm" variant="outline" icon="file-text" class={isCompact() ? "flex-1" : undefined} onPress={() => props.onLogs()} testID={`plugin-logs-${m().id}`} />
           <Button
             label="卸载"
             size="sm"
             variant="ghost"
             icon="trash-2"
+            class={isCompact() ? "flex-1" : undefined}
             disabled={props.busy}
             onPress={() => props.onUninstall()}
             testID={`plugin-uninstall-${m().id}`}
@@ -457,19 +460,30 @@ export function PluginsPage() {
   return (
     <View class="absolute inset-0 z-20 flex flex-col bg-background" testID="plugins-page">
       <PageTop title="插件管理" subtitle="安装 .wasm 站点插件来添加画廊来源；Vitrine 本身不内置任何站点。">
-        <Button
-          label="安装插件…"
-          icon="package"
-          size="sm"
-          loading={inspectBusy()}
-          onPress={() => void pickPluginFile()}
-          testID="install-plugin"
-        />
+        <If when={isPhone()}>
+          <IconButton
+            icon="package"
+            label="安装插件…"
+            variant="primary"
+            onPress={() => void pickPluginFile()}
+            testID="install-plugin"
+          />
+        </If>
+        <If when={!isPhone()}>
+          <Button
+            label="安装插件…"
+            icon="package"
+            size="sm"
+            loading={inspectBusy()}
+            onPress={() => void pickPluginFile()}
+            testID="install-plugin"
+          />
+        </If>
       </PageTop>
 
       <Scroll class="flex-1" contentClass="items-center" testID="plugins-scroll">
         <View
-          class={isCompact() ? "w-full max-w-4xl px-4 pt-4 gap-4" : "w-full max-w-4xl px-7 py-6 gap-4"}
+          class={isCompact() ? (isPhone() ? "w-full max-w-4xl px-3 pt-4 gap-4" : "w-full max-w-4xl px-4 pt-4 gap-4") : "w-full max-w-4xl px-7 py-6 gap-4"}
           style={isCompact() ? { paddingBottom: 24 + safeBottom() } : undefined}
         >
           {() => {
@@ -591,15 +605,15 @@ export function PluginsPage() {
             <View class="gap-3">
               <View class="gap-1.5 px-3 py-2.5 rounded-(--radius) bg-muted/50 border border-border">
                 <View class="flex-row items-center gap-2 flex-wrap">
-                  <Text class="text-sm font-semibold text-foreground">{pv.name}</Text>
+                  <Text class={cx("font-semibold text-foreground", pick("text-sm", "text-[15px]"))}>{pv.name}</Text>
                   <Badge tone="brass" label={`v${pv.version}`} />
                   <Badge tone="neutral" label={`插件 API v${pv.apiVersion}`} />
                 </View>
-                <Text class="text-[11px] text-muted-foreground">
+                <Text class={cx("text-muted-foreground", pick("text-[11px]", "text-xs"))}>
                   {[pv.id, pv.author ? `作者 ${pv.author}` : null, `文件 ${baseName(pv.path)}`, formatBytes(pv.sizeBytes)].filter(Boolean).join(" · ")}
                 </Text>
                 <If when={!!pv.description}>
-                  <Text class="text-xs text-foreground" style={{ lineHeight: 18 }}>{pv.description}</Text>
+                  <Text class={cx("text-foreground", pick("text-xs", "text-[13px]"))} style={{ lineHeight: isTouch() ? 20 : 18 }}>{pv.description}</Text>
                 </If>
               </View>
 

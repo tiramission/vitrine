@@ -1,10 +1,11 @@
 // 反馈与容器控件：Skeleton、Badge、Separator、Surface、EmptyState、ErrorState、Banner（Spinner 在 Spinner.tsx）。
-import type { JSX } from "nsh";
+import type { JSX, ViewStyle } from "nsh";
 import { createMotion, Text, View } from "nsh";
 import { Icon, type IconName } from "./Icon";
 import { Button } from "./Button";
 import { cx, RADIUS, type Tone } from "./tokens";
 import { motionClass } from "./motion";
+import { isTouch, pick } from "./responsive";
 
 export { Spinner } from "./Spinner";
 
@@ -37,9 +38,9 @@ export function ProgressBar(props: {
   );
 }
 
-export function Skeleton(props: { class?: string }) {
+export function Skeleton(props: { class?: string; style?: ViewStyle }) {
   const glow = createMotion({ enter: "glow" });
-  return <View class={cx("bg-muted", RADIUS.control, props.class)} style={glow.style} />;
+  return <View class={cx("bg-muted", RADIUS.control, props.class)} style={props.style ? { ...glow.style, ...props.style } : glow.style} />;
 }
 
 export function Badge(props: {
@@ -68,10 +69,10 @@ export function Badge(props: {
   return (
     <View class={cx("flex-row items-center gap-1 px-1.5 py-0.5 border rounded-full", RADIUS.pill, style().root, props.class)}>
       <If when={props.icon}>
-        <Icon name={props.icon as IconName} size={11} tone={style().icon} />
+        <Icon name={props.icon as IconName} size={isTouch() ? 12 : 11} tone={style().icon} />
       </If>
       <If when={props.label}>
-        <Text class={cx("text-[11px] font-medium", style().text)}>{props.label}</Text>
+        <Text class={cx("font-medium", pick("text-[11px]", "text-xs"), style().text)}>{props.label}</Text>
       </If>
       <If when={props.children}>{props.children}</If>
     </View>
@@ -104,14 +105,14 @@ export function EmptyState(props: {
       <View class={cx("size-14 items-center justify-center bg-muted/70", RADIUS.card)}>
         <Icon name={props.icon} size={26} tone="muted" />
       </View>
-      <Text class="text-base font-semibold text-foreground text-center">{props.title}</Text>
+      <Text class={cx("font-semibold text-foreground text-center", pick("text-base", "text-[17px]"))}>{props.title}</Text>
       <If when={props.description}>
-        <Text class="text-sm text-muted-foreground text-center max-w-96" style={{ lineHeight: 21 }}>
+        <Text class={cx("text-muted-foreground text-center max-w-96", pick("text-sm", "text-[15px]"))} style={{ lineHeight: isTouch() ? 23 : 21 }}>
           {props.description ?? ""}
         </Text>
       </If>
       <If when={props.children}>
-        <View class="flex-row items-center gap-2 mt-1">{props.children}</View>
+        <View class="flex-row items-center justify-center flex-wrap gap-2 mt-1">{props.children}</View>
       </If>
     </View>
   );
@@ -138,13 +139,18 @@ export function ErrorState(props: {
         <If when={props.compact}>
           <Icon name="circle-alert" size={15} tone="danger" />
         </If>
-        <Text class={cx("font-semibold text-foreground", props.compact ? "text-xs" : "text-base")}>
+        <Text class={cx("font-semibold text-foreground", props.compact ? "text-xs" : pick("text-base", "text-[17px]"))}>
           {props.title ?? "加载失败"}
         </Text>
       </View>
-      <Text class={cx("text-muted-foreground text-center max-w-96", props.compact ? "text-xs" : "text-sm")}>{props.message}</Text>
+      <Text
+        class={cx("text-muted-foreground text-center max-w-96", props.compact ? "text-xs" : pick("text-sm", "text-[15px]"))}
+        style={{ lineHeight: props.compact ? 18 : isTouch() ? 23 : 21 }}
+      >
+        {props.message}
+      </Text>
       <If when={props.onRetry || props.children}>
-        <View class="flex-row items-center gap-2 mt-1">
+        <View class="flex-row items-center justify-center flex-wrap gap-2 mt-1">
           <If when={props.onRetry}>
             <Button label={props.retrying ? "重试中…" : "重试"} icon="rotate-ccw" size="sm" variant="outline" loading={props.retrying} onPress={() => props.onRetry?.()} />
           </If>
@@ -181,7 +187,7 @@ export function Banner(props: {
       <View class="mt-0.5">
         <Icon name={tone().name} size={15} tone={tone().icon} />
       </View>
-      <Text class="flex-1 text-xs text-foreground" style={{ lineHeight: 18 }}>{props.message}</Text>
+      <Text class={cx("flex-1 text-foreground", pick("text-xs", "text-[13px]"))} style={{ lineHeight: isTouch() ? 20 : 18 }}>{props.message}</Text>
       <If when={props.children}>{props.children}</If>
     </View>
   );

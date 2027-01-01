@@ -5,7 +5,7 @@ import { Scroll, Text, View, windowSize } from "nsh";
 import { AlertDialog, Dialog as BaseDialog } from "nsh/base";
 import { Button } from "./Button";
 import { cx, RADIUS } from "./tokens";
-import { isCompact } from "./responsive";
+import { isCompact, isTouch, pick } from "./responsive";
 
 export function Dialog(props: {
   open: boolean;
@@ -38,9 +38,9 @@ export function Dialog(props: {
       style={compact() ? { width: compactWidth(), maxHeight: compactHeight() } : undefined}
     >
       <View class="gap-1">
-        <Text role="header" class="text-base font-semibold text-popover-foreground">{props.title}</Text>
+        <Text role="header" class={cx("font-semibold text-popover-foreground", pick("text-base", "text-[18px]"))}>{props.title}</Text>
         <If when={props.description}>
-          <Text class="text-xs text-muted-foreground" style={{ lineHeight: 18 }}>{props.description ?? ""}</Text>
+          <Text class={cx("text-muted-foreground", pick("text-xs", "text-[13px]"))} style={{ lineHeight: isTouch() ? 20 : 18 }}>{props.description ?? ""}</Text>
         </If>
       </View>
       <If when={props.children}>

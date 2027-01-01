@@ -21,7 +21,7 @@ import {
 } from "../store";
 import type { Category, PluginMeta } from "../types";
 import { AppIcon, Icon, type IconName } from "../ui/Icon";
-import { IconButton } from "../ui/Button";
+import { IconButton, Button } from "../ui/Button";
 import { Skeleton } from "../ui/Feedback";
 import { cx, FOCUS_RING, RADIUS, SIDEBAR_WIDTH } from "../ui/tokens";
 import { motionClass } from "../ui/motion";
@@ -38,7 +38,7 @@ function CategoryLeaf(props: {
     <View
       class={cx(
         "flex-row items-center gap-2 pl-3 pr-2",
-        pick("h-7", "h-10"),
+        pick("h-7", "h-12"),
         RADIUS.control,
         FOCUS_RING,
         motionClass("instant", "colors"),
@@ -54,12 +54,12 @@ function CategoryLeaf(props: {
       onPress={() => props.onPress()}
     >
       <If when={props.item.kind === "tag"}>
-        <Icon name="tag" size={12} tone="muted" />
+        <Icon name="tag" size={isTouch() ? 15 : 12} tone="muted" />
       </If>
       <Text
         class={cx(
           "flex-1",
-          pick("text-[13px]", "text-[14px]"),
+          pick("text-[13px]", "text-[15px]"),
           props.selected ? "font-semibold text-sidebar-accent-foreground" : "text-sidebar-foreground",
         )}
        
@@ -67,7 +67,7 @@ function CategoryLeaf(props: {
         {props.item.name}
       </Text>
       <If when={props.item.count != null}>
-        <Text class="text-[11px] text-muted-foreground">{props.item.count ?? 0}</Text>
+        <Text class={cx("text-muted-foreground", pick("text-[11px]", "text-xs"))}>{props.item.count ?? 0}</Text>
       </If>
     </View>
   );
@@ -103,19 +103,17 @@ function CategoryTree(props: { site: PluginMeta }) {
         }
         if (st.status === "error" && st.items.length === 0) {
           return (
-            <View class="gap-1 px-2 py-1.5">
-              <Text class="text-[11px] text-destructive" style={{ numberOfLines: 2 }}>
+            <View class="gap-1.5 px-2 py-1.5">
+              <Text class={cx("text-destructive", pick("text-[11px]", "text-[13px]"))} style={{ numberOfLines: 3, lineHeight: 19 }}>
                 {`分类加载失败：${st.error ? errorText(st.error) : "未知错误"}`}
               </Text>
-              <View
-                class={cx("self-start px-2 py-0.5 border border-border bg-card", RADIUS.control, FOCUS_RING)}
-                role="button"
-                focusable
-                accessibilityLabel="重试加载分类"
+              <Button
+                label="重试"
+                size="sm"
+                variant="outline"
+                class="self-start"
                 onPress={() => void ensureCategories(props.site.id, true)}
-              >
-                <Text class="text-[11px] text-foreground">重试</Text>
-              </View>
+              />
             </View>
           );
         }
@@ -173,7 +171,7 @@ function SiteBlock(props: { site: PluginMeta }) {
         <View
           class={cx(
             "flex-1 flex-row items-center gap-2 px-2",
-            pick("h-8", "h-11"),
+            pick("h-8", "h-12"),
             RADIUS.control,
             FOCUS_RING,
             motionClass("instant", "colors"),
@@ -188,10 +186,11 @@ function SiteBlock(props: { site: PluginMeta }) {
           testID={`site-${props.site.id}`}
           onPress={() => selectSite(props.site.id)}
         >
-          <Icon name="images" size={14} tone={active() ? "foreground" : "muted"} />
+          <Icon name="images" size={isTouch() ? 18 : 14} tone={active() ? "foreground" : "muted"} />
           <Text
             class={cx(
-              "flex-1 text-sm",
+              "flex-1",
+              pick("text-sm", "text-[15px]"),
               active() ? "font-semibold text-sidebar-accent-foreground" : "font-medium text-sidebar-foreground",
             )}
            
@@ -239,10 +238,11 @@ function NavItem(props: {
       testID={props.testID}
       onPress={() => props.onPress()}
     >
-      <Icon name={props.icon} size={16} tone={props.active ? "foreground" : "muted"} />
+      <Icon name={props.icon} size={isTouch() ? 19 : 16} tone={props.active ? "foreground" : "muted"} />
       <Text
         class={cx(
-          "flex-1 text-sm",
+          "flex-1",
+          pick("text-sm", "text-[15px]"),
           props.active ? "font-semibold text-sidebar-accent-foreground" : "font-medium text-sidebar-foreground",
         )}
       >
@@ -294,13 +294,13 @@ export function Sidebar(props: { drawer?: boolean }) {
             if (list.length === 0) {
               return (
                 <View class="mx-1 mt-1 px-3 py-3 gap-2 border border-dashed border-border" style={{ borderRadius: 10 }}>
-                  <Text class="text-xs text-muted-foreground" style={{ lineHeight: 18 }}>
+                  <Text class={pick("text-xs", "text-[13px]") + " text-muted-foreground"} style={{ lineHeight: 20 }}>
                     尚未启用任何站点。安装一个 .wasm 站点插件后，就能在这里浏览它的图集。
                   </Text>
                   <View
                     class={cx(
-                      "self-start flex-row items-center gap-1.5 px-2.5 border border-border bg-card",
-                      pick("h-7", "h-10"),
+                      "self-start flex-row items-center gap-1.5 px-3 border border-border bg-card",
+                      pick("h-7", "h-11"),
                       RADIUS.control,
                       FOCUS_RING,
                       "hover:bg-accent",
@@ -310,8 +310,8 @@ export function Sidebar(props: { drawer?: boolean }) {
                     accessibilityLabel="安装站点插件"
                     onPress={() => navigate({ name: "plugins" })}
                   >
-                    <Icon name="puzzle" size={13} tone="foreground" />
-                    <Text class="text-xs font-medium text-foreground">安装插件…</Text>
+                    <Icon name="puzzle" size={isTouch() ? 16 : 13} tone="foreground" />
+                    <Text class={cx("font-medium text-foreground", pick("text-xs", "text-[14px]"))}>安装插件…</Text>
                   </View>
                 </View>
               );

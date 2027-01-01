@@ -11,6 +11,7 @@ import {
   SITE_ID,
   type MockHost,
 } from "./tests/mock-host";
+import { mediaFileUri, videoErrorText } from "./src/media-path";
 
 async function openApp(host: MockHost, options?: Partial<OpenOptions>): Promise<App> {
   return await open("./App.tsx", {
@@ -754,9 +755,9 @@ test("设置：下载目录、并发数、代理校验、主题切换、缓存�
   expect(page).toContain("宿主状态正常");
 
   // 关于：版本、更新面板与外链
-  expect(page).toContain("v0.3.1");
+  expect(page).toContain("v0.4.0");
   expect(page).toContain("NSH 0.12.0");
-  expect(page).toContain("build 4");
+  expect(page).toContain("build 5");
   await app.press("id:settings-repo");
   await app.wait(50);
   expect(app.openedUrls()).toContain("https://github.com/tiramission/vitrine");
@@ -827,22 +828,22 @@ test("桌面端：自绘标题栏替代原生标题栏，并随路由更新上�
 test("应用内更新：启动静默发现新版本，下载、退出时安装与立即安装", async () => {
   const host = makeHost({
     updateResult: {
-      version: "0.4.0",
+      version: "0.5.0",
       notes: "· 全新的下载体验\n· 修复若干问题",
-      url: "https://github.com/tiramission/vitrine/releases/download/v0.4.0/Vitrine-0.4.0-windows-x86_64.zip",
+      url: "https://github.com/tiramission/vitrine/releases/download/v0.5.0/Vitrine-0.5.0-windows-x86_64.zip",
       canInstall: true,
       shell: false,
     },
   });
   const app = await openApp(host);
   await app.waitFor("id:sidebar-update");
-  expect(joined(app, "id:sidebar-update")).toContain("发现 v0.4.0");
+  expect(joined(app, "id:sidebar-update")).toContain("发现 v0.5.0");
   expect(host.state.updateCheckCalls).toBe(1);
 
   await app.press("id:nav-settings");
   await app.waitFor("id:update-available");
   const panel = joined(app, "id:update-panel");
-  expect(panel).toContain("发现新版本 v0.4.0");
+  expect(panel).toContain("发现新版本 v0.5.0");
   expect(panel).toContain("全新的下载体验");
   expect(panel).toContain("下载并安装");
   expect(panel).toContain("已签名");
@@ -946,6 +947,7 @@ test("移动端：侧栏收进抽屉，系统返回键依次关抽屉、退页�
   expect(app.shows("id:sidebar")).toBe(true);
   const panel = app.layout("id:drawer-panel");
   expect(panel).toBeTruthy();
+  expect(panel!.x).toBe(0);
   expect(panel!.width).toBeLessThanOrEqual(300);
   expect(panel!.width).toBeGreaterThan(240);
 
@@ -1092,8 +1094,7 @@ test("移动端：安装插件走系统文件选择器，按字节检查并安�
   expect(host.state.plugins).toHaveLength(1);
 });
 
-test("移动端：设置页用复制路径替代打开文件夹，下载中心不显示桌面文件夹动作", async () => {
-  const host = makeHost();
+test("移动端：设置页用复制路径替代打开文件夹，下载中心不显示桌面文件夹动作", async () => {  const host = makeHost();
   addTask(host.state, "task-m1", { title: "城市夜景.zip", kind: "album", status: "done", progress: 100, filePath: "C:\\mock\\城市夜景.zip" });
   const app = await openApp(host, PHONE);
   await app.waitFor("id:browse-page");
@@ -1134,9 +1135,9 @@ test("移动端：设置页用复制路径替代打开文件夹，下载中心�
 test("移动端：更新面板下载后显示「安装更新」，不提供退出时安装", async () => {
   const host = makeHost({
     updateResult: {
-      version: "0.4.0",
+      version: "0.5.0",
       notes: "移动端更新",
-      url: "https://example.test/vitrine-0.4.0.apk",
+      url: "https://example.test/vitrine-0.5.0.apk",
       canInstall: true,
       shell: false,
     },
@@ -1174,4 +1175,128 @@ test("桌面窄窗：同样进入紧凑布局，但保留触控不相关的桌�
   expect(app.shows("id:settings-choose-dir")).toBe(true);
   expect(app.shows("id:settings-copy-dir")).toBe(false);
   expect(app.shows("id:settings-open-data")).toBe(true);
+});
+
+// ---------------------------------------------------------------------------
+// v0.4.0：Android 媒体路径、下载中心任务管理
+// ---------------------------------------------------------------------------
+
+test("Android 媒体地址与播放入口：本地绝对路径转 file:// URI，解码失败给出友好提示", () => {
+  expect(mediaFileUri("/data/user/0/app/cache/a b/视频 1.mp4", "android")).toBe(
+    "file:///data/user/0/app/cache/a%20b/%E8%A7%86%E9%A2%91%201.mp4",
+  );
+  expect(mediaFileUri("cache/clip.mp4", "android")).toBe("file:///cache/clip.mp4");
+  expect(mediaFileUri("file:///already/encoded.mp4", "android")).toBe("file:///already/encoded.mp4");
+  expect(mediaFileUri("content://media/external/video/1", "android")).toBe("content://media/external/video/1");
+  // 桌面端保持宿主传入的路径不变（Windows 盘符不能被改写）
+  expect(mediaFileUri("C:\\Users\\mock\\clip.mp4", "windows")).toBe("C:\\Users\\mock\\clip.mp4");
+  expect(mediaFileUri("/Users/mock/clip.mp4", "macos")).toBe("/Users/mock/clip.mp4");
+  const friendly = videoErrorText("media error -2147483648");
+  expect(friendly).toContain("无法解码");
+  expect(friendly).not.toContain("-2147483648");
+  expect(videoErrorText("其他错误")).toContain("其他错误");
+});
+
+test("下载中心：按状态筛选、暂停/继续、删除文件、清理记录与移除暂停任务", async () => {
+  const host = makeHost();
+  addTask(host.state, "r1", { title: "进行中.zip", kind: "album", status: "running", progress: 40 });
+  addTask(host.state, "d1", {
+    title: "已完成.zip",
+    kind: "album",
+    status: "done",
+    progress: 100,
+    bytesDone: 1024,
+    bytesTotal: 1024,
+    speedBps: 0,
+    filePath: "C:\\mock\\已完成.zip",
+    password: "unzip-me",
+  });
+  addTask(host.state, "f1", { title: "失败.zip", kind: "single", status: "failed", progress: 0, speedBps: 0, error: "网络中断" });
+  const app = await openApp(host);
+  await app.waitFor("id:post-p-001");
+  await app.press("id:nav-downloads");
+  await app.waitFor("id:downloads-page");
+  await app.waitFor("id:task-r1");
+
+  // 汇总文案与筛选分段
+  const page = joined(app, "id:downloads-page");
+  expect(page).toContain("进行中 1 个");
+  expect(page).toContain("共 3 个任务");
+  expect(joined(app, "id:task-d1")).toContain("解压密码：unzip-me");
+
+  await app.press("id:downloads-filter-done");
+  await app.wait(40);
+  expect(app.shows("id:task-d1")).toBe(true);
+  expect(app.shows("id:task-r1")).toBe(false);
+  expect(app.shows("id:task-f1")).toBe(false);
+
+  await app.press("id:downloads-filter-incomplete");
+  await app.wait(40);
+  expect(app.shows("id:task-f1")).toBe(true);
+  expect(app.shows("id:task-r1")).toBe(false);
+  expect(app.shows("id:task-d1")).toBe(false);
+
+  await app.press("id:downloads-filter-active");
+  await app.wait(40);
+  expect(app.shows("id:task-r1")).toBe(true);
+  expect(app.shows("id:task-d1")).toBe(false);
+
+  await app.press("id:downloads-filter-all");
+  await app.wait(40);
+  expect(app.shows("id:task-d1")).toBe(true);
+  expect(app.shows("id:task-f1")).toBe(true);
+
+  // 暂停 → 已暂停 → 继续 → 重新排队
+  await app.press("id:task-pause-r1");
+  await app.waitFor("text:任务已暂停");
+  expect(host.state.pausedTasks).toEqual(["r1"]);
+  expect(host.state.tasks.find((t) => t.id === "r1")?.status).toBe("paused");
+  await app.wait(40);
+  const pausedRow = joined(app, "id:task-r1");
+  expect(pausedRow).toContain("已暂停");
+  expect(app.shows("id:task-resume-r1")).toBe(true);
+  expect(app.shows("id:task-remove-r1")).toBe(true);
+  await app.press("id:task-resume-r1");
+  await app.wait(60);
+  expect(host.state.tasks.find((t) => t.id === "r1")?.status).toBe("queued");
+  expect(joined(app, "id:task-r1")).toContain("排队中");
+
+  // 删除已完成任务的文件（二次确认）
+  app.onDialog((d) => {
+    expect(d.title).toContain("删除文件");
+    expect(d.buttons).toContain("删除文件");
+    return "删除文件";
+  });
+  await app.press("id:task-remove-d1");
+  await app.waitFor("text:已删除文件并移除任务");
+  expect(host.state.removedTasks).toContainEqual({ id: "d1", deleteFile: true });
+  await app.wait(40);
+  expect(app.shows("id:task-d1")).toBe(false);
+
+  // 清理已结束记录（保留文件）
+  await clearToasts(app);
+  app.onDialog((d) => {
+    expect(d.title).toContain("清理已结束记录");
+    return "清理记录";
+  });
+  await app.press("id:downloads-clear-finished");
+  await app.waitFor("text:已清理 1 条记录（本地文件保留）");
+  expect(host.state.clearedFinishedCalls).toBe(1);
+  await app.wait(40);
+  expect(app.shows("id:task-f1")).toBe(false);
+  expect(app.shows("id:task-r1")).toBe(true);
+
+  // 暂停后移除任务记录（不删文件）
+  await app.press("id:task-pause-r1");
+  await app.wait(60);
+  app.onDialog((d) => {
+    expect(d.title).toContain("移除任务记录");
+    expect(d.buttons).toContain("移除记录");
+    return "移除记录";
+  });
+  await app.press("id:task-remove-r1");
+  await app.waitFor("text:任务记录已删除");
+  expect(host.state.removedTasks).toContainEqual({ id: "r1", deleteFile: false });
+  await app.wait(40);
+  expect(app.shows("id:task-r1")).toBe(false);
 });

@@ -403,7 +403,30 @@ impl Downloads {
         .await
     }
 
-    /// Re-queues a failed or cancelled task.
+    /// Pauses a queued or running task (it stays in the list and can be resumed).
+    pub async fn pause(id: String) -> Result<String, String> {
+        let h = host();
+        offload(move || {
+            h.downloads.pause(&id).map_err(internal)?;
+            Ok("ok".to_string())
+        })
+        .await
+    }
+
+    /// Removes a finished task; with `deleteFile`, also deletes the saved file.
+    /// Returns `"file"`, `"missing"` or `"record"`.
+    pub async fn remove(id: String, deleteFile: bool) -> Result<String, String> {
+        let h = host();
+        offload(move || h.downloads.remove(&id, deleteFile).map_err(internal)).await
+    }
+
+    /// Clears every finished task record (files are kept). Returns the number removed.
+    pub async fn clearFinished() -> Result<u32, String> {
+        let h = host();
+        offload(move || Ok(h.downloads.clear_finished())).await
+    }
+
+    /// Re-queues a failed, cancelled or paused task.
     pub async fn retry(id: String) -> Result<String, String> {
         let h = host();
         offload(move || {
