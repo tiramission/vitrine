@@ -12,7 +12,7 @@ import {
   SITE_ID,
   type MockHost,
 } from "./tests/mock-host";
-import { mediaFileUri, videoErrorText } from "./src/media-path";
+import { isRemoteHttpUrl, isStreamingVideoUrl, mediaFileUri, prefersRemotePlayback, videoErrorText } from "./src/media-path";
 
 async function openApp(host: MockHost, options?: Partial<OpenOptions>): Promise<App> {
   return await open("./App.tsx", {
@@ -318,25 +318,32 @@ test("浏览：来源与分类很多时主视图只保留一条筛选工具条",
   expect(joined(app, "id:browse-toolbar")).toContain("全部图集");
 });
 
-test("棱镜浏览：Bento 首屏统计、焦点图集与继续浏览", async () => {
+test("纸墨浏览：首屏直接进入画廊，无 Bento 统计、装饰磁贴与继续浏览卡", async () => {
   const host = makeHost();
   const app = await openApp(host);
-  await app.waitFor("id:feature-post-p-001");
+  await app.waitFor("id:post-p-001");
   expect(app.shows("id:top-nav")).toBe(true);
-  expect(joined(app, "id:stat-total")).toContain("馆藏总数");
-  expect(joined(app, "id:stat-total")).toContain("18");
-  expect(joined(app, "id:stat-categories")).toContain("分类标签");
-  expect(joined(app, "id:stat-categories")).toContain("个分类");
-  expect(joined(app, "id:feature-post-p-001")).toContain("城市夜景");
+  expect(app.shows("id:browse-toolbar")).toBe(true);
+  // 旧 Prism 的 Bento 首屏、彩色统计磁贴与继续浏览卡全部移除
+  expect(app.shows("id:feature-post-p-001")).toBe(false);
+  expect(app.shows("id:stat-total")).toBe(false);
+  expect(app.shows("id:stat-categories")).toBe(false);
   expect(app.shows("id:recent-post-p-001")).toBe(false);
-
-  // 焦点图集直接进入详情；返回后“继续浏览”卡保留最近打开图集
-  await app.press("id:feature-post-p-001");
+  // 第一条内容就是作品卡：直接点进详情，返回后仍回到干净的画廊网格
+  expect(joined(app, "id:post-p-001")).toContain("城市夜景");
+  const toolbar = app.layout("id:browse-toolbar");
+  expect(toolbar).toBeTruthy();
+  expect(toolbar!.height).toBeLessThanOrEqual(60);
+  const first = app.layout("id:post-p-001");
+  expect(first).toBeTruthy();
+  expect(toolbar!.y + toolbar!.height).toBeLessThanOrEqual(first!.y + 4);
+  await app.press("id:post-p-001");
   await app.waitFor("id:detail-page");
   expect(joined(app, "id:detail-page")).toContain("城市夜景");
   await app.press("id:detail-back");
-  await app.waitFor("id:recent-post-p-001");
-  expect(joined(app, "id:recent-post-p-001")).toContain("城市夜景");
+  await app.waitFor("id:browse-page");
+  expect(app.shows("id:post-p-001")).toBe(true);
+  expect(app.shows("id:recent-post-p-001")).toBe(false);
 });
 
 test("浏览：限流错误展示等待建议，重试恢复", async () => {
@@ -922,9 +929,9 @@ test("设置：下载目录、并发数、代理校验、主题切换、缓存�
   expect(page).toContain("宿主状态正常");
 
   // 关于：版本、更新面板与外链
-  expect(page).toContain("v0.4.4");
+  expect(page).toContain("v0.5.0");
   expect(page).toContain("NSH 0.12.0");
-  expect(page).toContain("build 9");
+  expect(page).toContain("build 10");
   await app.press("id:settings-repo");
   await app.wait(50);
   expect(app.openedUrls()).toContain("https://github.com/tiramission/vitrine");
@@ -1373,6 +1380,16 @@ test("Android 媒体地址与播放入口：优先 FilesProvider content://，�
   // 桌面端保持宿主传入的路径不变（Windows 盘符不能被改写）
   expect(mediaFileUri("C:\\Users\\mock\\clip.mp4", "windows")).toBe("C:\\Users\\mock\\clip.mp4");
   expect(mediaFileUri("/Users/mock/clip.mp4", "macos")).toBe("/Users/mock/clip.mp4");
+  // 移动端播放策略：Android 上 HTTP(S)（含 HLS m3u8）优先远端直连，失败再回退本地缓存；桌面保持本地缓存。
+  expect(prefersRemotePlayback("android", "https://cdn.example.com/a/master.m3u8?token=1")).toBe(true);
+  expect(prefersRemotePlayback("android", "https://cdn.example.com/a/clip.mp4")).toBe(true);
+  expect(prefersRemotePlayback("windows", "https://cdn.example.com/a/clip.mp4")).toBe(false);
+  expect(prefersRemotePlayback("android", "/cache/clip.mp4")).toBe(false);
+  expect(isRemoteHttpUrl("https://cdn.example.com/a/clip.mp4")).toBe(true);
+  expect(isRemoteHttpUrl("file:///cache/clip.mp4")).toBe(false);
+  expect(isStreamingVideoUrl("https://cdn.example.com/a/master.m3u8?token=1")).toBe(true);
+  expect(isStreamingVideoUrl("https://cdn.example.com/a/manifest.MPD#h")).toBe(true);
+  expect(isStreamingVideoUrl("https://cdn.example.com/a/clip.mp4")).toBe(false);
   const friendly = videoErrorText("media error -2147483648");
   expect(friendly).toContain("无法解码");
   expect(friendly).not.toContain("-2147483648");

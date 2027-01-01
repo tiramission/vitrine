@@ -19,7 +19,10 @@ use crate::model::{
     PostSummaryJson, SiteErrorJson, error_code_str,
 };
 use crate::settings::Settings;
-use crate::util::{atomic_write, extension_from_url, media_extension, now_ms, sha256_hex};
+use crate::util::{
+    atomic_write, extension_from_url, is_streaming_manifest_url, media_extension, now_ms,
+    sha256_hex, sniff_media_extension,
+};
 use crate::wasm_host::{
     CALL_TIMEOUT_MS, CallError, HostState, LoadError, LogEntry, PluginInstance, ValidatedManifest,
     validate_manifest, wit,
@@ -918,6 +921,12 @@ impl HostCore {
         }
         let settings = self.settings();
         let max_bytes = settings.cache_limit_bytes.max(64 * 1024 * 1024);
+        if is_streaming_manifest_url(url) {
+            return Err(SiteErrorJson::new(
+                "unsupported",
+                "HLS / DASH 流媒体地址不能作为普通文件缓存，请直接在线播放或用浏览器打开",
+            ));
+        }
         let ext = extension_from_url(url)
             .filter(|e| e.len() <= 5 && e.chars().all(|c| c.is_ascii_alphanumeric()))
             .unwrap_or_else(|| "bin".into());
@@ -977,10 +986,23 @@ impl HostCore {
         }
         // Refine the extension from Content-Type when the URL had none.
         let content_type = header_value(&outcome.headers, "content-type");
-        let final_ext = media_extension(
+        let mut final_ext = media_extension(
             extension_from_url(url).as_deref().map(|_| url),
             content_type,
         );
+        // Generic Content-Type and no URL extension: inspect the first bytes so the local file gets
+        // a real media extension (Android's ContentProvider derives MIME from it).
+        if final_ext == "bin"
+            && let Ok(mut f) = std::fs::File::open(&dest)
+        {
+            use std::io::Read as _;
+            let mut head = [0u8; 16];
+            if let Ok(n) = f.read(&mut head)
+                && let Some(sniffed) = sniff_media_extension(&head[..n])
+            {
+                final_ext = sniffed.to_string();
+            }
+        }
         let mut final_path = dest.clone();
         if final_ext != ext && final_ext.chars().all(|c| c.is_ascii_alphanumeric()) {
             let refined = lock(&self.cache).path_for(plugin_id, url, &final_ext);

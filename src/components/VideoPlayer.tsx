@@ -1,12 +1,12 @@
-// 视频播放器：经宿主媒体缓存把视频落到本地文件，用 nsh 的 Video 播放，自绘控制条
-// （播放/暂停、进度拖拽、时间、音量/静音、缓冲与错误重试）。
-// Prism 风格：深色舞台 + 居中的播放/缓冲反馈 + 底部一体式控制条；Android 优先 FilesProvider 的
-// content:// URI，失败时自动回退 file://；播放长时间不启动会转为超时错误，避免永久停在「缓冲中…」。
+// 视频播放器：Android 优先把 HTTP(S) 地址直接交给系统播放器（原生支持 HLS 与重定向），
+// 失败再回退宿主缓存的本地文件（content:// → file://）；桌面端使用本地缓存。
+// 自绘控制条：播放/暂停、进度拖拽、时间、静音/音量、缓冲与错误重试；失败时可用浏览器打开。
 import { cleanup, effect, platform, signal, Text, untracked, Video, View } from "nsh";
 import type { VideoRef } from "nsh";
 import { ensureMedia, mediaEpoch, mediaKey, mediaStates, retryMedia } from "../store";
 import { errorText, formatDuration, playableMediaSrc } from "../format";
-import { videoErrorText } from "../media-path";
+import { isRemoteHttpUrl, isStreamingVideoUrl, prefersRemotePlayback, videoErrorText } from "../media-path";
+import { openExternal } from "../store";
 import { Icon, type IconName } from "../ui/Icon";
 import { Button } from "../ui/Button";
 import { Slider } from "../ui/Slider";
@@ -16,7 +16,9 @@ import { motionClass } from "../ui/motion";
 import { isTouch } from "../ui/responsive";
 
 /** 点击播放后长时间没有进度时转为超时错误，防止界面永久停在「缓冲中…」。 */
-const PLAY_START_TIMEOUT_MS = 15000;
+const PLAY_START_TIMEOUT_MS = 20000;
+
+type SourceMode = "remote" | "content" | "file";
 
 function CtrlButton(props: {
   icon: IconName;
@@ -29,12 +31,12 @@ function CtrlButton(props: {
   return (
     <View
       class={cx(
-        "items-center justify-center rounded-full shrink-0",
+        "items-center justify-center shrink-0 rounded-full",
         motionClass("fast", "transform"),
-        props.large ? (isTouch() ? "size-12" : "size-10") : isTouch() ? "size-11" : "size-8",
+        props.large ? (isTouch() ? "size-11" : "size-8") : isTouch() ? "size-10" : "size-8",
         props.primary
-          ? "bg-primary shadow-sm hover:bg-primary/90 active:scale-95"
-          : "hover:bg-on-media/15 active:bg-on-media/25 active:scale-95",
+          ? "bg-primary hover:bg-primary/90 active:scale-95"
+          : "hover:bg-on-media/15 active:bg-on-media/20 active:scale-95",
       )}
       role="button"
       focusable
@@ -44,7 +46,7 @@ function CtrlButton(props: {
     >
       <Icon
         name={props.icon}
-        size={isTouch() ? (props.large ? 24 : 20) : props.large ? 20 : 17}
+        size={isTouch() ? (props.large ? 20 : 18) : props.large ? 15 : 16}
         tone={props.primary ? "primaryFg" : "onMedia"}
       />
     </View>
@@ -63,6 +65,8 @@ export function VideoPlayer(props: {
   let videoRef: VideoRef | null = null;
   let lastResetKey = "";
 
+  const initialMode = (): SourceMode => (prefersRemotePlayback(platform.os, props.url) ? "remote" : "content");
+
   const playing = signal(false);
   const currentMs = signal(0);
   const durationMs = signal(0);
@@ -72,9 +76,9 @@ export function VideoPlayer(props: {
   const loadState = signal<"loading" | "ready" | "error">("loading");
   const errMsg = signal("");
   const seekDraft = signal<number | null>(null);
-  /** Android 上 content:// 播放失败后是否已回退到 file://。 */
-  const usingFallback = signal(false);
-  /** 重试播放时递增，用于重建 Video 元素让宿主重新 prepare（无需重新下载缓存）。 */
+  /** 当前播放源：远端直连、本地 content:// 或本地 file://。 */
+  const sourceMode = signal<SourceMode>(initialMode());
+  /** 重试播放时递增，用于重建 Video 元素让宿主重新 prepare。 */
   const playbackAttempt = signal(0);
   const tid = () => props.testID ?? "video";
 
@@ -98,28 +102,34 @@ export function VideoPlayer(props: {
     return e && e.status === "ready" ? (e.path ?? null) : null;
   };
 
+  // 需要本地文件时再向宿主请求缓存（远端直连时跳过视频下载，只缓存海报）。
   effect(() => {
     mediaEpoch();
+    const mode = sourceMode();
     const id = props.pluginId;
     const u = props.url;
     const p = props.poster ?? null;
-    const targets = p ? [u, p] : [u];
-    for (const t of targets) {
-      const k = mediaKey(id, t);
-      const cur = untracked(() => mediaStates()[k]);
-      if (!cur || cur.status === "error") {
-        void ensureMedia(id, t);
+    untracked(() => {
+      if (mode !== "remote") {
+        const k = mediaKey(id, u);
+        const cur = mediaStates()[k];
+        if (!cur || cur.status === "error") void ensureMedia(id, u);
       }
-    }
+      if (p) {
+        const pk = mediaKey(id, p);
+        const cur = mediaStates()[pk];
+        if (!cur || cur.status === "error") void ensureMedia(id, p);
+      }
+    });
   });
 
-  // 切换视频、缓存路径首次就绪或重试拿到新文件时复位播放状态；海报或旁路缓存更新不触发。
+  // 切换视频时复位播放状态并重新选择初始播放源。
   effect(() => {
-    const key = `${props.pluginId}\n${props.url}\n${localPath() ?? ""}`;
+    const key = `${props.pluginId}\n${props.url}`;
     if (key === lastResetKey) return;
     lastResetKey = key;
     untracked(() => {
-      usingFallback.set(false);
+      sourceMode.set(initialMode());
       playbackAttempt.set(0);
       playing.set(false);
       currentMs.set(0);
@@ -131,7 +141,7 @@ export function VideoPlayer(props: {
     });
   });
 
-  // 点击播放后若时长与进度一直为 0，说明播放器没有真正启动：转为超时错误并给出重试。
+  // 点击播放后若进度一直为 0，说明播放器没有真正启动：转为超时错误并给出重试。
   effect(() => {
     const active = playing();
     const state = loadState();
@@ -153,11 +163,14 @@ export function VideoPlayer(props: {
   const totalDuration = () =>
     durationMs() > 0 ? durationMs() : props.fallbackDurationMs && props.fallbackDurationMs > 0 ? props.fallbackDurationMs : 0;
   const sliderValue = () => seekDraft() ?? Math.min(currentMs(), totalDuration());
-  const hasPath = () => localPath() !== null;
+  const isRemote = () => sourceMode() === "remote";
+  const hasSource = () => isRemote() || localPath() !== null;
+  const canOpenExternal = () => isRemoteHttpUrl(props.url);
   const videoSrc = () => {
+    if (isRemote()) return props.url;
     const p = localPath();
     if (!p) return "";
-    return playableMediaSrc(p, usingFallback() ? "file" : "content");
+    return playableMediaSrc(p, sourceMode() === "file" ? "file" : "content");
   };
 
   const togglePlay = () => {
@@ -181,18 +194,47 @@ export function VideoPlayer(props: {
   };
 
   const retryPlayback = () => {
+    const mode = initialMode();
     loadState.set("loading");
     errMsg.set("");
     buffering.set(false);
     playing.set(false);
     currentMs.set(0);
     seekDraft.set(null);
-    if (localPath()) {
-      usingFallback.set(false);
+    sourceMode.set(mode);
+    if (mode === "remote" || localPath()) {
       playbackAttempt.update((n) => n + 1);
     } else {
       retryMedia(props.pluginId, props.url);
     }
+  };
+
+  const handleVideoError = (raw: string) => {
+    const mode = sourceMode();
+    // Android 远端直连失败：回退到本地缓存（宿主下载时附带 Referer / 走代理），本地就绪后自动播放。
+    if (mode === "remote") {
+      sourceMode.set("content");
+      loadState.set("loading");
+      errMsg.set("");
+      buffering.set(false);
+      playing.set(false);
+      playbackAttempt.update((n) => n + 1);
+      return;
+    }
+    // 本地 content:// 失败再换 file:// 试一次。
+    if (platform.os === "android" && mode === "content" && localPath()) {
+      sourceMode.set("file");
+      loadState.set("loading");
+      errMsg.set("");
+      buffering.set(false);
+      playing.set(false);
+      playbackAttempt.update((n) => n + 1);
+      return;
+    }
+    loadState.set("error");
+    errMsg.set(raw || "视频解码或播放失败");
+    buffering.set(false);
+    playing.set(false);
   };
 
   return (
@@ -207,8 +249,7 @@ export function VideoPlayer(props: {
           accessibilityLabel={playing() ? "暂停视频" : "播放视频"}
           onPress={togglePlay}
         >
-          {/* 本地缓存就绪后挂载播放器；路径保持稳定，海报或相邻缓存更新不会重建 Video。 */}
-          <If when={hasPath()}>
+          <If when={hasSource()}>
             <Each of={[playbackAttempt()]} key={(n) => n}>
               {() => (
                 <Video
@@ -227,7 +268,6 @@ export function VideoPlayer(props: {
                     if (loadState() !== "error") loadState.set("loading");
                   }}
                   onLoad={(e) => {
-                    // nsh 的 Video 事件以秒报告时长/进度；本组件内部统一用毫秒。
                     if (Number.isFinite(e.duration) && e.duration > 0) durationMs.set(Math.round(e.duration * 1000));
                     loadState.set("ready");
                     buffering.set(false);
@@ -244,20 +284,7 @@ export function VideoPlayer(props: {
                     }
                   }}
                   onBuffer={(e) => buffering.set(e.isBuffering)}
-                  onError={(e) => {
-                    // Android 部分机型不接受 file:// 或 content:// 之一：先自动换另一种 URI 重试一次。
-                    if (platform.os === "android" && localPath() && !usingFallback()) {
-                      usingFallback.set(true);
-                      loadState.set("loading");
-                      errMsg.set("");
-                      buffering.set(false);
-                      return;
-                    }
-                    loadState.set("error");
-                    errMsg.set(e.message || "视频解码或播放失败");
-                    buffering.set(false);
-                    playing.set(false);
-                  }}
+                  onError={(e) => handleVideoError(e.message || "")}
                   onEnd={() => {
                     playing.set(false);
                     buffering.set(false);
@@ -268,60 +295,68 @@ export function VideoPlayer(props: {
             </Each>
           </If>
 
-          {/* 还没有本地缓存文件：显示缓存进度或缓存失败原因。 */}
-          <If when={!hasPath()}>
+          {/* 正在准备本地缓存（远端直连不显示此层）。 */}
+          <If when={!hasSource()}>
             {() => {
               const err = mediaError();
               if (err) {
                 return (
                   <View class="absolute inset-0 items-center justify-center gap-3 p-5" testID={`${tid()}-cache-error`}>
-                    <View class="size-11 rounded-full bg-on-media/10 items-center justify-center">
-                      <Icon name="circle-alert" size={22} tone="onMedia" />
-                    </View>
+                    <Icon name="circle-alert" size={24} tone="onMedia" />
                     <Text
                       class={isTouch() ? "text-[13px] text-on-media text-center" : "text-xs text-on-media text-center"}
                       style={{ numberOfLines: 3, lineHeight: 20 }}
                     >
                       {errorText(err)}
                     </Text>
-                    <Button
-                      label="重试"
-                      variant="plate"
-                      size="sm"
-                      icon="rotate-ccw"
-                      onPress={() => retryMedia(props.pluginId, props.url)}
-                    />
+                    <View class="flex-row items-center gap-2">
+                      <Button
+                        label="重试"
+                        variant="plate"
+                        size="sm"
+                        icon="rotate-ccw"
+                        onPress={() => retryMedia(props.pluginId, props.url)}
+                      />
+                      <If when={canOpenExternal()}>
+                        <Button
+                          label="浏览器打开"
+                          variant="plate"
+                          size="sm"
+                          icon="external-link"
+                          onPress={() => void openExternal(props.url)}
+                          testID={`${tid()}-open-external`}
+                        />
+                      </If>
+                    </View>
                   </View>
                 );
               }
               return (
                 <View class="absolute inset-0 items-center justify-center gap-2.5 p-5" testID={`${tid()}-preparing`}>
-                  <Spinner size={24} tone="onMedia" />
+                  <Spinner size={22} tone="onMedia" />
                   <Text class={isTouch() ? "text-[13px] font-medium text-on-media" : "text-xs font-medium text-on-media"}>
                     正在准备视频…
                   </Text>
-                  <Text class="text-[11px] text-on-media/70">首次播放会先缓存到本地</Text>
+                  <Text class="text-[11px] text-on-media/65">正在缓存到本地，以便离线播放</Text>
                 </View>
               );
             }}
           </If>
 
-          {/* 点击播放后、首帧或进度出现前的居中缓冲反馈。 */}
-          <If when={hasPath() && playing() && (loadState() === "loading" || buffering())}>
+          <If when={hasSource() && playing() && (loadState() === "loading" || buffering())}>
             <View
               class="absolute inset-0 items-center justify-center"
               style={{ pointerEvents: "none" }}
               testID={`${tid()}-buffering`}
             >
-              <View class="flex-row items-center gap-2 px-4 h-10 rounded-full bg-viewer/80 border border-on-media/10">
-                <Spinner size={16} tone="onMedia" />
-                <Text class="text-[13px] font-medium text-on-media">缓冲中…</Text>
+              <View class="flex-row items-center gap-2 px-3 h-9 rounded-full bg-viewer/80">
+                <Spinner size={14} tone="onMedia" />
+                <Text class="text-xs font-medium text-on-media">缓冲中…</Text>
               </View>
             </View>
           </If>
 
-          {/* 暂停时的居中播放按钮：点击舞台任意位置都能播放。 */}
-          <If when={hasPath() && !playing() && loadState() !== "error"}>
+          <If when={hasSource() && !playing() && loadState() !== "error"}>
             <View
               class="absolute inset-0 items-center justify-center"
               style={{ pointerEvents: "none" }}
@@ -329,47 +364,61 @@ export function VideoPlayer(props: {
             >
               <View
                 class={cx(
-                  "items-center justify-center rounded-full bg-primary shadow-lg",
-                  isTouch() ? "size-16" : "size-14",
+                  "items-center justify-center rounded-full bg-primary",
+                  isTouch() ? "size-14" : "size-12",
                 )}
               >
-                <Icon name="play" size={isTouch() ? 28 : 24} tone="primaryFg" />
+                <Icon name="play" size={isTouch() ? 24 : 20} tone="primaryFg" />
               </View>
             </View>
           </If>
         </View>
 
-        {/* 播放失败覆盖层：友好原因 + 重试播放（无需重新缓存）。 */}
         <If when={loadState() === "error"}>
-          <View class="absolute inset-0 z-10 items-center justify-center gap-3 p-5 bg-viewer/90" testID={`${tid()}-error`}>
-            <View class="size-11 rounded-full bg-on-media/10 items-center justify-center">
-              <Icon name="triangle-alert" size={22} tone="onMedia" />
-            </View>
-            <Text class={isTouch() ? "text-[15px] font-bold text-on-media" : "text-sm font-bold text-on-media"}>
+          <View class="absolute inset-0 z-10 items-center justify-center gap-3 p-5 bg-viewer/95" testID={`${tid()}-error`}>
+            <Icon name="triangle-alert" size={24} tone="onMedia" />
+            <Text class={isTouch() ? "text-[15px] font-semibold text-on-media" : "text-sm font-semibold text-on-media"}>
               无法播放这个视频
             </Text>
             <Text
-              class={isTouch() ? "text-[13px] text-on-media/80 text-center" : "text-xs text-on-media/80 text-center"}
+              class={isTouch() ? "text-[13px] text-on-media/75 text-center" : "text-xs text-on-media/75 text-center"}
               style={{ numberOfLines: 3, lineHeight: 19 }}
             >
               {videoErrorText(errMsg())}
             </Text>
-            <Button
-              label="重试播放"
-              variant="plate"
-              size="sm"
-              icon="rotate-ccw"
-              onPress={retryPlayback}
-              testID={`${tid()}-retry`}
-            />
+            <If when={isStreamingVideoUrl(props.url)}>
+              <Text class={isTouch() ? "text-xs text-on-media/65 text-center" : "text-[11px] text-on-media/65 text-center"} style={{ lineHeight: 17 }}>
+                这是 HLS / DASH 流媒体地址，桌面端系统播放器可能不支持直接播放。
+              </Text>
+            </If>
+            <View class="flex-row items-center justify-center gap-2 flex-wrap">
+              <Button
+                label="重试播放"
+                variant="plate"
+                size="sm"
+                icon="rotate-ccw"
+                onPress={retryPlayback}
+                testID={`${tid()}-retry`}
+              />
+              <If when={canOpenExternal()}>
+                <Button
+                  label="在浏览器中打开"
+                  variant="plate"
+                  size="sm"
+                  icon="external-link"
+                  onPress={() => void openExternal(props.url)}
+                  testID={`${tid()}-open-external`}
+                />
+              </If>
+            </View>
           </View>
         </If>
       </View>
 
       <View
         class={cx(
-          "flex-row items-center border-t border-on-media/10 bg-viewer/95 shrink-0",
-          isTouch() ? "gap-1.5 px-2.5 h-14" : "gap-2.5 px-3.5 h-12",
+          "flex-row items-center bg-viewer shrink-0",
+          isTouch() ? "gap-1.5 px-3 h-14" : "gap-2.5 px-3.5 h-12",
         )}
       >
         <CtrlButton
@@ -381,7 +430,7 @@ export function VideoPlayer(props: {
           testID={`${tid()}-play`}
         />
         <Text
-          class={cx("text-on-media shrink-0", isTouch() ? "text-xs w-[92px]" : "text-[11px] w-24")}
+          class={cx("text-on-media/75 shrink-0", isTouch() ? "text-[11px] w-[88px]" : "text-[11px] w-[88px]")}
           style={{ fontVariant: ["tabular-nums"] }}
         >
           {`${formatDuration(sliderValue())} / ${formatDuration(totalDuration())}`}
@@ -415,7 +464,6 @@ export function VideoPlayer(props: {
           }}
           testID={`${tid()}-mute`}
         />
-        {/* 移动端由系统音量键控制响度，控制条只保留静音切换与进度，避免挤占拖动区域。 */}
         <If when={!isTouch()}>
           <Slider
             tone="media"
@@ -424,7 +472,7 @@ export function VideoPlayer(props: {
             max={1}
             step={0.05}
             accessibilityLabel="音量"
-            class="w-16 shrink-0"
+            class="w-20 shrink-0"
             onChange={(v) => {
               volume.set(v);
               muted.set(v <= 0);

@@ -1,6 +1,6 @@
-// Vitrine 应用入口（方案 C · 棱镜 Prism）：
-// 桌面端：自绘标题栏 + 顶部导航（品牌 / 胶囊 Tab / 搜索胶囊 / 安装按钮），主区由各页面组成；
-// 紧凑布局：无侧栏，底部白色浮动胶囊 Dock（浏览 / 来源 / 筛选 / 下载 / 设置）。
+// Vitrine 应用入口（纸墨 Atelier）：
+// 桌面端：自绘标题栏 + 单行顶栏（品牌 / 文字 Tab / 搜索框 / 动作 / 添加来源），主区由各页面组成；
+// 紧凑布局：无侧栏，标准贴底导航（浏览 / 来源 / 下载 / 设置）；筛选在浏览页工具条内。
 // 浏览页常驻底层，详情 / 下载 / 插件 / 设置 / 组件总览为覆盖层；灯箱、解锁框、toast 挂在根容器下。
 import { effect, mount, Text, View } from "nsh";
 import { BackHandler } from "nsh/mobile";
@@ -84,8 +84,8 @@ function App() {
         <View class="flex-1 h-full relative flex-col overflow-hidden" testID="main-area">
           <If when={booting()}>
             <View class="flex-1 items-center justify-center gap-3.5">
-              <View class="size-16 items-center justify-center rounded-3xl bg-primary/12">
-                <Spinner size={28} tone="primary" />
+              <View class="size-12 items-center justify-center bg-muted border border-border" style={{ borderRadius: 10 }}>
+                <Spinner size={22} tone="muted" />
               </View>
               <Text class="text-sm font-medium text-muted-foreground">正在准备画廊…</Text>
             </View>

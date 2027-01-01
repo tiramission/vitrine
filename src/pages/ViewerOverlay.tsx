@@ -20,16 +20,16 @@ import { VideoPlayer } from "../components/VideoPlayer";
 import { Icon, type IconName } from "../ui/Icon";
 import { Button } from "../ui/Button";
 import { Spinner } from "../ui/Feedback";
-import { cx } from "../ui/tokens";
+import { cx, RADIUS } from "../ui/tokens";
 import { motionClass } from "../ui/motion";
 import { isCompact, isTouch, safeInsets } from "../ui/responsive";
 
 const MIN_ZOOM = 0.05;
 const MAX_ZOOM = 8;
-/** 紧凑布局顶部白色信息卡区域高度（不含状态栏安全区）。 */
-const COMPACT_HEADER = 72;
-/** 紧凑布局图片灯箱底部白色圆角缩放条区域高度（含外边距，不含手势导航条安全区）。 */
-const COMPACT_ZOOM_BAR = 76;
+/** 紧凑布局顶部查看器信息栏高度（不含状态栏安全区）。 */
+const COMPACT_HEADER = 56;
+/** 紧凑布局图片灯箱底部缩放条区域高度（含外边距，不含手势导航条安全区）。 */
+const COMPACT_ZOOM_BAR = 66;
 
 /** 记住已加载图片的原始尺寸（站点 + URL → 宽高），切回已看过的图片时直接按正确尺寸展示。 */
 const dimsCache = new Map<string, { w: number; h: number }>();
@@ -55,18 +55,15 @@ function MediaButton(props: {
   disabled?: boolean;
   testID?: string;
   class?: string;
-  /** 深色舞台上的半透明玻璃按钮用 on-media；白色信息条里的按钮用 plate-foreground。 */
-  onPlate?: boolean;
 }) {
   return (
     <View
       class={cx(
-        "flex-row items-center justify-center gap-1.5 rounded-full shrink-0",
-        isTouch() ? "h-11 min-w-11 px-3" : "h-9 px-3",
+        "flex-row items-center justify-center gap-1.5 shrink-0",
+        RADIUS.control,
+        isTouch() ? "h-10 min-w-10 px-2.5" : "h-8 min-w-8 px-2",
         motionClass("instant", "colors"),
-        props.onPlate
-          ? "hover:bg-secondary active:bg-secondary"
-          : "bg-on-media/10 hover:bg-on-media/20 active:bg-on-media/25",
+        "hover:bg-on-media/15 active:bg-on-media/20 active:scale-[0.96]",
         props.disabled ? "opacity-30" : "",
         props.class,
       )}
@@ -80,18 +77,10 @@ function MediaButton(props: {
       }}
     >
       <If when={props.icon}>
-        <Icon name={props.icon as IconName} size={isTouch() ? 21 : 17} tone={props.onPlate ? "plateFg" : "onMedia"} />
+        <Icon name={props.icon as IconName} size={isTouch() ? 21 : 17} tone="onMedia" />
       </If>
       <If when={props.text}>
-        <Text
-          class={cx(
-            isTouch() ? "text-[14px]" : "text-xs",
-            "font-semibold",
-            props.onPlate ? "text-plate-foreground" : "text-on-media",
-          )}
-        >
-          {props.text ?? ""}
-        </Text>
+        <Text class={cx(isTouch() ? "text-[13px]" : "text-xs", "font-medium text-on-media")}>{props.text ?? ""}</Text>
       </If>
     </View>
   );
@@ -444,34 +433,30 @@ export function ViewerOverlay() {
   return (
     <View class="absolute inset-0 z-40 flex flex-col bg-viewer" testID="viewer">
       <View
-        class="flex-row items-center gap-2 shrink-0"
+        class="flex-row items-center gap-1 shrink-0"
         style={{
-          height: COMPACT_HEADER + ins().top,
+          height: (isCompact() ? COMPACT_HEADER : 52) + ins().top,
           paddingTop: ins().top,
           paddingLeft: headerPadX(),
           paddingRight: headerPadRight(),
         }}
       >
-        {/* 白色圆角信息卡：序号胶囊 + 标题 + 说明，浮在暗色查看器之上。 */}
-        <View
-          class="flex-1 min-w-0 flex-row items-center gap-2.5 bg-plate rounded-2xl px-2.5 shadow-lg"
-          style={{ height: isCompact() ? 48 : 46, maxWidth: isCompact() ? undefined : 620 }}
-        >
-          <View class="px-2.5 h-7 flex-row items-center justify-center rounded-full bg-primary shrink-0">
-            <Text class="text-[11px] font-bold text-primary-foreground" style={{ fontVariant: ["tabular-nums"] }}>
-              {`${index() + 1} / ${items().length}`}
-            </Text>
-          </View>
-          <View class="flex-1 min-w-0 gap-0">
-            <Text class="text-sm font-bold text-plate-foreground" style={{ numberOfLines: 1 }}>
+        {/* 暗色信息栏：序号 + 标题 + 说明直接浮在舞台上方，不放白色卡片，让视线停留在作品上。 */}
+        <View class="flex-1 min-w-0 flex-row items-center gap-2.5 pr-2">
+          <Text class="text-xs font-medium text-on-media/65 shrink-0" style={{ fontVariant: ["tabular-nums"] }} testID="viewer-counter">
+            {`${index() + 1} / ${items().length}`}
+          </Text>
+          <View class="w-px h-3.5 bg-on-media/15 shrink-0" />
+          <View class="flex-1 min-w-0">
+            <Text class={cx("font-medium text-on-media", isCompact() ? "text-sm" : "text-[13px]")} style={{ numberOfLines: 1 }}>
               {viewerState()?.title ?? ""}
             </Text>
             {() => {
               const it = current();
               const cap = it?.caption ?? "";
-              if (!cap) return null;
+              if (!cap || !isCompact()) return null;
               return (
-                <Text class="text-[11px] text-plate-muted" style={{ numberOfLines: 1 }}>
+                <Text class="text-[11px] text-on-media/55" style={{ numberOfLines: 1 }}>
                   {cap}
                 </Text>
               );
@@ -511,7 +496,7 @@ export function ViewerOverlay() {
             onPress={() => viewerMove(-1)}
             disabled={items().length < 2}
             testID="viewer-prev"
-            class="ml-5 size-11"
+            class="ml-4 size-10"
           />
         </If>
         <View
@@ -665,7 +650,7 @@ export function ViewerOverlay() {
             onPress={() => viewerMove(1)}
             disabled={items().length < 2}
             testID="viewer-next"
-            class="mr-5 size-11"
+            class="mr-4 size-10"
           />
         </If>
       </View>
@@ -676,17 +661,16 @@ export function ViewerOverlay() {
           style={{ paddingBottom: 10 + ins().bottom }}
           testID="viewer-zoom-bar"
         >
-          <View class="flex-row items-center justify-center gap-1 h-14 px-3 bg-plate border border-border shadow-lg rounded-full">
+          <View class="flex-row items-center justify-center gap-0.5 h-12 px-1.5 bg-on-media/10 border border-on-media/15 rounded-full">
             <MediaButton
               icon="zoom-out"
               label="缩小"
-              onPlate
               disabled={zoomNow() <= MIN_ZOOM + 0.001}
               onPress={() => zoomBy(1 / 1.25)}
               testID="viewer-zoom-out"
             />
             <Text
-              class="text-xs font-bold text-plate-foreground w-14 text-center"
+              class="text-xs font-medium text-on-media w-14 text-center"
               style={{ fontVariant: ["tabular-nums"] }}
               testID="viewer-zoom-label"
             >
@@ -695,20 +679,19 @@ export function ViewerOverlay() {
             <MediaButton
               icon="zoom-in"
               label="放大"
-              onPlate
               disabled={zoomNow() >= MAX_ZOOM - 0.001}
               onPress={() => zoomBy(1.25)}
               testID="viewer-zoom-in"
             />
-            <MediaButton icon="scan" label="适应窗口" onPlate onPress={() => fitToScreen()} testID="viewer-fit" />
-            <MediaButton text="1:1" label="原始大小" onPlate onPress={() => actualSize()} testID="viewer-actual" />
+            <MediaButton icon="scan" label="适应窗口" onPress={() => fitToScreen()} testID="viewer-fit" />
+            <MediaButton text="1:1" label="原始大小" onPress={() => actualSize()} testID="viewer-actual" />
           </View>
         </View>
       </If>
 
       <If when={!isCompact()}>
-        <View class="items-center justify-center shrink-0" style={{ height: 36 }}>
-          <Text class="text-[11px] text-on-media/60">{hint()}</Text>
+        <View class="items-center justify-center shrink-0" style={{ height: 32 }}>
+          <Text class="text-[11px] text-on-media/45">{hint()}</Text>
         </View>
       </If>
     </View>

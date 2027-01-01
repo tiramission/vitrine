@@ -16,7 +16,7 @@ import {
 import { Badge, Banner, ProgressBar, Spinner } from "../ui/Feedback";
 import { Button } from "../ui/Button";
 import { Icon } from "../ui/Icon";
-import { cx, RADIUS } from "../ui/tokens";
+import { cx } from "../ui/tokens";
 import { isDesktop, isTouch, pick } from "../ui/responsive";
 
 function subtitle(phase: string, hasUpdate: boolean): string {
@@ -40,9 +40,9 @@ function subtitle(phase: string, hasUpdate: boolean): string {
   }
 }
 
-function statusTone(phase: string): "neutral" | "primary" | "success" | "danger" | "warning" {
+function statusTone(phase: string): "neutral" | "success" | "danger" | "warning" {
   if (phase === "latest") return "success";
-  if (phase === "available" || phase === "downloading" || phase === "ready") return "primary";
+  if (phase === "available" || phase === "downloading" || phase === "ready") return "neutral";
   if (phase === "error") return "danger";
   if (phase === "checking" || phase === "installing") return "warning";
   return "neutral";
@@ -73,7 +73,7 @@ function statusLabel(phase: string, hasUpdate: boolean): string {
 export function UpdateNotes(props: { notes?: string | null }) {
   const raw = () => (props.notes ?? "").trim();
   return (
-    <View class="gap-1.5 px-3 py-2.5 border border-border bg-card rounded-2xl" testID="update-notes">
+    <View class="gap-1.5 px-3 py-2.5 border border-border bg-card rounded-[10px]" testID="update-notes">
       <Text class={cx("font-medium text-muted-foreground", pick("text-[11px]", "text-xs"))}>更新说明</Text>
       {() => {
         const md = raw();
@@ -92,17 +92,17 @@ export function UpdateNotes(props: { notes?: string | null }) {
             classes={{
               root: "text-foreground",
               paragraph: "text-[13px]",
-              heading1: "text-[18px] font-bold",
-              heading2: "text-[16px] font-bold",
-              heading3: "text-[14px] font-bold",
-              heading4: "text-[13px] font-bold",
-              heading5: "text-[13px] font-bold",
-              heading6: "text-[13px] font-bold",
+              heading1: "text-[18px] font-semibold",
+              heading2: "text-[16px] font-semibold",
+              heading3: "text-[14px] font-semibold",
+              heading4: "text-[13px] font-semibold",
+              heading5: "text-[13px] font-semibold",
+              heading6: "text-[13px] font-semibold",
               list: "gap-0.5",
               listItem: "gap-1",
               strong: "font-semibold",
               code: "text-xs",
-              codeBlock: "rounded-xl border border-border bg-muted/60",
+              codeBlock: "rounded-[8px] border border-border bg-muted",
               codeBlockCode: "text-xs",
               link: "text-primary underline",
               blockquote: "text-muted-foreground",
@@ -129,19 +129,19 @@ export function UpdatePanel() {
   };
 
   return (
-    <View class="gap-3 p-3.5 border border-border/70 bg-muted/40 rounded-3xl" testID="update-panel">
+    <View class="gap-3 p-3.5 border border-border bg-muted rounded-[10px]" testID="update-panel">
       <View class="flex-row items-center gap-2.5">
-        <View class={cx("size-9 items-center justify-center bg-primary/12 shrink-0", RADIUS.control)}>
+        <View class="size-8 items-center justify-center shrink-0">
           <If when={phase() === "checking"}>
-            <Spinner size={17} tone="primary" />
+            <Spinner size={16} tone="muted" />
           </If>
           <If when={phase() !== "checking"}>
-            <Icon name="refresh-cw" size={17} tone="primary" />
+            <Icon name="refresh-cw" size={16} tone="muted" />
           </If>
         </View>
         <View class="flex-1 gap-1">
           <View class="flex-row items-center gap-2 flex-wrap">
-            <Text class="text-sm font-bold text-foreground">应用更新</Text>
+            <Text class="text-sm font-semibold text-foreground">应用更新</Text>
             <Badge tone={statusTone(phase())} label={statusLabel(phase(), !!update())} />
           </View>
           <Text class={cx("text-muted-foreground", pick("text-[11px]", "text-xs"))} style={{ lineHeight: isTouch() ? 18 : 16 }}>
@@ -178,7 +178,7 @@ export function UpdatePanel() {
         // ---- 检查中 ----
         if (s.phase === "checking") {
           return (
-            <View class="flex-row items-center gap-2 px-3 py-3 border border-border/70 bg-card rounded-2xl" testID="update-checking">
+            <View class="flex-row items-center gap-2 px-3 py-3 border border-border bg-card rounded-[10px]" testID="update-checking">
               <Spinner size={16} tone="primary" />
               <Text class={cx("text-foreground", pick("text-xs", "text-[13px]"))}>正在检查最新版本…</Text>
             </View>
@@ -201,7 +201,7 @@ export function UpdatePanel() {
             <View class="gap-3" testID="update-available">
               <View class="flex-row items-center gap-2 flex-wrap">
                 <Text class="text-sm font-semibold text-foreground">{`发现新版本 v${u.version}`}</Text>
-                <Badge tone="primary" label="已签名" icon="shield-check" />
+                <Badge tone="neutral" label="已签名" icon="shield-check" />
               </View>
               <UpdateNotes notes={u.notes} />
               <View class="flex-row items-center gap-2 flex-wrap">
@@ -240,7 +240,7 @@ export function UpdatePanel() {
             return `正在下载 v${u.version}… 已下载 ${got}`;
           };
           return (
-            <View class="gap-2.5 px-3 py-3 border border-border/70 bg-card rounded-2xl" testID="update-downloading">
+            <View class="gap-2.5 px-3 py-3 border border-border bg-card rounded-[10px]" testID="update-downloading">
               <View class="flex-row items-center gap-2">
                 <Spinner size={15} tone="primary" />
                 <Text class={cx("flex-1 text-foreground", pick("text-xs", "text-[13px]"))} style={{ fontVariant: ["tabular-nums"] }}>
@@ -293,7 +293,7 @@ export function UpdatePanel() {
         // ---- 安装中 ----
         if (s.phase === "installing" && u) {
           return (
-            <View class="flex-row items-center gap-2 px-3 py-3 border border-border/70 bg-card rounded-2xl" testID="update-installing">
+            <View class="flex-row items-center gap-2 px-3 py-3 border border-border bg-card rounded-[10px]" testID="update-installing">
               <Spinner size={16} tone="primary" />
               <Text class="flex-1 text-xs text-foreground" style={{ lineHeight: 18 }}>
                 {isDesktop() ? `正在安装 v${u.version}，应用即将重启…` : `正在准备安装 v${u.version}…`}

@@ -1,4 +1,4 @@
-// 下拉选择（Prism）：包装 nsh/base Select，统一胶囊触发器与弹层外观。
+// 下拉选择（纸墨 Atelier）：包装 nsh/base Select，统一小圆角触发器与弹层外观。
 import { Text, View } from "nsh";
 import { Select as BaseSelect, type SelectItem } from "nsh/base";
 import { Icon } from "./Icon";
@@ -38,14 +38,14 @@ export function Select(props: {
         "px-3 text-popover-foreground focus:bg-accent selected:bg-accent",
         pick("text-sm", "text-[15px]"),
         pick("py-2", "py-3.5"),
-        "rounded-xl",
+        "rounded-[7px]",
       )}
       trigger={
         <View
           class={cx(
-            "flex-row items-center justify-between gap-2 px-3.5 border border-border bg-card shadow-sm",
-            pick("h-10", "h-12"),
-            RADIUS.pill,
+            "flex-row items-center justify-between gap-2 px-3 border border-border bg-card",
+            pick("h-9", "h-12"),
+            RADIUS.control,
             motionClass("instant", "colors"),
             "hover:bg-accent",
             props.disabled ? "opacity-50" : "",

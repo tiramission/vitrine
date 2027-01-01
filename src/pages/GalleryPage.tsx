@@ -1,4 +1,4 @@
-// 界面组件总览（Prism）：展示 src/ui 控件层的全部变体、尺寸与状态，供设计评审与回归检查。
+// 界面组件总览（纸墨 Atelier）：展示 src/ui 控件层的全部变体、尺寸与状态，供设计评审与回归检查。
 import type { JSX } from "nsh";
 import { Scroll, signal, Text, token, View } from "nsh";
 import { PageTop } from "../components/PageTop";
@@ -20,7 +20,7 @@ function Demo(props: { title: string; children?: JSX.Element }) {
     <View class="gap-2">
       <View class="flex-row items-center gap-2">
         <View class="size-1.5 rounded-full bg-primary" />
-        <Text class="text-xs font-bold text-muted-foreground" style={{ letterSpacing: 0.4 }}>{props.title}</Text>
+        <Text class="text-xs font-semibold text-muted-foreground" style={{ letterSpacing: 0.4 }}>{props.title}</Text>
       </View>
       <Surface class="p-4 gap-3">{props.children}</Surface>
     </View>
@@ -30,8 +30,8 @@ function Demo(props: { title: string; children?: JSX.Element }) {
 function Swatch(props: { label: string; color: string; onDark?: boolean }) {
   return (
     <View class="flex-1 min-w-32 gap-1.5">
-      <View class="h-14 rounded-2xl border border-border/60" style={{ backgroundColor: props.color }} />
-      <Text class="text-xs font-bold text-foreground">{props.label}</Text>
+      <View class="h-14 rounded-[10px] border border-border" style={{ backgroundColor: props.color }} />
+      <Text class="text-xs font-semibold text-foreground">{props.label}</Text>
       <Text class="text-[11px] text-muted-foreground">{props.color}</Text>
     </View>
   );
@@ -48,7 +48,7 @@ export function GalleryPage() {
 
   return (
     <View class="absolute inset-0 z-20 flex flex-col bg-background" testID="gallery-page">
-      <PageTop title="界面组件总览" subtitle="棱镜 Prism 设计系统：src/ui 控件层的全部变体、尺寸与状态（设计评审 / 回归用）。">
+      <PageTop title="界面组件总览" subtitle="纸墨 Atelier 设计系统：克制的小圆角、暖中性纸面与单一墨色前景（设计评审 / 回归用）。">
         <Button label="返回设置" variant="outline" size="sm" icon="arrow-left" onPress={() => navigate({ name: "settings" })} testID="gallery-back" />
       </PageTop>
       <Scroll class="flex-1" contentClass="items-center" testID="gallery-scroll">
@@ -58,16 +58,16 @@ export function GalleryPage() {
             paddingLeft: isCompact() ? 16 : 24,
             paddingRight: isCompact() ? 16 : 24,
             paddingTop: isCompact() ? 2 : 4,
-            paddingBottom: isCompact() ? 92 + safeBottom() : 28,
+            paddingBottom: isCompact() ? 76 + safeBottom() : 28,
           }}
         >
-          <Demo title="棱镜色板 · Prism Palette（当前主题）">
+          <Demo title="纸墨色板 · Atelier Palette（当前主题）">
             <View class="flex-row flex-wrap gap-3">
-              <Swatch label="雾白 background" color={token("background")} />
-              <Swatch label="墨黑 foreground" color={token("foreground")} />
-              <Swatch label="电光钴蓝 primary" color={token("primary")} />
-              <Swatch label="橘红 highlight" color={token("highlight")} />
-              <Swatch label="石色 secondary" color={token("secondary")} />
+              <Swatch label="纸面 background" color={token("background")} />
+              <Swatch label="墨色 foreground" color={token("foreground")} />
+              <Swatch label="主色 primary" color={token("primary")} />
+              <Swatch label="铜色 highlight" color={token("highlight")} />
+              <Swatch label="次级 secondary" color={token("secondary")} />
             </View>
           </Demo>
           <Demo title="Button · 变体（md）">
@@ -76,7 +76,7 @@ export function GalleryPage() {
               <Button label="次要" variant="secondary" />
               <Button label="描边" variant="outline" />
               <Button label="幽灵" variant="ghost" />
-              <Button label="橘红" variant="brass" icon="archive" />
+              <Button label="铜色" variant="brass" icon="archive" />
               <Button label="白板" variant="plate" icon="check" />
               <Button label="危险" variant="danger" icon="trash-2" />
             </View>
@@ -103,7 +103,7 @@ export function GalleryPage() {
               <IconButton icon="play" label="禁用" disabled />
             </View>
           </Demo>
-          <Demo title="Input / Field / SearchInput（胶囊）">
+          <Demo title="Input / Field / SearchInput">
             <Field label="普通输入" description="用于短文本或密码输入。">
               <Input value={textVal()} onChange={(v) => textVal.set(v)} placeholder="输入内容" accessibilityLabel="示例输入" />
             </Field>
@@ -142,7 +142,7 @@ export function GalleryPage() {
               />
             </View>
           </Demo>
-          <Demo title="Slider / Progress（钴蓝）">
+          <Demo title="Slider / Progress">
             <Slider value={sliderVal()} min={0} max={100} step={1} onChange={(v) => sliderVal.set(v)} accessibilityLabel="示例滑块" />
             <Text class="text-xs text-muted-foreground">{`滑块值：${sliderVal()}`}</Text>
             <View class="gap-2">
@@ -154,12 +154,12 @@ export function GalleryPage() {
           <Demo title="Badge">
             <View class="flex-row items-center gap-2 flex-wrap">
               <Badge label="中性" />
-              <Badge tone="primary" icon="check" label="钴蓝" />
-              <Badge tone="highlight" icon="archive" label="橘红" />
+              <Badge tone="primary" icon="check" label="主色" />
+              <Badge tone="highlight" icon="archive" label="铜色" />
               <Badge tone="success" icon="circle-check" label="成功" />
               <Badge tone="warning" icon="lock" label="提醒" />
               <Badge tone="danger" icon="circle-alert" label="错误" />
-              <View class="px-3 py-2 bg-scrim rounded-2xl">
+              <View class="px-3 py-2 bg-scrim rounded-full">
                 <Badge tone="overlay" icon="zoom-in" label="叠加在媒体上" />
               </View>
             </View>
@@ -205,7 +205,7 @@ export function GalleryPage() {
         open={dialogOpen()}
         onOpenChange={(open) => dialogOpen.set(open)}
         title="示例对话框"
-        description="对话框使用 nsh/base Dialog，28px 大圆角、粗体标题与统一的底部按钮区。"
+        description="对话框使用 nsh/base Dialog，18px 圆角、半粗标题与统一的底部按钮区。"
         widthClass="w-[460px]"
         testID="gallery-dialog"
         footer={
@@ -219,8 +219,8 @@ export function GalleryPage() {
           <Text class="text-sm text-foreground" style={{ lineHeight: 22 }}>
             这是对话框内容区。按 Esc 或点击底部按钮可关闭。
           </Text>
-          <View class={cx("flex-row items-center gap-2 px-3.5 py-3 border border-border bg-muted/50", RADIUS.control)}>
-            <Text class="text-xs text-muted-foreground">圆角 16px 控件 / 24px 卡片 / 28px 弹层 · 配色全部来自主题令牌</Text>
+          <View class={cx("flex-row items-center gap-2 px-3.5 py-3 border border-border bg-muted", RADIUS.control)}>
+            <Text class="text-xs text-muted-foreground">圆角 10px 控件 / 14px 卡片 / 18px 弹层 · 配色全部来自主题令牌</Text>
           </View>
         </View>
       </Dialog>

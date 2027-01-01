@@ -1,4 +1,4 @@
-// 应用内 toast（Prism）：全局队列 + 右下角堆叠胶囊卡片。包装 nsh/base Toast。
+// 应用内 toast（纸墨 Atelier）：全局队列 + 圆角通知卡。包装 nsh/base Toast。
 import { signal, Text, View } from "nsh";
 import { Toast as BaseToast } from "nsh/base";
 import { Icon, type IconName } from "./Icon";
@@ -76,7 +76,7 @@ export function ToastHost() {
     <If when={toasts().length > 0}>
       <View
         class={isCompact() ? "absolute left-3 right-3 z-50 items-stretch gap-2" : "absolute bottom-5 right-5 z-50 items-end gap-2"}
-        style={isCompact() ? { bottom: 92 + safeBottom() } : undefined}
+        style={isCompact() ? { bottom: 68 + safeBottom() } : undefined}
       >
         <Each of={toasts()} key={(t) => t.id}>
           {(t) => (

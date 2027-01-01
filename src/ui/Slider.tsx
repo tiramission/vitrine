@@ -1,4 +1,4 @@
-// 滑块与进度条（Prism）：钴蓝进度，包装 nsh/base Slider、Progress。
+// 滑块与进度条（纸墨 Atelier）：墨色进度，包装 nsh/base Slider、Progress。
 import { Progress as BaseProgress, Slider as BaseSlider } from "nsh/base";
 import { cx } from "./tokens";
 
@@ -35,11 +35,11 @@ export function Slider(props: {
       class={cx("h-6 justify-center", props.class)}
       trackClass="h-6 justify-center group"
       indicatorClass={media() ? "h-1 rounded-full bg-on-media/25" : "h-1.5 rounded-full bg-muted"}
-      rangeClass="rounded-full bg-primary"
+      rangeClass={media() ? "rounded-full bg-on-media" : "rounded-full bg-primary"}
       thumbClass={
         media()
-          ? "size-3.5 rounded-full bg-plate border-2 border-primary shadow-sm group-hover:scale-110 transition-transform"
-          : "size-4 rounded-full bg-plate border-2 border-primary shadow-sm group-hover:scale-110 transition-transform"
+          ? "size-3.5 rounded-full bg-on-media group-hover:scale-110 transition-transform"
+          : "size-4 rounded-full bg-card border-2 border-primary group-hover:scale-110 transition-transform"
       }
     />
   );
