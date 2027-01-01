@@ -121,6 +121,8 @@ export interface InstallPreview {
   downgrade: boolean;
   changes: string[];
   path: string;
+  /** 宿主缓存的待安装预览 token；确认安装时原样传回，避免重复读取与传输字节。 */
+  token: string;
 }
 
 export interface DownloadTask {

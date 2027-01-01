@@ -1,5 +1,5 @@
 // 侧栏：品牌、已启用站点的分类树、全局入口（浏览 / 下载中心 / 插件管理 / 设置）与版本号。
-import { Scroll, Text, View } from "nsh";
+import { Scroll, signal, Text, View } from "nsh";
 import { errorText } from "../format";
 import {
   activeSiteId,
@@ -38,7 +38,7 @@ function CategoryLeaf(props: {
     <View
       class={cx(
         "flex-row items-center gap-2 pl-3 pr-2",
-        pick("h-7", "h-12"),
+        pick("h-7", "h-11"),
         RADIUS.control,
         FOCUS_RING,
         motionClass("instant", "colors"),
@@ -54,16 +54,16 @@ function CategoryLeaf(props: {
       onPress={() => props.onPress()}
     >
       <If when={props.item.kind === "tag"}>
-        <Icon name="tag" size={isTouch() ? 15 : 12} tone="muted" />
+        <Icon name="tag" size={isTouch() ? 14 : 12} tone="muted" />
       </If>
       <Text
         class={cx(
           "flex-1",
-          pick("text-[13px]", "text-[15px]"),
+          pick("text-[13px]", "text-[14px]"),
           props.selected ? "font-semibold text-sidebar-accent-foreground" : "text-sidebar-foreground",
         )}
-       
-       style={{ numberOfLines: 1 }}>
+        style={{ numberOfLines: 1 }}
+      >
         {props.item.name}
       </Text>
       <If when={props.item.count != null}>
@@ -81,6 +81,22 @@ function CategoryTree(props: { site: PluginMeta }) {
   const topLeaves = () => leaves().filter((c) => !c.parent);
   const leavesOf = (sectionId: string) => leaves().filter((c) => c.parent === sectionId);
   const selectedId = () => browseSessions()[props.site.id]?.category?.id ?? null;
+  const tagsExpanded = signal(false);
+  const previewTagCount = () => (isTouch() ? 5 : 8);
+  const visibleTags = () => {
+    const list = topLeaves();
+    const limit = previewTagCount();
+    if (tagsExpanded() || list.length <= limit) return list;
+    const shown = list.slice(0, limit);
+    const sel = selectedId();
+    // 收起时也始终保留当前选中的标签，避免用户看不到正在生效的筛选条件。
+    if (sel) {
+      const selected = list.find((c) => c.id === sel);
+      if (selected && !shown.some((c) => c.id === selected.id)) shown.push(selected);
+    }
+    return shown;
+  };
+  const hiddenTagCount = () => Math.max(0, topLeaves().length - visibleTags().length);
 
   return (
     <View class="gap-0.5 pl-1 pb-1">
@@ -126,7 +142,7 @@ function CategoryTree(props: { site: PluginMeta }) {
             <Each of={secs} key={(s) => s.id}>
               {(sec) => (
                 <View class="gap-0.5">
-                  <Text class="px-2 pt-2 pb-0.5 text-[11px] font-medium text-muted-foreground">
+                  <Text class="px-2 pt-2.5 pb-0.5 text-[11px] font-medium text-muted-foreground">
                     {sec().name}
                   </Text>
                   <Each of={leavesOf(sec().id)} key={(c) => c.id}>
@@ -143,8 +159,11 @@ function CategoryTree(props: { site: PluginMeta }) {
               )}
             </Each>
             <If when={topLeaves().length > 0}>
-              <Text class="px-2 pt-2 pb-0.5 text-[11px] font-medium text-muted-foreground">标签</Text>
-              <Each of={topLeaves()} key={(c) => c.id}>
+              <View class="flex-row items-center justify-between px-2 pt-3 pb-0.5">
+                <Text class="text-[11px] font-medium text-muted-foreground">标签</Text>
+                <Text class="text-[11px] text-muted-foreground">{`${topLeaves().length} 个`}</Text>
+              </View>
+              <Each of={visibleTags()} key={(c) => c.id}>
                 {(leaf) => (
                   <CategoryLeaf
                     pluginId={props.site.id}
@@ -154,6 +173,29 @@ function CategoryTree(props: { site: PluginMeta }) {
                   />
                 )}
               </Each>
+              <If when={topLeaves().length > previewTagCount()}>
+                <View
+                  class={cx(
+                    "flex-row items-center gap-2 pl-3 pr-2",
+                    pick("h-7", "h-11"),
+                    RADIUS.control,
+                    FOCUS_RING,
+                    motionClass("instant", "colors"),
+                    "hover:bg-sidebar-accent/60 active:bg-sidebar-accent",
+                  )}
+                  role="button"
+                  focusable
+                  accessibilityLabel={tagsExpanded() ? "收起标签列表" : `展开其余 ${hiddenTagCount()} 个标签`}
+                  accessibilityState={{ expanded: tagsExpanded() }}
+                  testID={`tags-toggle-${props.site.id}`}
+                  onPress={() => tagsExpanded.set(!tagsExpanded())}
+                >
+                  <Text class={cx("flex-1 font-medium text-muted-foreground", pick("text-xs", "text-[13px]"))}>
+                    {tagsExpanded() ? "收起标签" : `展开其余 ${hiddenTagCount()} 个`}
+                  </Text>
+                  <Icon name={tagsExpanded() ? "chevron-up" : "chevron-down"} size={isTouch() ? 16 : 13} tone="muted" />
+                </View>
+              </If>
             </If>
           </>
         );

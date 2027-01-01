@@ -152,6 +152,10 @@ export interface MockState {
   inspectCalls: string[];
   installBytesCalls: string[];
   inspectBytesCalls: string[];
+  installPendingCalls: string[];
+  discardCalls: string[];
+  pendingPaths: Record<string, string>;
+  pendingTokenSeq: number;
   uninstallCalls: string[];
   openDataDirCalls: number;
   openDownloadDirCalls: number;
@@ -234,6 +238,10 @@ export function makeState(options?: HostOptions): MockState {
     inspectCalls: [],
     installBytesCalls: [],
     inspectBytesCalls: [],
+    installPendingCalls: [],
+    discardCalls: [],
+    pendingPaths: {},
+    pendingTokenSeq: 1,
     uninstallCalls: [],
     openDataDirCalls: 0,
     openDownloadDirCalls: 0,
@@ -453,7 +461,16 @@ function defaultPreview(state: MockState, path: string, existingVersion: string 
     downgrade: false,
     changes: isUpdate ? ["新增媒体主机 cdn.new.fixture.test", "新增下载能力"] : [],
     path,
+    token: "",
   };
+}
+
+/** 为检查结果分配一次性安装 token，并记住它对应哪个路径（模拟宿主待安装缓存）。 */
+function issuePreview(state: MockState, path: string): InstallPreview {
+  const preview = previewFor(state, path);
+  const token = `mock-preview-${state.pendingTokenSeq++}`;
+  state.pendingPaths[token] = path;
+  return { ...preview, token };
 }
 
 function previewFor(state: MockState, path: string): InstallPreview {
@@ -538,9 +555,22 @@ export function makeHost(options?: HostOptions): MockHost {
     return meta;
   }
 
+  function installWithHold(path: string): string | Promise<string> {
+    state.installCalls.push(path);
+    const meta = json(installFromPreview(previewFor(state, path)));
+    if (!state.holdInstall) return meta;
+    state.holdInstall = false;
+    return new Promise((resolve) => {
+      state.releaseInstall = () => {
+        state.releaseInstall = null;
+        resolve(meta);
+      };
+    });
+  }
+
   const native: Record<string, {} | null | ((...args: any[]) => unknown)> = {
     // ---- 应用信息 ----
-    "AppInfo.version": () => "0.4.1",
+    "AppInfo.version": () => "0.4.2",
     "AppInfo.repoUrl": () => "https://github.com/tiramission/vitrine",
     "AppInfo.dataDir": () => "C:\\Users\\mock\\AppData\\Vitrine",
 
@@ -609,27 +639,28 @@ export function makeHost(options?: HostOptions): MockHost {
     "Plugins.list": () => json(state.plugins),
     "Plugins.inspect": (path: string) => {
       state.inspectCalls.push(path);
-      return json(previewFor(state, path));
+      return json(issuePreview(state, path));
     },
-    "Plugins.install": (path: string) => {
-      state.installCalls.push(path);
-      const meta = json(installFromPreview(previewFor(state, path)));
-      if (!state.holdInstall) return meta;
-      state.holdInstall = false;
-      return new Promise((resolve) => {
-        state.releaseInstall = () => {
-          state.releaseInstall = null;
-          resolve(meta);
-        };
-      });
-    },
+    "Plugins.install": (path: string) => installWithHold(path),
     "Plugins.inspectBytes": (name: string, bytes: Uint8Array) => {
       state.inspectBytesCalls.push(`${name}:${byteLengthOf(bytes)}`);
-      return json(previewFor(state, name));
+      return json(issuePreview(state, name));
     },
     "Plugins.installBytes": (name: string, bytes: Uint8Array) => {
       state.installBytesCalls.push(`${name}:${byteLengthOf(bytes)}`);
       return json(installFromPreview(previewFor(state, name)));
+    },
+    "Plugins.installPending": (token: string) => {
+      const path = state.pendingPaths[token];
+      if (!path) throw siteError("not-found", "安装预览已失效，请重新选择插件文件");
+      state.installPendingCalls.push(token);
+      delete state.pendingPaths[token];
+      return installWithHold(path);
+    },
+    "Plugins.discard": (token: string) => {
+      state.discardCalls.push(token);
+      delete state.pendingPaths[token];
+      return "ok";
     },
     "Plugins.setEnabled": (id: string, enabled: boolean) => {
       const p = findPlugin(id);
@@ -857,7 +888,7 @@ export function makeHost(options?: HostOptions): MockHost {
     installOnQuit: async () => {
       state.updateInstallOnQuitCalls += 1;
     },
-    shellInfo: () => ({ version: "0.4.1", build: 6, nshVersion: "0.12.0", packages: false }),
+    shellInfo: () => ({ version: "0.4.2", build: 7, nshVersion: "0.12.0", packages: false }),
   };
 
   return {

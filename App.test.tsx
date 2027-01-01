@@ -4,6 +4,7 @@ import { expect, open, test, type App } from "nsh/test";
 import type { OpenOptions } from "nsh/test";
 import {
   addTask,
+  FIXTURE_CATEGORIES,
   fixturePlugin,
   makeHost,
   setTask,
@@ -62,20 +63,21 @@ test("空画廊：没有插件时给出引导，安装向导完成首次安装�
   expect(dialog).toContain("本地存储配额");
   expect(dialog).toContain("组件 sha256：00112233445566778899aabb");
 
-  // 确认安装：挂起宿主返回，验证「校验 → 写入 → 完成收起」的过渡态确实出现
+  // 确认安装：挂起宿主返回，展示真实的安装中状态；完成后立即收起对话框并提示
   host.state.holdInstall = true;
   const pressing = app.press("id:install-confirm");
   await app.waitFor("id:install-progress");
-  expect(joined(app, "id:install-progress")).toContain("正在校验插件清单与组件");
-  await app.wait(220);
   const installing = joined(app, "id:install-progress");
+  expect(installing).toContain("正在安装插件…");
   expect(installing).toContain("正在写入插件并注册站点");
-  expect(installing).toContain("68%");
+  expect(app.texts("id:install-confirm")).toContain("正在安装…");
   host.state.releaseInstall?.();
   await pressing;
   await app.waitFor("text:已安装「新站点」v1.0.0");
   expect(host.state.plugins.map((p) => p.id)).toEqual([NEW_SITE_ID]);
+  expect(host.state.installPendingCalls).toHaveLength(1);
   expect(host.state.installCalls).toEqual([NEW_PLUGIN_PATH]);
+  expect(app.shows("id:install-dialog")).toBe(false);
   await app.waitFor(`id:site-${NEW_SITE_ID}`);
   expect(app.shows(`id:site-${NEW_SITE_ID}`)).toBe(true);
   // 新站点没有帖子：浏览页展示空列表提示
@@ -564,16 +566,32 @@ test("插件管理：权限摘要、停用/启用、日志与卸载确认", asyn
   expect(card).toContain("v0.1.0");
   expect(card).toContain("已启用");
   expect(card).toContain("本地演示用的示例图集站点");
-  expect(card).toContain("数据请求域名");
+  for (const feature of ["搜索", "分类", "密码帖", "附加下载"]) {
+    expect(card).toContain(feature);
+  }
+  // 默认折叠权限详情：只显示摘要与域名数量，长列表不占满卡片
+  expect(card).toContain("数据 1 个域名 · 媒体 2 个域名 · 存储 16 MiB");
+  expect(card).toContain("权限详情");
+  expect(card).not.toContain("数据请求域名");
+  expect(app.shows(`id:plugin-permissions-${SITE_ID}`)).toBe(false);
+
+  // 展开权限详情：按整行分层展示完整域名、Referer、刷新与配额
+  await app.press(`id:plugin-permissions-toggle-${SITE_ID}`);
+  await app.waitFor(`id:plugin-permissions-${SITE_ID}`);
+  card = joined(app, `id:plugin-${SITE_ID}`);
+  expect(card).toContain("数据请求域名（1）");
   expect(card).toContain("127.0.0.1:8123");
+  expect(card).toContain("媒体域名（2）");
   expect(card).toContain("媒体 Referer");
   expect(card).toContain("不启用");
   expect(card).toContain("每插件");
   expect(card).toContain("安装于 2025-12-29");
   expect(card).toContain("sha256 abcdef012345");
-  for (const feature of ["搜索", "分类", "密码帖", "附加下载"]) {
-    expect(card).toContain(feature);
-  }
+
+  // 再次点击收起
+  await app.press(`id:plugin-permissions-toggle-${SITE_ID}`);
+  await app.wait(30);
+  expect(app.shows(`id:plugin-permissions-${SITE_ID}`)).toBe(false);
 
   // 停用：侧栏站点消失，活动站点回退到另一个站点
   await app.press(`id:plugin-switch-${SITE_ID}`);
@@ -755,9 +773,9 @@ test("设置：下载目录、并发数、代理校验、主题切换、缓存�
   expect(page).toContain("宿主状态正常");
 
   // 关于：版本、更新面板与外链
-  expect(page).toContain("v0.4.1");
+  expect(page).toContain("v0.4.2");
   expect(page).toContain("NSH 0.12.0");
-  expect(page).toContain("build 6");
+  expect(page).toContain("build 7");
   await app.press("id:settings-repo");
   await app.wait(50);
   expect(app.openedUrls()).toContain("https://github.com/tiramission/vitrine");
@@ -1060,10 +1078,12 @@ test("移动端：安装插件走系统文件选择器，按字节检查并安�
 
   await app.press("id:install-confirm");
   await app.waitFor("text:已安装「新站点」v1.0.0");
-  expect(host.state.installBytesCalls).toEqual(["new-site-1.0.0.wasm:8"]);
-  expect(host.state.installCalls).toEqual([]);
+  // 手机端字节只在检查时传一次；确认安装只发送预览 token
+  expect(host.state.inspectBytesCalls).toEqual(["new-site-1.0.0.wasm:8"]);
+  expect(host.state.installBytesCalls).toEqual([]);
+  expect(host.state.installPendingCalls).toHaveLength(1);
+  expect(host.state.installCalls).toEqual(["new-site-1.0.0.wasm"]);
   expect(host.state.plugins.map((p) => p.id)).toEqual([NEW_SITE_ID]);
-  await app.wait(60);
   expect(app.shows("id:install-dialog")).toBe(false);
 
   // 取消选择：什么都不发生
@@ -1090,7 +1110,8 @@ test("移动端：安装插件走系统文件选择器，按字节检查并安�
   expect(err).toContain("无法安装插件");
   expect(err).toContain("不是合法的 WebAssembly 组件");
   await app.press("text:知道了");
-  expect(host.state.installBytesCalls).toHaveLength(1);
+  expect(host.state.installBytesCalls).toEqual([]);
+  expect(host.state.installPendingCalls).toHaveLength(1);
   expect(host.state.plugins).toHaveLength(1);
 });
 
@@ -1299,4 +1320,71 @@ test("下载中心：按状态筛选、暂停/继续、删除文件、清理记�
   expect(host.state.removedTasks).toContainEqual({ id: "r1", deleteFile: false });
   await app.wait(40);
   expect(app.shows("id:task-r1")).toBe(false);
+});
+
+test("插件安装：取消确认时释放宿主待安装缓存", async () => {
+  const host = makeHost({ plugins: [] });
+  const app = await openApp(host, PHONE);
+  app.onPick((pick) => {
+    host.state.pickFilesCalls.push(pick);
+    return [{ name: "new-site-1.0.0.wasm", type: "application/wasm", data: WASM_BYTES }];
+  });
+  await app.waitFor("text:空画廊");
+  await app.press("id:empty-install");
+  await app.waitFor("id:install-dialog");
+  expect(host.state.inspectBytesCalls).toEqual(["new-site-1.0.0.wasm:8"]);
+  const tokens = Object.keys(host.state.pendingPaths);
+  expect(tokens).toHaveLength(1);
+  await app.press("text:取消");
+  await app.wait(80);
+  expect(app.shows("id:install-dialog")).toBe(false);
+  expect(host.state.discardCalls).toEqual(tokens);
+  expect(host.state.pendingPaths).toEqual({});
+  expect(host.state.plugins).toHaveLength(0);
+});
+
+test("移动端：侧栏长标签组默认收起，展开后可收起且保留已选标签", async () => {
+  const host = makeHost();
+  const extraTags = Array.from({ length: 10 }, (_, i) => ({
+    id: `tag-extra-${i}`,
+    name: `艺术时期 ${i} · Extra ${i}`,
+    kind: "tag" as const,
+    parent: null,
+    count: i + 1,
+  }));
+  host.state.categories[SITE_ID] = [...FIXTURE_CATEGORIES, ...extraTags];
+  const app = await openApp(host, PHONE);
+  await app.waitFor("id:post-p-001");
+  await app.press("id:menu-button");
+  await app.waitFor("id:sidebar-drawer");
+  await app.waitFor(`id:cat-${SITE_ID}-tag-winter`);
+
+  // 手机端默认只展示前 5 个标签，其余收起
+  expect(app.shows(`id:cat-${SITE_ID}-tag-extra-3`)).toBe(false);
+  expect(app.shows(`id:tags-toggle-${SITE_ID}`)).toBe(true);
+  expect(joined(app, `id:tags-toggle-${SITE_ID}`)).toContain("展开其余 7 个");
+
+  // 展开全部标签
+  await app.press(`id:tags-toggle-${SITE_ID}`);
+  await app.waitFor(`id:cat-${SITE_ID}-tag-extra-9`);
+  expect(joined(app, `id:tags-toggle-${SITE_ID}`)).toContain("收起标签");
+
+  // 选中最末标签后收起到抽屉关闭/重开状态
+  await app.press(`id:cat-${SITE_ID}-tag-extra-9`);
+  await app.wait(80);
+  if (!app.shows("id:sidebar-drawer")) {
+    await app.press("id:menu-button");
+    await app.waitFor("id:sidebar-drawer");
+  }
+  if (joined(app, `id:tags-toggle-${SITE_ID}`).includes("收起标签")) {
+    await app.press(`id:tags-toggle-${SITE_ID}`);
+    await app.wait(40);
+  }
+  // 已选中的标签即使排在预览范围之外也保持可见
+  expect(app.shows(`id:cat-${SITE_ID}-tag-extra-9`)).toBe(true);
+  expect(app.shows(`id:cat-${SITE_ID}-tag-extra-8`)).toBe(false);
+
+  // 再次展开可看到其余标签
+  await app.press(`id:tags-toggle-${SITE_ID}`);
+  await app.waitFor(`id:cat-${SITE_ID}-tag-extra-8`);
 });

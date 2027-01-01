@@ -91,18 +91,19 @@ export async function inspectPlugin(path: string): Promise<InstallPreview> {
   return json<InstallPreview>(await Plugins.inspect(path));
 }
 
-export async function installPlugin(path: string): Promise<PluginMeta> {
-  return json<PluginMeta>(await Plugins.install(path));
+/** 确认安装 / 更新：凭检查阶段返回的 token 直接安装，不再重复传输字节或校验。 */
+export async function installPluginPending(token: string): Promise<PluginMeta> {
+  return json<PluginMeta>(await Plugins.installPending(token));
+}
+
+/** 丢弃待安装预览缓存（取消或关闭确认对话框时调用）。 */
+export async function discardPluginPreview(token: string): Promise<string> {
+  return await Plugins.discard(token);
 }
 
 /** 检查应用内选取的插件字节（Android 文件选择器），`name` 作为显示用文件名。 */
 export async function inspectPluginBytes(name: string, bytes: Uint8Array): Promise<InstallPreview> {
   return json<InstallPreview>(await Plugins.inspectBytes(name, bytes));
-}
-
-/** 安装应用内选取的插件字节（与 `inspectPluginBytes` 同一份字节）。 */
-export async function installPluginBytes(name: string, bytes: Uint8Array): Promise<PluginMeta> {
-  return json<PluginMeta>(await Plugins.installBytes(name, bytes));
 }
 
 export async function setPluginEnabled(id: string, enabled: boolean): Promise<PluginMeta> {

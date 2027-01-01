@@ -215,14 +215,13 @@ impl Plugins {
     pub async fn inspectBytes(name: String, bytes: Vec<u8>) -> Result<String, String> {
         let h = host();
         offload(move || {
-            let preview = h.inspect_plugin_bytes(&name, &bytes).map_err(internal)?;
+            let preview = h.inspect_plugin_vec(&name, bytes).map_err(internal)?;
             to_json(&preview)
         })
         .await
     }
 
-    /// Installs or updates the plugin from bytes previously inspected with `inspectBytes`
-    /// (JSON `PluginMeta`).
+    /// Installs or updates the plugin from bytes previously picked in-app (JSON `PluginMeta`).
     pub async fn installBytes(name: String, bytes: Vec<u8>) -> Result<String, String> {
         let h = host();
         offload(move || {
@@ -230,6 +229,24 @@ impl Plugins {
             to_json(&meta)
         })
         .await
+    }
+
+    /// Installs the plugin prepared by the preceding `inspect` / `inspectBytes` call using its
+    /// preview token (JSON `PluginMeta`). The pending bytes are consumed once.
+    pub async fn installPending(token: String) -> Result<String, String> {
+        let h = host();
+        offload(move || {
+            let meta = h.install_pending(&token).map_err(internal)?;
+            to_json(&meta)
+        })
+        .await
+    }
+
+    /// Discards a pending preview (dialog cancelled or closed) to release cached plugin bytes.
+    pub async fn discard(token: String) -> String {
+        let h = host();
+        h.discard_pending(&token);
+        "ok".to_string()
     }
 
     /// Enables or disables an installed plugin (JSON `PluginMeta`).

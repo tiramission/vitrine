@@ -105,8 +105,28 @@ pub struct InstallPreview {
     pub downgrade: bool,
     /// Human-readable differences shown on the update confirmation page.
     pub changes: Vec<String>,
-    /// Absolute path of the inspected file (passed back to `install`).
+    /// Path or display name of the inspected file.
     pub path: String,
+    /// Opaque token for [`HostCore::install_pending`]: the inspected bytes are cached by the host
+    /// so installing does not re-read, re-validate or re-transfer the plugin.
+    pub token: String,
+}
+
+/// A validated plugin kept in memory between `inspect_*` and `install_pending`.
+struct PendingInstall {
+    preview: InstallPreview,
+    validated: ValidatedManifest,
+    bytes: Vec<u8>,
+}
+
+static PENDING_SEQ: AtomicU64 = AtomicU64::new(1);
+
+fn next_pending_token() -> String {
+    format!(
+        "pending-{}-{}",
+        now_ms(),
+        PENDING_SEQ.fetch_add(1, Ordering::Relaxed)
+    )
 }
 
 struct TickState {
@@ -130,6 +150,7 @@ pub struct HostCore {
     cache: Mutex<MediaCache>,
     logs: Mutex<HashMap<String, Arc<Mutex<Vec<LogEntry>>>>>,
     runtime: Mutex<RuntimeState>,
+    pending_install: Mutex<Option<PendingInstall>>,
     pub downloads: Arc<DownloadManager>,
     call_timeout_ms: AtomicU64,
 }
@@ -212,6 +233,7 @@ impl HostCore {
                 instances: HashMap::new(),
                 ticks: HashMap::new(),
             }),
+            pending_install: Mutex::new(None),
             downloads,
             call_timeout_ms: AtomicU64::new(CALL_TIMEOUT_MS),
         });
@@ -348,25 +370,33 @@ impl HostCore {
     }
 
     /// Inspects a plugin file and builds the confirmation preview (no files are written).
+    /// The validated bytes are cached until [`Self::install_pending`] or [`Self::discard_pending`].
     pub fn inspect_plugin(&self, path: &str) -> Result<InstallPreview, String> {
         let bytes = std::fs::read(path).map_err(|e| format!("无法读取文件：{e}"))?;
-        self.inspect_bytes(&bytes, path)
+        self.prepare_pending(bytes, path)
     }
 
     /// Inspects plugin bytes picked in-app (Android document picker, share sheet): `name` is
     /// the picked file's display name and is reported back as the preview `path`.
     pub fn inspect_plugin_bytes(&self, name: &str, bytes: &[u8]) -> Result<InstallPreview, String> {
-        self.inspect_bytes(bytes, name)
+        self.prepare_pending(bytes.to_vec(), name)
     }
 
-    fn inspect_bytes(&self, bytes: &[u8], path: &str) -> Result<InstallPreview, String> {
+    /// Owned variant of [`Self::inspect_plugin_bytes`] that avoids an extra copy of the bytes.
+    pub fn inspect_plugin_vec(&self, name: &str, bytes: Vec<u8>) -> Result<InstallPreview, String> {
+        self.prepare_pending(bytes, name)
+    }
+
+    fn prepare_pending(&self, bytes: Vec<u8>, path: &str) -> Result<InstallPreview, String> {
+        // 新的检查开始即释放上一份待安装缓存，旧预览 token 随之失效。
+        *lock(&self.pending_install) = None;
         if bytes.len() > MAX_PLUGIN_FILE {
             return Err(format!(
                 "插件文件超过 {} MiB 上限",
                 MAX_PLUGIN_FILE / (1024 * 1024)
             ));
         }
-        let manifest = probe_manifest(bytes)?;
+        let manifest = probe_manifest(&bytes)?;
         let validated = validate_manifest(&manifest)?;
         let raw = &validated.raw;
         let existing = self.plugin_meta(&raw.id);
@@ -454,7 +484,8 @@ impl HostCore {
                 ));
             }
         }
-        Ok(InstallPreview {
+        let token = next_pending_token();
+        let preview = InstallPreview {
             id: raw.id.clone(),
             name: raw.name.trim().to_string(),
             version: raw.version.clone(),
@@ -468,25 +499,65 @@ impl HostCore {
             media_referer: raw.media_referer.clone(),
             tick_interval_ms: validated.tick_interval_ms,
             size_bytes: bytes.len() as u64,
-            sha256: sha256_hex(bytes),
+            sha256: sha256_hex(&bytes),
             existing_version,
             downgrade,
             changes,
             path: path.to_string(),
-        })
+            token,
+        };
+        *lock(&self.pending_install) = Some(PendingInstall {
+            preview: preview.clone(),
+            validated,
+            bytes,
+        });
+        Ok(preview)
     }
 
-    /// Installs or updates the plugin from `path` (the same file previously inspected).
+    /// Installs or updates the plugin from `path` (inspects and installs in one call).
     pub fn install_plugin(&self, path: &str) -> Result<PluginMeta, String> {
-        let bytes = std::fs::read(path).map_err(|e| format!("无法读取文件：{e}"))?;
-        self.install_plugin_bytes(&bytes, path)
+        let preview = self.inspect_plugin(path)?;
+        self.install_pending(&preview.token)
     }
 
-    /// Installs or updates the plugin from bytes previously inspected with `inspect_plugin_bytes`.
+    /// Installs or updates the plugin from raw bytes (inspects and installs in one call).
     pub fn install_plugin_bytes(&self, bytes: &[u8], name: &str) -> Result<PluginMeta, String> {
-        let preview = self.inspect_bytes(bytes, name)?;
-        let manifest = probe_manifest(bytes)?;
-        let validated = validate_manifest(&manifest)?;
+        let preview = self.inspect_plugin_bytes(name, bytes)?;
+        self.install_pending(&preview.token)
+    }
+
+    /// Installs or updates the plugin from the pending preview identified by `token`.
+    /// The cached bytes are consumed once; on failure they are restored so the user can retry.
+    pub fn install_pending(&self, token: &str) -> Result<PluginMeta, String> {
+        let pending = {
+            let mut guard = lock(&self.pending_install);
+            match guard.as_ref() {
+                Some(p) if p.preview.token == token => guard.take().expect("pending matched"),
+                _ => return Err("安装预览已失效，请重新选择插件文件".into()),
+            }
+        };
+        let result = self.install_prepared(&pending);
+        if result.is_err() {
+            let mut guard = lock(&self.pending_install);
+            if guard.is_none() {
+                *guard = Some(pending);
+            }
+        }
+        result
+    }
+
+    /// Drops the cached pending preview when the user cancels or closes the confirmation dialog.
+    pub fn discard_pending(&self, token: &str) {
+        let mut guard = lock(&self.pending_install);
+        if guard.as_ref().is_some_and(|p| p.preview.token == token) {
+            *guard = None;
+        }
+    }
+
+    fn install_prepared(&self, pending: &PendingInstall) -> Result<PluginMeta, String> {
+        let preview = &pending.preview;
+        let validated = &pending.validated;
+        let bytes = &pending.bytes;
         let id = preview.id.clone();
         let dir = self.root.join("plugins").join(&id);
         std::fs::create_dir_all(dir.join("kv")).map_err(|e| format!("创建插件目录失败：{e}"))?;
@@ -506,7 +577,7 @@ impl HostCore {
         let now = now_ms();
         let old = self.plugin_meta(&id);
         let meta = PluginMeta::from_validated(
-            &validated,
+            validated,
             true,
             old.as_ref().map(|o| o.installed_at_ms).unwrap_or(now),
             bytes.len() as u64,
