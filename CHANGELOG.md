@@ -2,6 +2,24 @@
 
 本项目的所有重要变更都记录在此文件。格式参照 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [v0.5.1] - 2027-01-02
+
+**去胶囊化与桌面顶栏 / 标题栏融合**：按 v0.5.0 移动端真机反馈继续收敛界面噪音，让设置页与信息密集区更清爽，并把桌面两层顶栏合并为一行（Issue #30）。
+
+### 变更
+
+- **全局去胶囊化**：`src/ui/tokens.ts` 移除 `RADIUS.pill`，新增 `RADIUS.tag = rounded-[4px]`；`Badge` 从圆角胶囊改为 4px 小圆角扁平标签（无边框、弱底色、`font-medium`，中性 `bg-secondary text-muted-foreground`，状态色使用 `/10` 或 `/12` 弱底）；桌面顶栏、底部 Dock、浏览页计数徽标同步改为小圆角矩形；视频缓冲提示条（`VideoPlayer`）、查看器缩放浮条（`ViewerOverlay`）与媒体叠加说明（`GalleryPage`）改为小圆角矩形。仅保留开关轨道、滑块拇指 / 轨道、进度条、主播放圆钮与微小状态圆点等功能性圆形。
+- **移动端设置页清爽化**：紧凑布局下 `Section` 从白色卡片改为扁平分组 + 底部分隔线（桌面仍为两栏卡片）；下载目录 / 复制路径 / 保存代理 / 打开组件总览 / 清理缓存 / 打开数据目录等次要操作统一改为无边框无底色的 ghost；运行诊断由两个状态胶囊改为纯文本 + 绿色圆形 check 图标；版本、build 与 NSH 从三枚胶囊合并为单行 muted 文本 `v0.5.1 · build 11 · NSH 0.12.0`（保留 `settings-version` 标识）；产品官网 / GitHub 仓库 / 插件规范文档 / 隐私说明四枚外链按钮改为 ghost 文字链接。
+- **应用更新面板扁平化**：`UpdatePanel` 去掉外层灰底卡片与检查中 / 下载中 / 安装中 / 更新说明的多层嵌套卡片；阶段状态由 `Badge` 改为标题行内彩色文字（最新绿、错误红、检查 / 安装暖色、其余墨色）；「已签名」改为盾牌图标 + muted 文本；检查更新按钮改为 ghost；更新说明 Markdown 保留纯排版呈现。
+- **桌面顶栏与标题栏融合**：删除独立 `src/components/AppTitleBar.tsx`，以 `nsh/base TitleBar` 作为唯一顶行（`app-title-bar`），内部单行包含应用图标、两行品牌块（`Vitrine` + 路由上下文 `titlebar-context`）、文字 Tab、搜索框、更新提示、下载 / 设置动作与「添加来源」按钮；`nsh.json` 的 `window.titleBar.height` 从 40 调到 48，`TOP_NAV_HEIGHT` 从 52 调到 48；桌面窄窗（紧凑布局）仅保留品牌与路由上下文，保证窗口可拖拽且不再出现两层标题栏。
+
+### 质量门禁
+
+- `nsh check`、`nsh build`、`nsh test` 全部通过：**74 项**（39 项 Rust 单测 + 3 项 Rust e2e + 32 条 TSX 测试）。
+- 更新测试：桌面融合 TitleBar 与 `top-nav` 同行、高度 ≤50、品牌仅出现一次且随路由更新 `图集详情` / `浏览 · 示例站点`；桌面窄窗保留 `app-title-bar` 同时隐藏 `top-nav`；设置页版本单行 `v0.5.1 · build 11 · NSH 0.12.0` 断言。
+- 真实后端 + `fixture-site` 插件重新采集 19 张验收截图至 `screenshots/atelier/` 与 `website/assets/screenshots/atelier/`（桌面 1360×900 浅 / 深色与紧凑 390×844 浅色，含新增 `mobile-settings-lower-light.png`）；README / DESIGN / CHANGELOG / 官网同步至 v0.5.1。
+- 限制说明：Android 真机视频播放与移动端紧凑布局仍待安装 APK 复验；本轮移动端设置截图由 Windows 宿主紧凑布局（390×844）渲染，包含仅桌面宿主出现的自绘标题栏。
+
 ## [v0.5.0] - 2027-01-02
 
 **纸墨 Atelier：从 Prism 收敛为内容优先的干净两端产品**，同时修复移动端视频播放链路、将 Android 打包迁移至 `ubuntu-latest`，并补齐文档、官网与验收截图（Issue #22–#28）。

@@ -23,7 +23,7 @@ import {
 import type { CacheStats, Diagnostics, Settings } from "../types";
 import { PageTop } from "../components/PageTop";
 import { UpdatePanel } from "../components/UpdatePanel";
-import { Badge, Banner, Skeleton, Surface } from "../ui/Feedback";
+import { Banner, Skeleton, Surface } from "../ui/Feedback";
 import { Button } from "../ui/Button";
 import { Field, Input } from "../ui/Input";
 import { Select } from "../ui/Select";
@@ -57,12 +57,23 @@ function isValidProxyUrl(value: string): boolean {
 }
 
 function Section(props: { icon: IconName; title: string; children?: JSX.Element }) {
-  return (
-    <Surface class={isCompact() ? "p-3.5 gap-3" : "p-4 gap-3"}>
-      <View class="flex-row items-center gap-2 border-b border-border pb-2.5">
-        <Icon name={props.icon} size={isTouch() ? 16 : 14} tone="muted" />
-        <Text class="text-[14px] font-semibold text-foreground tracking-tight">{props.title}</Text>
+  const header = (
+    <View class="flex-row items-center gap-2">
+      <Icon name={props.icon} size={isTouch() ? 16 : 14} tone="muted" />
+      <Text class="text-[14px] font-semibold text-foreground tracking-tight">{props.title}</Text>
+    </View>
+  );
+  if (isCompact()) {
+    return (
+      <View class="gap-2.5 pb-4 border-b border-border">
+        {header}
+        <View class="gap-3">{props.children}</View>
       </View>
+    );
+  }
+  return (
+    <Surface class="p-4 gap-3">
+      <View class="border-b border-border pb-2.5">{header}</View>
       <View class="gap-3">{props.children}</View>
     </Surface>
   );
@@ -216,13 +227,13 @@ export function SettingsPage() {
               <PathBox path={settings().downloadDir} />
               <View class="flex-row items-center gap-2 flex-wrap">
                 <If when={!isTouch()}>
-                  <Button label="选择文件夹…" variant="outline" size="sm" icon="folder-open" onPress={() => void chooseDownloadDir()} testID="settings-choose-dir" />
+                  <Button label="选择文件夹…" variant="ghost" size="sm" icon="folder-open" onPress={() => void chooseDownloadDir()} testID="settings-choose-dir" />
                   <Button label="打开文件夹" variant="ghost" size="sm" icon="folder" onPress={() => void openDownloadFolder()} testID="settings-open-dir" />
                 </If>
                 <If when={isTouch()}>
                   <Button
                     label="复制目录路径"
-                    variant="outline"
+                    variant="ghost"
                     size="sm"
                     icon="copy"
                     onPress={() => void copyText(settings().downloadDir, "下载目录已复制")}
@@ -281,7 +292,7 @@ export function SettingsPage() {
                 <Button
                   label="保存代理地址"
                   size="sm"
-                  variant="outline"
+                  variant="ghost"
                   icon="save"
                   disabled={!proxyDirty() || !!proxyError() || proxyUrlText().trim().length === 0}
                   onPress={() => void saveProxyUrl()}
@@ -321,7 +332,7 @@ export function SettingsPage() {
             <Row title="界面预览" description="查看设计系统里所有控件与状态（评审入口）。">
               <Button
                 label="打开组件总览"
-                variant="outline"
+                variant="ghost"
                 size="sm"
                 icon="palette"
                 onPress={() => navigate({ name: "gallery" })}
@@ -368,7 +379,7 @@ export function SettingsPage() {
                   <View class="flex-row items-center gap-2 flex-wrap">
                     <Button
                       label="清理缓存"
-                      variant="outline"
+                      variant="ghost"
                       size="sm"
                       icon="trash-2"
                       onPress={() => {
@@ -394,12 +405,12 @@ export function SettingsPage() {
               <PathBox path={dataDirectory()} />
               <View class="flex-row items-center gap-2 flex-wrap">
                 <If when={!isTouch()}>
-                  <Button label="打开数据目录" variant="outline" size="sm" icon="folder-open" onPress={() => void openAppDataFolder()} testID="settings-open-data" />
+                  <Button label="打开数据目录" variant="ghost" size="sm" icon="folder-open" onPress={() => void openAppDataFolder()} testID="settings-open-data" />
                 </If>
                 <If when={isTouch()}>
                   <Button
                     label="复制数据目录路径"
-                    variant="outline"
+                    variant="ghost"
                     size="sm"
                     icon="copy"
                     onPress={() => void copyText(dataDirectory(), "数据目录已复制")}
@@ -414,9 +425,12 @@ export function SettingsPage() {
                 <View class="gap-2">
                   <Text class="text-sm font-medium text-foreground">运行诊断</Text>
                   <If when={d}>
-                    <View class="flex-row items-center gap-2 flex-wrap">
-                      <Badge tone="neutral" icon="cpu" label={`运行中的插件实例：${d?.instances ?? 0}`} />
-                      <Badge tone="success" icon="shield-check" label="宿主状态正常" />
+                    <View class="flex-row items-center gap-x-4 gap-y-1 flex-wrap">
+                      <Text class="text-xs text-muted-foreground">{`运行中的插件实例：${d?.instances ?? 0}`}</Text>
+                      <View class="flex-row items-center gap-1.5">
+                        <Icon name="circle-check" size={isTouch() ? 14 : 13} tone="success" />
+                        <Text class="text-xs text-success">宿主状态正常</Text>
+                      </View>
                     </View>
                   </If>
                   <If when={d}>
@@ -445,32 +459,28 @@ export function SettingsPage() {
             <View class="flex-row items-center gap-3">
               <AppIcon size={40} />
               <View class="flex-1 gap-1">
-                <View class="flex-row items-center gap-2 flex-wrap">
-                  <Text class="text-[15px] font-semibold text-foreground">Vitrine</Text>
-                  <Badge tone="neutral" label={`v${appVersionLabel()}`} />
-                  {() => {
-                    const sh = shell();
-                    if (!sh) return null;
-                    return (
-                      <View class="flex-row items-center gap-2 flex-wrap">
-                        <If when={sh.build != null}>
-                          <Badge tone="neutral" label={`build ${sh.build ?? ""}`} />
-                        </If>
-                        <Badge tone="neutral" icon="cpu" label={`NSH ${sh.nshVersion}`} />
-                      </View>
-                    );
-                  }}
-                </View>
+                <Text class="text-[15px] font-semibold text-foreground">Vitrine</Text>
+                {() => {
+                  const sh = shell();
+                  const parts = [`v${appVersionLabel()}`];
+                  if (sh?.build != null) parts.push(`build ${sh.build}`);
+                  if (sh) parts.push(`NSH ${sh.nshVersion}`);
+                  return (
+                    <Text class="text-xs text-muted-foreground" testID="settings-version">
+                      {parts.join(" · ")}
+                    </Text>
+                  );
+                }}
                 <Text class={cx("text-muted-foreground", pick("text-xs", "text-[13px]"))} style={{ lineHeight: isTouch() ? 20 : 18 }}>
                   本地优先的 WASM 插件画廊：不内置站点，看图、看视频、下载图集。
                 </Text>
               </View>
             </View>
             <UpdatePanel />
-            <View class="flex-row items-center gap-2 flex-wrap">
-              <Button label="产品官网" variant="outline" size="sm" icon="globe" onPress={() => void openExternal(WEBSITE_URL)} testID="settings-website" />
-              <Button label="GitHub 仓库" variant="outline" size="sm" icon="external-link" onPress={() => void openExternal(appRepoUrlLabel())} testID="settings-repo" />
-              <Button label="插件规范文档" variant="outline" size="sm" icon="file-text" onPress={() => void openExternal(SPEC_URL)} testID="settings-spec" />
+            <View class="flex-row items-center gap-1 flex-wrap">
+              <Button label="产品官网" variant="ghost" size="sm" icon="globe" onPress={() => void openExternal(WEBSITE_URL)} testID="settings-website" />
+              <Button label="GitHub 仓库" variant="ghost" size="sm" icon="external-link" onPress={() => void openExternal(appRepoUrlLabel())} testID="settings-repo" />
+              <Button label="插件规范文档" variant="ghost" size="sm" icon="file-text" onPress={() => void openExternal(SPEC_URL)} testID="settings-spec" />
               <Button label="隐私说明" variant="ghost" size="sm" icon="shield-check" onPress={() => void openExternal(PRIVACY_URL)} testID="settings-privacy" />
             </View>
           </Section>

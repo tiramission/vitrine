@@ -661,7 +661,7 @@ export function ViewerOverlay() {
           style={{ paddingBottom: 10 + ins().bottom }}
           testID="viewer-zoom-bar"
         >
-          <View class="flex-row items-center justify-center gap-0.5 h-12 px-1.5 bg-on-media/10 border border-on-media/15 rounded-full">
+          <View class="flex-row items-center justify-center gap-0.5 h-12 px-1.5 bg-on-media/10 border border-on-media/15 rounded-[12px]">
             <MediaButton
               icon="zoom-out"
               label="缩小"

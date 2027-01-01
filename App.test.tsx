@@ -832,7 +832,7 @@ test("设置：下载目录、并发数、代理校验、主题切换、缓存�
   await app.waitFor("id:browse-page");
   await app.press("id:nav-settings");
   await app.waitFor("id:settings-page");
-  await app.waitFor("text:NSH 0.12.0");
+  await app.waitFor("id:settings-version");
 
   let page = joined(app, "id:settings-page");
   expect(page).toContain("更改会立即生效并保存到本地数据目录");
@@ -929,9 +929,10 @@ test("设置：下载目录、并发数、代理校验、主题切换、缓存�
   expect(page).toContain("宿主状态正常");
 
   // 关于：版本、更新面板与外链
-  expect(page).toContain("v0.5.0");
+  expect(page).toContain("v0.5.1");
   expect(page).toContain("NSH 0.12.0");
-  expect(page).toContain("build 10");
+  expect(page).toContain("build 11");
+  expect(joined(app, "id:settings-version")).toContain("v0.5.1 · build 11 · NSH 0.12.0");
   await app.press("id:settings-repo");
   await app.wait(50);
   expect(app.openedUrls()).toContain("https://github.com/tiramission/vitrine");
@@ -980,13 +981,23 @@ test("组件总览页可打开并返回设置", async () => {
 // 桌面自绘标题栏与应用内更新（v0.3.0 产品化）
 // ---------------------------------------------------------------------------
 
-test("桌面端：自绘标题栏替代原生标题栏，并随路由更新上下文", async () => {
+test("桌面端：自绘标题栏与顶栏融合为单个 TitleBar，并随路由更新上下文", async () => {
   const host = makeHost();
   const app = await openApp(host);
   await app.waitFor("id:app-title-bar");
   await app.waitFor("id:post-p-001");
+  expect(app.shows("id:top-nav")).toBe(true);
   expect(joined(app, "id:app-title-bar")).toContain("浏览 · 示例站点");
   expect(joined(app, "id:app-title-bar")).toContain("Vitrine");
+  // 品牌只出现一次：标题栏与导航已合并为同一行
+  expect(joined(app, "id:app-title-bar").split("Vitrine").length - 1).toBe(1);
+  const bar = app.layout("id:app-title-bar");
+  const nav = app.layout("id:top-nav");
+  expect(bar).toBeTruthy();
+  expect(nav).toBeTruthy();
+  expect(bar!.height).toBeLessThanOrEqual(50);
+  expect(nav!.y).toBeGreaterThanOrEqual(bar!.y);
+  expect(nav!.y + nav!.height).toBeLessThanOrEqual(bar!.y + bar!.height + 1);
 
   await app.press("id:post-p-001");
   await app.waitFor("id:detail-page");
@@ -1349,6 +1360,7 @@ test("桌面窄窗：同样进入紧凑布局，但保留触控不相关的桌�
   expect(app.shows("id:sidebar")).toBe(false);
   expect(app.shows("id:menu-button")).toBe(false);
   expect(app.shows("id:top-nav")).toBe(false);
+  expect(app.shows("id:app-title-bar")).toBe(true);
   expect(app.shows("id:mobile-dock")).toBe(true);
   await app.press("id:nav-settings");
   await app.waitFor("id:settings-page");

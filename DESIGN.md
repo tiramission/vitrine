@@ -5,7 +5,7 @@
 ## 1. 设计主张
 
 - **气质**：暖中性纸面、单一墨色作主前景、低饱和铜色只用于警告 / 小强调；无渐变装饰、无大面积彩色磁贴、无胶囊叠层，偏编辑与阅读的安静感。
-- **结构**：桌面为「32px 自绘标题栏 + 52px 顶部导航」；紧凑布局为「紧凑品牌头 + 贴底全宽四项导航」。
+- **结构**：桌面为「48px 融合 TitleBar（品牌与路由上下文 + 文字 Tab + 搜索 + 动作）」；紧凑布局为「紧凑品牌头 + 贴底全宽四项导航」（桌面窄窗保留仅品牌与上下文的 TitleBar 以便拖拽窗口）。
 - **内容优先**：浏览页首屏直接是工具栏与作品网格，不做 Bento / 统计 / 焦点 / 继续浏览等 Dashboard 装饰；详情页先给标题、摘要与下载，再给正文与媒体。
 - **克制交互**：圆角收紧（控件 10 / 卡片 14 / 弹层 18），阴影去除，边线表达层级；状态用文字 + 中性徽章表达，危险 / 成功 / 警告才着色。
 - **协议优先**：页面只消费 `PluginMeta` / `InstallPreview` / `Features` / `PostSummary` / `PostDetail` / `MediaItem` / `DownloadOption` / `PostLink` / `Category` / `Page` 字段；`page.total`、`category.count` 缺失时降级展示；`features.*` 真实控制入口显隐；不引入协议外元数据。
@@ -34,7 +34,7 @@
 - **圆角**：控件与输入框 `10px`（`--radius`）；卡片 / 面板 `14px`（`--radius-card`）；弹层 / 对话框 / 底部弹层 `18px`（`--radius-sheet`）；`999px` 仅用于状态标签、计数徽标与查看器浮条。
 - **字体**：无衬线栈 `Noto Sans SC → Source Han Sans SC → Microsoft YaHei UI → Microsoft YaHei → PingFang SC → Segoe UI Variable Display / Text → system-ui`；等宽 `JetBrains Mono → Cascadia Mono → Consolas`。标题半粗（semibold），数字 `tabular-nums`。
 - **字号**：桌面页面标题 24–30px、区块标题 14–16px、正文 13–14px、元信息 11–12px；紧凑页面标题 22–24px、正文 13–15px、元信息 11–12px；触控输入框 16px。
-- **尺寸**：自绘标题栏 32；桌面顶栏 `TOP_NAV_HEIGHT = 52`；紧凑底部导航 `DOCK_HEIGHT = 56`（另加安全区）；封面宽高比 `COVER_ASPECT = 1.4`；来源页内容最大宽度 880、设置页 1040、详情正文约 880；桌面宽屏网格 5 列，紧凑 / 窄窗按宽度 2–4 列。
+- **尺寸**：融合标题栏（`nsh/base TitleBar`）与桌面顶栏共用 `TOP_NAV_HEIGHT = 48`（同时是 `nsh.json window.titleBar.height`）；紧凑底部导航 `DOCK_HEIGHT = 56`（另加安全区）；封面宽高比 `COVER_ASPECT = 1.4`；来源页内容最大宽度 880、设置页 1040、详情正文约 880；桌面宽屏网格 5 列，紧凑 / 窄窗按宽度 2–4 列。圆角：控件 10px、卡片 14px、弹层 18px、标签 / 徽章 / 计数 4px（`RADIUS.tag`，不再有 `RADIUS.pill`）。
 - **间距**：桌面页面左右边距 24–44，紧凑 14–16；卡片内边距收紧；紧凑页面底部为 Dock 预留 `76 + safeBottom`（来源 / 设置）。
 - **断点**：`COMPACT_BREAKPOINT = 760`；`< 480` 进入手机收紧（`isPhone`）；触控尺寸、安全区与无 hover 提示按 `isTouch()` 区分。
 
@@ -45,13 +45,13 @@
 - **Button / IconButton / ButtonRow**：`10px` 圆角（非胶囊），无阴影；变体 `primary`（墨色）、`secondary`、`outline`、`ghost`、`danger`；尺寸 `sm`（h-8）/ `md` / `lg`，触控平台自动放大到 44–52dp；IconButton 圆角方钮 + tooltip（触控隐藏）。
 - **Input / SearchInput / Field**：`10px` 圆角，搜索框去胶囊与阴影，聚焦为墨色边框 / 焦点环；Field 提供标签、说明与错误文案。
 - **Segmented / Select / Switch / Slider**：分段选择为小圆角分段并无阴影；Select 选项圆角 7px；Switch 为 track 中性边框 + 滑块；Slider 支持 `media` 模式（白轨道 / 白拇指、无阴影）。
-- **Feedback**：`ProgressBar`（确定 / 不确定脉冲，允许 `brass | success | undefined`）、`Spinner`、`Skeleton`（glow 脉冲）、`Badge`（neutral 默认，状态色按需）、`Surface`（卡片 14px 圆角、无阴影）、`EmptyState` / `ErrorState`（中性图标块 + 边框）、`Banner`。
+- **Feedback**：`ProgressBar`（确定 / 不确定脉冲，允许 `brass | success | undefined`）、`Spinner`、`Skeleton`（glow 脉冲）、`Badge`（4px 小圆角扁平标签：无边框、弱背景、`font-medium`，中性 `bg-secondary text-muted-foreground`，状态色用 `/10` 或 `/12` 弱底）、`Surface`（卡片 14px 圆角、无阴影）、`EmptyState` / `ErrorState`（中性图标块 + 边框）、`Banner`。功能性圆形（开关轨道、滑块拇指、进度条、主播放圆钮）保持圆角；信息标签、状态、版本与计数一律不再用胶囊。
 - **Dialog**：包装 `nsh/base Dialog`，18px 圆角、`bg-popover`、紧凑自适配、内部可滚动；`confirmAction` 走系统 `AlertDialog`。
 - **Toast**：底部紧凑圆角卡片，`bg-popover`，支持动作按钮；紧凑布局让位底部导航（`bottom 68 + safe`）。
 
 ## 5. 导航与信息架构
 
-- **桌面（`isDesktop`）**：`AppTitleBar`（32px 自绘标题栏：应用图标、`Vitrine`、路由上下文、版本号与窗口按钮）+ `TopNav`（52px：品牌、带下划线的文字 Tab「浏览 / 来源」、居中搜索框 max 380、更新提示 chip、下载 / 设置图标动作带计数徽标、分隔线、墨色「添加来源」主按钮）。
+- **桌面（`isDesktop`）**：单个融合 `TitleBar`（`app-title-bar`，48px，同时负责窗口拖拽与系统按钮留白）：应用图标 + 两行品牌块（`Vitrine` 与路由上下文 `titlebar-context`）+ 带下划线的文字 Tab「浏览 / 来源」+ 居中搜索框 max 380 + 更新提示 + 下载 / 设置图标动作带计数徽标 + 分隔线 + 墨色「添加来源」主按钮；非紧凑布局时内部行带 `top-nav` 标识，桌面窄窗仅保留品牌与上下文。
 - **紧凑布局（`isCompact`）**：`CompactHeader`（品牌行 + 更新提示 + 刷新）+ 可选搜索框 + `CompactToolbar`（来源、筛选、结果数）+ 激活筛选摘要；`MobileDock` 为贴底全宽四项导航（浏览 / 来源 / 下载 / 设置），顶部细边框、无浮动胶囊，筛选入口移入浏览页工具条。系统返回键顺序：`查看器 → 解锁框 → 筛选弹层 → 详情 → 组件总览 → 其他页面 → 浏览页`。
 - **路由**：`browse / detail / downloads / plugins / settings / gallery`；浏览页常驻底层，其余页面为全屏覆盖层；打开筛选弹层、查看器与详情时隐藏紧凑 Dock。
 - **空画廊**：无已启用来源时，浏览页显示中性空态（安装插件 / 查看插件规范）；停用最后一个来源立即回到该状态。
@@ -136,14 +136,15 @@
 
 ## 10. 验证记录与未决
 
-- **自动化**：`nsh check` 通过；`nsh build` 通过；`nsh test` 全量通过（**74 项**：39 项 Rust 单测 + 3 项 Rust e2e + 32 条 TSX 测试）。新增 / 更新覆盖：纸墨浏览首屏无 Bento 装饰且工具条 ≤60、首卡紧接工具条；版本 `v0.5.0` / `build 10` 断言；`isRemoteHttpUrl` / `isStreamingVideoUrl` / `prefersRemotePlayback`（Android 远端优先 / Windows 本地优先 / 非 HTTP 本地）；Rust `streaming_manifests`（HLS / DASH 识别）与 `media_sniffing`（PNG / JPEG / GIF / WebP / WAVE / MP4 / MOV / WebM / FLV / OGG / MP3 / PDF / ZIP 魔数）。
-- **截图验收**：`screenshots/atelier/` 共 18 张，均由真实 Windows 宿主 + 真实 `vitrine-native` 后端 + 真实 `fixture-site` 插件渲染：
+- **自动化**：`nsh check` 通过；`nsh build` 通过；`nsh test` 全量通过（**74 项**：39 项 Rust 单测 + 3 项 Rust e2e + 32 条 TSX 测试）。新增 / 更新覆盖：融合 TitleBar 与 `top-nav` 同行且品牌仅出现一次（v0.5.1）；纸墨浏览首屏无 Bento 装饰且工具条 ≤60、首卡紧接工具条；版本 `v0.5.1` / `build 11` 断言；`isRemoteHttpUrl` / `isStreamingVideoUrl` / `prefersRemotePlayback`（Android 远端优先 / Windows 本地优先 / 非 HTTP 本地）；Rust `streaming_manifests`（HLS / DASH 识别）与 `media_sniffing`（PNG / JPEG / GIF / WebP / WAVE / MP4 / MOV / WebM / FLV / OGG / MP3 / PDF / ZIP 魔数）。
+- **截图验收**：`screenshots/atelier/` 共 19 张，均由真实 Windows 宿主 + 真实 `vitrine-native` 后端 + 真实 `fixture-site` 插件渲染（v0.5.1 重新采集）：
   - 桌面 1360×900（物理 2040×1350 @1.5× Windows DPI）：`desktop-browse-light/dark`、`desktop-filter-light`、`desktop-source-light`、`desktop-viewer-light`、`desktop-detail-light`、`desktop-video-light`、`desktop-plugins-light`、`desktop-downloads-light`、`desktop-settings-light`、`desktop-settings-lower-light`、`desktop-settings-dark`。
-  - 紧凑 390×844（物理 585×1266；Windows 宿主渲染，包含仅桌面宿主出现的自绘标题栏；临时放宽 `nsh.json` 窗口最小宽度后采集，已完成还原）：`mobile-browse-light`、`mobile-filter-light`、`mobile-detail-light`、`mobile-plugins-light`、`mobile-downloads-light`、`mobile-settings-light`。
+  - 紧凑 390×844（物理 585×1266；Windows 宿主渲染，包含仅桌面宿主出现的自绘标题栏；临时放宽 `nsh.json` 窗口最小宽度后采集，已完成还原）：`mobile-browse-light`、`mobile-filter-light`、`mobile-detail-light`、`mobile-plugins-light`、`mobile-downloads-light`、`mobile-settings-light`、`mobile-settings-lower-light`。
 - **未决 / 限制**：本机无 Android 设备或模拟器，Android 紧凑布局与视频播放链路仅通过 Windows 宿主紧凑渲染、纯函数单测与宿主实现检查验证；「Android HTTP(S) 远端直连优先」会绕过宿主代理与部分 Referer，仅在失败时回退宿主缓存（带 Referer / 代理），真实机型兼容性待安装 APK 后复验。`ubuntu-latest` Android 打包 workflow 需在推送后由 GitHub Actions 实测。
 
 ## 11. 版本记录
 
+- **v0.5.1 去胶囊化与顶栏融合（Issue #30）**：移除 `RADIUS.pill`，新增 `RADIUS.tag = rounded-[4px]`；`Badge`、导航 / Dock 计数、视频缓冲提示、查看器缩放浮条、媒体叠加说明全部改为小圆角矩形，仅保留开关 / 滑块 / 进度条 / 主播放圆钮等功能性圆形。设置页紧凑布局改为扁平分组 + 底部分隔线（桌面保持两栏卡片），次要操作与设置内外链统一为 ghost；运行诊断改为纯文本 + 绿色圆形 check 图标，版本 / build / NSH 合并为单行 muted 文本；「应用更新」面板去掉嵌套卡片，状态改为行内彩色文字，「已签名」改为图标 + 文本。删除独立 `AppTitleBar`，以 `nsh/base TitleBar` 作为唯一顶行，与 TopNav 融合为 48px（`window.titleBar.height = 48`、`TOP_NAV_HEIGHT = 48`）。
 - **纸墨 Atelier（v0.5.0，Issue #22–#28）**：全量替换 Prism 设计系统与页面布局；浏览页去 Dashboard 化并移除 Bento / 统计 / 焦点 / 继续浏览；导航改为桌面文字 Tab + 紧凑四项贴底导航；详情改为文章式阅读；查看器移除白色信息卡；来源 / 下载 / 设置 / 组件总览中性化产品化；`VideoPlayer` 重写并增加 Android 远端直连优先与回退链路；Rust 侧拒绝缓存 HLS/DASH 并增加魔数嗅探；Android CI 迁至 `ubuntu-latest`。
 - **整体体验优化（v0.4.4，Issue #20 / PR #21）**：设置页更新说明改用 `TextView` 渲染 Markdown；修复下载中心移动端 `Scroll` 被轮询重建导致滚动位置重置与 effect 重入；修复解锁、插件日志与插件并发操作竞态；统一收紧桌面 / 紧凑密度。
 - **v0.4.3 反馈修复（v0.4.4，Issue #18 / PR #19）**：浏览页移除常驻筛选胶囊；`ViewerImageStage` 隔离图片节点修复闪烁；`VideoPlayer` 重做舞台浮层与超时兜底。
