@@ -2,7 +2,7 @@
 
 本项目的所有重要变更都记录在此文件。格式参照 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
-## [Unreleased]
+## [v0.4.3] - 2027-01-01
 
 **方案 C · 棱镜 Prism 整体重设计（Issue #16）**：以雾白纸面、墨黑文字、电光钴蓝与橘红强调重做 Vitrine 的视觉、设计系统、导航与全部页面，并保持对现有插件协议的完整适配。
 

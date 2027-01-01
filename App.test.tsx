@@ -794,9 +794,9 @@ test("设置：下载目录、并发数、代理校验、主题切换、缓存�
   expect(page).toContain("宿主状态正常");
 
   // 关于：版本、更新面板与外链
-  expect(page).toContain("v0.4.2");
+  expect(page).toContain("v0.4.3");
   expect(page).toContain("NSH 0.12.0");
-  expect(page).toContain("build 7");
+  expect(page).toContain("build 8");
   await app.press("id:settings-repo");
   await app.wait(50);
   expect(app.openedUrls()).toContain("https://github.com/tiramission/vitrine");

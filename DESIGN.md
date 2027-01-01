@@ -1,6 +1,6 @@
 # Vitrine 设计系统（DESIGN）
 
-> 方案 **C · 棱镜 Prism**（自 v0.4.3 开发线 / Issue #16 起替代旧版「暖白画廊 + 侧栏」）。本文件是界面实现的唯一设计依据：语义令牌、组件层约定、各页信息结构、动效清单与验收检查都在这里；更早版本的设计记录见 Git 历史中的旧版 DESIGN.md 与 CHANGELOG。
+> 方案 **C · 棱镜 Prism**（自 v0.4.3 / Issue #16 起替代旧版「暖白画廊 + 侧栏」）。本文件是界面实现的唯一设计依据：语义令牌、组件层约定、各页信息结构、动效清单与验收检查都在这里；更早版本的设计记录见 Git 历史中的旧版 DESIGN.md 与 CHANGELOG。
 
 ## 1. 设计主张
 
@@ -152,4 +152,4 @@
 
 ## 11. 版本记录
 
-- **Prism（Issue #16，v0.4.3 开发线）**：全量替换旧版暖白画廊设计系统与侧栏 / 抽屉导航；新增 `AppNav`（TopNav / MobileDock / UpdateHint）与 `BrowseFilters`（SitePills / CategoryPills）；重写全部页面与 `src/ui/` 控件层。旧版设计文档（画廊主题、旧侧栏动效清单等）可通过 Git 历史查看，不再作为实现依据。
+- **Prism（v0.4.3，Issue #16）**：全量替换旧版暖白画廊设计系统与侧栏 / 抽屉导航；新增 `AppNav`（TopNav / MobileDock / UpdateHint）与 `BrowseFilters`（SitePills / CategoryPills）；重写全部页面与 `src/ui/` 控件层。旧版设计文档（画廊主题、旧侧栏动效清单等）可通过 Git 历史查看，不再作为实现依据。
