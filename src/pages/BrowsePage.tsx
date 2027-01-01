@@ -17,17 +17,19 @@ import {
   filterSheetOpen,
   loadMore,
   openExternal,
+  openFilterSheet,
   openPost,
   recentPosts,
   refreshBrowse,
   rememberScroll,
   requestInstallFlow,
+  route,
   searchDraftFor,
   selectCategory,
   sessionFor,
   setSearchDraft,
 } from "../store";
-import type { ActiveFilter, PluginMeta, PostSummary } from "../types";
+import type { PluginMeta, PostSummary } from "../types";
 import { RemoteImage } from "../components/RemoteImage";
 import { CategoryPills, SitePills } from "../components/BrowseFilters";
 import { UpdateHint } from "../components/AppNav";
@@ -421,15 +423,135 @@ function FilterChip(props: { icon: "tag" | "search"; label: string; clearLabel: 
   );
 }
 
-function FilterPanel(props: { id: string; filter: ActiveFilter | null; query: string }) {
-  const hasFilter = () => !!props.filter || props.query.trim().length > 0;
+function ClearAllChip(props: { id: string }) {
   return (
-    <View class={cx("bg-card border border-border/70 shadow-sm gap-3.5", RADIUS.card, isCompact() ? "p-4" : "p-5")}>
-      <View class="flex-row items-center justify-between gap-3">
-        <View class="gap-0.5">
-          <Text class="text-[15px] font-bold text-foreground">按来源与分类筛选</Text>
-          <Text class="text-xs text-muted-foreground">胶囊筛选会立即查询站点内容</Text>
+    <View
+      class={cx(
+        "px-3.5 flex-row items-center bg-foreground",
+        pick("h-8", "h-11"),
+        RADIUS.pill,
+        FOCUS_RING,
+        motionClass("instant", "colors"),
+        "hover:bg-foreground/85 active:scale-[0.97]",
+      )}
+      role="button"
+      focusable
+      accessibilityLabel="清除全部筛选"
+      testID="browse-clear-all"
+      onPress={() => clearBrowseFilters(props.id)}
+    >
+      <Text class={cx("font-semibold text-background", pick("text-xs", "text-[13px]"))}>清除全部</Text>
+    </View>
+  );
+}
+
+/** 当前生效的分类 / 搜索胶囊：桌面放在工具条里，紧凑布局只在筛选生效时出现一条。 */
+function ActiveFilterChips(props: { id: string; clearAll?: boolean }) {
+  const cur = () => browseSessions()[props.id] ?? sessionFor(props.id);
+  const filter = () => cur().category;
+  const query = () => cur().query.trim();
+  const has = () => !!filter() || query().length > 0;
+  return (
+    <If when={has()}>
+      <View class="flex-row items-center gap-2 flex-wrap">
+        <If when={!!filter()}>
+          <FilterChip
+            icon="tag"
+            label={`分类：${filter()?.name ?? ""}`}
+            clearLabel="清除分类筛选"
+            onClear={() => selectCategory(props.id, null)}
+          />
+        </If>
+        <If when={query().length > 0}>
+          <FilterChip
+            icon="search"
+            label={`搜索：${query()}`}
+            clearLabel="清除搜索"
+            onClear={() => {
+              setSearchDraft(props.id, "");
+              commitSearch(props.id);
+            }}
+          />
+        </If>
+        <If when={props.clearAll !== false}>
+          <ClearAllChip id={props.id} />
+        </If>
+      </View>
+    </If>
+  );
+}
+
+/** 桌面端主视图只保留这一条工具条：来源切换 + 筛选入口 + 当前条件 + 结果数 + 刷新，不再把全部胶囊铺在画廊上方。 */
+function BrowseToolbar(props: { id: string; onOpenSource: () => void }) {
+  const cur = () => browseSessions()[props.id] ?? sessionFor(props.id);
+  const siteName = () => activeSite()?.name ?? "";
+  const activeCount = () => (cur().category ? 1 : 0) + (cur().query.trim().length > 0 ? 1 : 0);
+  const resultText = () => (cur().total != null ? `共 ${cur().total} 篇` : `已载入 ${cur().items.length} 篇`);
+  return (
+    <If when={!isCompact()}>
+      <View
+        class={cx("flex-row items-center gap-2.5 px-4 py-3 bg-card border border-border/70 shadow-sm", RADIUS.card)}
+        testID="browse-toolbar"
+      >
+        <View
+          class={cx(
+            "flex-row items-center gap-1.5 h-9 px-3 bg-secondary/80 shrink-0",
+            RADIUS.pill,
+            FOCUS_RING,
+            motionClass("instant", "colors"),
+            "hover:bg-accent active:scale-[0.97]",
+          )}
+          role="button"
+          focusable
+          accessibilityLabel="切换来源"
+          testID="browse-source"
+          onPress={() => props.onOpenSource()}
+        >
+          <Icon name="puzzle" size={14} tone="muted" />
+          <Text class="text-xs font-bold text-foreground" style={{ numberOfLines: 1, maxWidth: 132 }}>
+            {siteName()}
+          </Text>
+          <Icon name="chevron-down" size={13} tone="muted" />
         </View>
+        <View
+          class={cx(
+            "flex-row items-center gap-1.5 h-9 px-3.5 bg-primary shadow-sm shrink-0",
+            RADIUS.pill,
+            FOCUS_RING,
+            motionClass("fast", "transform"),
+            "hover:bg-primary/90 active:scale-[0.97]",
+          )}
+          role="button"
+          focusable
+          accessibilityLabel="打开筛选"
+          testID="browse-filter"
+          onPress={() => openFilterSheet()}
+        >
+          <Icon name="sliders-horizontal" size={14} tone="primaryFg" />
+          <Text class="text-xs font-bold text-primary-foreground">筛选</Text>
+          {() =>
+            activeCount() > 0 ? (
+              <View class="items-center justify-center min-w-5 h-5 px-1 rounded-full bg-primary-foreground/20">
+                <Text class="text-[10px] font-bold text-primary-foreground">{activeCount()}</Text>
+              </View>
+            ) : null
+          }
+        </View>
+        <View class="flex-1 min-w-0 flex-row items-center gap-2 flex-wrap">
+          <If
+            when={activeCount() > 0}
+            else={
+              <Text class="text-xs text-muted-foreground" style={{ numberOfLines: 1 }}>
+                {`当前：${siteName()} · 全部图集`}
+              </Text>
+            }
+          >
+            <ActiveFilterChips id={props.id} />
+          </If>
+        </View>
+        <Text class="text-xs text-muted-foreground shrink-0" style={{ fontVariant: ["tabular-nums"] }}>
+          {resultText()}
+        </Text>
         <IconButton
           icon="refresh-cw"
           label="刷新列表"
@@ -439,52 +561,20 @@ function FilterPanel(props: { id: string; filter: ActiveFilter | null; query: st
           testID="browse-refresh"
         />
       </View>
-      <View class="gap-2">
-        <Text class="text-[11px] font-bold text-muted-foreground" style={{ letterSpacing: 0.4 }}>来源</Text>
-        <SitePills />
+    </If>
+  );
+}
+
+/** 紧凑布局：没有筛选时主视图不出现任何筛选块；已有筛选时只显示一条可清除的胶囊行。 */
+function CompactFilterBar(props: { id: string }) {
+  const cur = () => browseSessions()[props.id] ?? sessionFor(props.id);
+  const show = () => isCompact() && (!!cur().category || cur().query.trim().length > 0);
+  return (
+    <If when={show()}>
+      <View class="px-1" testID="browse-active-filters">
+        <ActiveFilterChips id={props.id} clearAll />
       </View>
-      <View class="h-px bg-border/70" />
-      <CategoryPills />
-      <If when={hasFilter()}>
-        <View class="flex-row items-center gap-2 flex-wrap pt-1">
-          <If when={props.filter}>
-            <FilterChip
-              icon="tag"
-              label={`分类：${props.filter?.name ?? ""}`}
-              clearLabel="清除分类筛选"
-              onClear={() => selectCategory(props.id, null)}
-            />
-          </If>
-          <If when={props.query.trim().length > 0}>
-            <FilterChip
-              icon="search"
-              label={`搜索：${props.query.trim()}`}
-              clearLabel="清除搜索"
-              onClear={() => {
-                setSearchDraft(props.id, "");
-                commitSearch(props.id);
-              }}
-            />
-          </If>
-          <View
-            class={cx(
-              "px-3.5 flex-row items-center bg-foreground",
-              pick("h-8", "h-11"),
-              RADIUS.pill,
-              FOCUS_RING,
-              motionClass("instant", "colors"),
-              "hover:bg-foreground/85 active:scale-[0.97]",
-            )}
-            role="button"
-            focusable
-            accessibilityLabel="清除全部筛选"
-            onPress={() => clearBrowseFilters(props.id)}
-          >
-            <Text class={cx("font-semibold text-background", pick("text-xs", "text-[13px]"))}>清除全部</Text>
-          </View>
-        </View>
-      </If>
-    </View>
+    </If>
   );
 }
 
@@ -524,6 +614,14 @@ function CompactHeader(props: { site: PluginMeta }) {
             <Text class="text-[20px] font-bold text-foreground tracking-tight" style={{ letterSpacing: -0.4 }}>Vitrine</Text>
           </View>
           <UpdateHint compact />
+          <IconButton
+            icon="refresh-cw"
+            label="刷新列表"
+            variant="secondary"
+            size="sm"
+            onPress={() => refreshBrowse(props.site.id)}
+            testID="browse-refresh"
+          />
         </View>
         <If when={!!props.site.features.search}>
           <SearchInput
@@ -540,34 +638,126 @@ function CompactHeader(props: { site: PluginMeta }) {
   );
 }
 
-/** 紧凑布局筛选底部弹层：来源 + 分类 + 标签，选中后自动收起。 */
-function MobileFilterSheet() {
+/**
+ * 筛选弹层：紧凑布局为底部圆角弹层（选中后自动收起）；桌面端为居中大圆角对话框
+ * （可连续组合来源/分类/标签，点「查看结果」或遮罩收起）。来源与分类再多也只在弹层内滚动。
+ */
+function FilterOverlay(props: { id: string }) {
+  const cur = () => browseSessions()[props.id] ?? sessionFor(props.id);
+  const activeCount = () => (cur().category ? 1 : 0) + (cur().query.trim().length > 0 ? 1 : 0);
+  const scrollHeight = () =>
+    isCompact() ? Math.round(windowSize().height * 0.46) : Math.min(520, Math.max(280, windowSize().height - 300));
+  const pickAndMaybeClose = () => {
+    if (isCompact()) closeFilterSheet();
+  };
   return (
-    <View class="absolute inset-0 z-40 flex-col justify-end" testID="filter-sheet">
+    <View
+      class={cx("absolute inset-0 z-40", isCompact() ? "flex-col justify-end" : "items-center justify-center px-6")}
+      testID="filter-sheet"
+    >
       <View class="absolute inset-0 bg-scrim/50" onPress={closeFilterSheet} accessibilityLabel="关闭筛选" testID="filter-sheet-scrim" />
       <View
-        class={cx("relative bg-card border-t border-border shadow-lg px-5 pt-4 gap-3", "rounded-t-[28px]")}
-        style={{ paddingBottom: 20 + safeBottom(), maxHeight: Math.round(windowSize().height * 0.82) }}
+        class={cx(
+          "relative bg-card border border-border shadow-lg",
+          isCompact()
+            ? "rounded-t-[28px] px-5 pt-4 gap-3"
+            : "w-full max-w-[780px] rounded-[28px] p-6 gap-4",
+        )}
+        style={
+          isCompact()
+            ? { paddingBottom: 20 + safeBottom(), maxHeight: Math.round(windowSize().height * 0.82) }
+            : { maxHeight: Math.round(windowSize().height * 0.84) }
+        }
       >
-        <View class="flex-row items-center justify-between">
-          <View class="gap-0.5">
-            <Text class="text-[20px] font-bold text-foreground tracking-tight">筛选</Text>
-            <Text class="text-xs text-muted-foreground">选择来源、分类或标签</Text>
+        <View class="flex-row items-center justify-between gap-3">
+          <View class="flex-row items-center gap-2.5 flex-1 min-w-0">
+            <View
+              class={cx(
+                "items-center justify-center bg-primary shrink-0",
+                isCompact() ? "size-10 rounded-2xl" : "size-11 rounded-2xl",
+              )}
+            >
+              <Icon name="sliders-horizontal" size={isTouch() ? 19 : 18} tone="primaryFg" />
+            </View>
+            <View class="gap-0.5 flex-1 min-w-0">
+              <Text class="text-[20px] font-bold text-foreground tracking-tight">筛选</Text>
+              <Text class="text-xs text-muted-foreground" style={{ numberOfLines: 1 }}>
+                按来源、分类或标签缩小范围
+              </Text>
+            </View>
           </View>
           <IconButton icon="x" label="关闭筛选" variant="secondary" onPress={closeFilterSheet} testID="filter-sheet-close" />
         </View>
-        <Scroll style={{ height: Math.round(windowSize().height * 0.46) }} testID="filter-sheet-scroll">
-          <View class="gap-4 pb-1">
+        <Scroll class="w-full" style={{ height: scrollHeight() }} testID="filter-sheet-scroll">
+          <View class="gap-4 pb-1 pr-1">
             <View class="gap-2">
               <Text class="text-[11px] font-bold text-muted-foreground" style={{ letterSpacing: 0.4 }}>来源</Text>
-              <SitePills showTestIds={false} onPicked={closeFilterSheet} />
+              <SitePills onPicked={pickAndMaybeClose} />
             </View>
+            <View class="h-px bg-border/70" />
             <View class="gap-2">
               <Text class="text-[11px] font-bold text-muted-foreground" style={{ letterSpacing: 0.4 }}>分类与标签</Text>
-              <CategoryPills showTestIds={false} onPicked={closeFilterSheet} />
+              <CategoryPills onPicked={pickAndMaybeClose} />
             </View>
           </View>
         </Scroll>
+        <If when={!isCompact()}>
+          <View class="flex-row items-center justify-between gap-3 pt-3 border-t border-border/70">
+            <Text class="text-xs text-muted-foreground">
+              {activeCount() > 0 ? `已选 ${activeCount()} 项筛选` : "未选择筛选条件"}
+            </Text>
+            <View class="flex-row items-center gap-2">
+              <Button
+                label="清除筛选"
+                variant="outline"
+                size="sm"
+                icon="rotate-ccw"
+                onPress={() => clearBrowseFilters(props.id)}
+                testID="filter-sheet-clear"
+              />
+              <Button label="查看结果" size="sm" icon="check" onPress={closeFilterSheet} testID="filter-sheet-done" />
+            </View>
+          </View>
+        </If>
+      </View>
+    </View>
+  );
+}
+
+/** 桌面端来源切换弹层：来源再多也只在这里纵向滚动，主视图只显示当前来源。 */
+function SourceOverlay(props: { onClose: () => void }) {
+  const maxHeight = () => Math.min(360, Math.max(180, windowSize().height - 300));
+  // 列表高度随来源数量收缩：一两个来源时弹层紧凑，来源很多时才出现纵向滚动。
+  const listHeight = () => Math.min(maxHeight(), Math.max(72, Math.ceil(enabledSites().length / 2) * 54));
+  return (
+    <View class="absolute inset-0 z-40 items-center justify-center px-6" testID="source-sheet">
+      <View
+        class="absolute inset-0 bg-scrim/50"
+        onPress={props.onClose}
+        accessibilityLabel="关闭来源列表"
+        testID="source-sheet-scrim"
+      />
+      <View class="relative w-full max-w-[440px] rounded-[28px] bg-card border border-border shadow-lg p-5 gap-4">
+        <View class="flex-row items-center justify-between gap-3">
+          <View class="flex-row items-center gap-2.5 flex-1 min-w-0">
+            <View class="size-11 items-center justify-center bg-primary rounded-2xl shrink-0">
+              <Icon name="puzzle" size={18} tone="primaryFg" />
+            </View>
+            <View class="gap-0.5 flex-1 min-w-0">
+              <Text class="text-[20px] font-bold text-foreground tracking-tight">切换来源</Text>
+              <Text class="text-xs text-muted-foreground" style={{ numberOfLines: 1 }}>
+                {`${enabledSites().length} 个已启用来源`}
+              </Text>
+            </View>
+          </View>
+          <IconButton icon="x" label="关闭来源列表" variant="secondary" onPress={props.onClose} testID="source-sheet-close" />
+        </View>
+        <Scroll class="w-full" style={{ height: listHeight() }} testID="source-sheet-scroll">
+          <View class="pb-1 pr-1">
+            <SitePills onPicked={props.onClose} />
+          </View>
+        </Scroll>
+        <Text class="text-[11px] text-muted-foreground">切换来源只改变当前画廊内容，不会卸载插件。</Text>
       </View>
     </View>
   );
@@ -576,6 +766,7 @@ function MobileFilterSheet() {
 export function BrowsePage() {
   let scrollRef: ScrollRef | null = null;
   let searchTimer: ReturnType<typeof setTimeout> | null = null;
+  const sourceMenuOpen = signal(false);
 
   // 搜索防抖：草稿文本变化 320ms 后提交查询；切站点/卸载时清理计时器。
   effect(() => {
@@ -601,6 +792,11 @@ export function BrowsePage() {
   effect(() => {
     browseScrollReset();
     if (scrollRef) scrollRef.scrollTo({ x: 0, y: 0, animated: false });
+  });
+
+  // 离开浏览页时收起来源弹层，避免返回时残留遮罩。
+  effect(() => {
+    if (route().name !== "browse" && sourceMenuOpen()) sourceMenuOpen.set(false);
   });
 
   return (
@@ -661,10 +857,8 @@ export function BrowsePage() {
                     );
                   }}
 
-                  {() => {
-                    const cur = s();
-                    return <FilterPanel id={id} filter={cur.category} query={cur.query} />;
-                  }}
+                  <BrowseToolbar id={id} onOpenSource={() => sourceMenuOpen.set(true)} />
+                  <CompactFilterBar id={id} />
 
                   {() => {
                     const cur = s();
@@ -761,8 +955,11 @@ export function BrowsePage() {
                 </View>
               </View>
             </Scroll>
-            <If when={isCompact() && filterSheetOpen()}>
-              <MobileFilterSheet />
+            <If when={filterSheetOpen()}>
+              <FilterOverlay id={id} />
+            </If>
+            <If when={sourceMenuOpen() && !isCompact()}>
+              <SourceOverlay onClose={() => sourceMenuOpen.set(false)} />
             </If>
           </>
         );

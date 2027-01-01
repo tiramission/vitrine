@@ -13,7 +13,10 @@ export function Slider(props: {
   disabled?: boolean;
   class?: string;
   testID?: string;
+  /** 所在表面：默认浅色表面；`media` 用于深色视频/灯箱（半透明轨道 + 白色滑块）。 */
+  tone?: "default" | "media";
 }) {
+  const media = () => props.tone === "media";
   return (
     <BaseSlider
       value={props.value}
@@ -31,9 +34,13 @@ export function Slider(props: {
       testID={props.testID}
       class={cx("h-6 justify-center", props.class)}
       trackClass="h-6 justify-center group"
-      indicatorClass="h-1.5 rounded-full bg-muted"
+      indicatorClass={media() ? "h-1 rounded-full bg-on-media/25" : "h-1.5 rounded-full bg-muted"}
       rangeClass="rounded-full bg-primary"
-      thumbClass="size-4 rounded-full bg-plate border-2 border-primary shadow-sm group-hover:scale-110 transition-transform"
+      thumbClass={
+        media()
+          ? "size-3.5 rounded-full bg-plate border-2 border-primary shadow-sm group-hover:scale-110 transition-transform"
+          : "size-4 rounded-full bg-plate border-2 border-primary shadow-sm group-hover:scale-110 transition-transform"
+      }
     />
   );
 }

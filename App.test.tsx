@@ -78,10 +78,9 @@ test("空画廊：没有插件时给出引导，安装向导完成首次安装�
   expect(host.state.installPendingCalls).toHaveLength(1);
   expect(host.state.installCalls).toEqual([NEW_PLUGIN_PATH]);
   expect(app.shows("id:install-dialog")).toBe(false);
-  await app.waitFor(`id:site-${NEW_SITE_ID}`);
-  expect(app.shows(`id:site-${NEW_SITE_ID}`)).toBe(true);
-  // 新站点没有帖子：浏览页展示空列表提示
+  // 新站点自动成为当前来源：工具条摘要更新，新站点没有帖子时浏览页展示空列表提示
   await app.waitFor("text:这个站点还没有内容");
+  expect(joined(app, "id:browse-toolbar")).toContain("当前：新站点 · 全部图集");
   expect(app.shows("id:install-dialog")).toBe(false);
 });
 
@@ -177,12 +176,22 @@ test("浏览：分类树、游标分页去重、搜索与清除筛选", async ()
   });
   expect(host.state.listCalls[0].seen).toEqual([]);
 
+  // 主视图只保留一条筛选工具条：来源与分类默认收进弹层，不再铺满画廊上方
+  expect(app.shows("id:browse-toolbar")).toBe(true);
+  expect(app.shows(`id:cat-${SITE_ID}-cat-night`)).toBe(false);
+  expect(app.shows(`id:site-${SITE_ID}`)).toBe(false);
+  await app.press("id:browse-filter");
+  await app.waitFor("id:filter-sheet");
+
   // 分类树：section 是分组标签不是按钮；分类/标签是带计数的可点条目
   expect(app.shows(`id:cat-${SITE_ID}-sec-city`)).toBe(false);
   expect(app.shows(`id:cat-${SITE_ID}-cat-night`)).toBe(true);
   expect(app.shows(`id:cat-${SITE_ID}-cat-street`)).toBe(true);
   expect(joined(app, `id:cat-${SITE_ID}-cat-night`)).toContain("夜景");
   expect(joined(app, `id:cat-${SITE_ID}-cat-night`)).toContain("8");
+  await app.press("id:filter-sheet-close");
+  await app.wait(80);
+  expect(app.shows("id:filter-sheet")).toBe(false);
 
   // 第一页 15 条，还有下一页
   expect(app.shows("id:post-p-001")).toBe(true);
@@ -202,8 +211,11 @@ test("浏览：分类树、游标分页去重、搜索与清除筛选", async ()
   expect(app.count("id:post-p-015")).toBe(1);
   expect(app.shows("id:post-p-016")).toBe(true);
 
-  // 按分类筛选：只保留“夜景”（9 篇）
+  // 按分类筛选：只保留“夜景”（9 篇）；桌面弹层保持打开以便继续组合条件，点“查看结果”收起
+  await app.press("id:browse-filter");
+  await app.waitFor("id:filter-sheet");
   await app.press(`id:cat-${SITE_ID}-cat-night`);
+  await app.press("id:filter-sheet-done");
   await app.waitFor("text:已经到底了 · 共 8 篇");
   expect(host.state.listCalls[host.state.listCalls.length - 1].category).toBe("cat-night");
   expect(host.state.listCalls[host.state.listCalls.length - 1].cursor).toBeNull();
@@ -240,6 +252,70 @@ test("浏览：分类树、游标分页去重、搜索与清除筛选", async ()
   await app.wait(100);
   await app.waitFor("id:post-p-001");
   expect(app.value("id:browse-search")).toBe("");
+});
+
+test("浏览：来源与分类很多时主视图只保留一条筛选工具条", async () => {
+  const host = makeHost();
+  const manyCategories = [
+    ...FIXTURE_CATEGORIES,
+    ...Array.from({ length: 24 }, (_, i) => ({
+      id: `cat-many-${i}`,
+      name: `分类 ${i}`,
+      kind: "folder" as const,
+      parent: null,
+      count: i + 1,
+    })),
+    ...Array.from({ length: 18 }, (_, i) => ({
+      id: `tag-many-${i}`,
+      name: `标签 ${i}`,
+      kind: "tag" as const,
+      parent: null,
+      count: i + 1,
+    })),
+  ];
+  host.state.categories[SITE_ID] = manyCategories;
+  const app = await openApp(host);
+  await app.waitFor("id:post-p-001");
+
+  // 主视图只剩一条紧凑工具条；所有分类/标签胶囊都不在画廊上方渲染
+  await app.waitFor("id:browse-toolbar");
+  const toolbar = app.layout("id:browse-toolbar");
+  expect(toolbar).toBeTruthy();
+  expect(toolbar!.height).toBeLessThan(96);
+  expect(app.shows(`id:cat-${SITE_ID}-cat-night`)).toBe(false);
+  expect(app.shows(`id:cat-${SITE_ID}-cat-many-0`)).toBe(false);
+  expect(app.shows(`id:cat-${SITE_ID}-tag-many-0`)).toBe(false);
+  expect(app.shows(`id:site-${SITE_ID}`)).toBe(false);
+  expect(joined(app, "id:browse-toolbar")).toContain("全部图集");
+
+  // 来源收在顶部切换按钮里：点开弹层后才列出全部来源，关闭后不占主视图
+  await app.press("id:browse-source");
+  await app.waitFor("id:source-sheet");
+  await app.waitFor(`id:site-${SITE_ID}`);
+  expect(app.shows(`id:site-${SITE_ID}`)).toBe(true);
+  await app.press("id:source-sheet-close");
+  await app.wait(60);
+  expect(app.shows("id:source-sheet")).toBe(false);
+
+  // 打开筛选弹层后，分类/标签在可滚动区域内完整可选
+  await app.press("id:browse-filter");
+  await app.waitFor("id:filter-sheet");
+  await app.waitFor("id:filter-sheet-scroll");
+  await app.waitFor(`id:cat-${SITE_ID}-cat-many-0`);
+  await app.waitFor(`id:site-${SITE_ID}`);
+  expect(app.shows(`id:cat-${SITE_ID}-cat-many-0`)).toBe(true);
+  expect(app.shows(`id:site-${SITE_ID}`)).toBe(true);
+
+  // 选中一个分类后关闭弹层：主视图只多出一个个分类胶囊，画廊仍占主要空间
+  await app.press(`id:cat-${SITE_ID}-cat-night`);
+  await app.press("id:filter-sheet-done");
+  await app.wait(80);
+  expect(app.shows("id:filter-sheet")).toBe(false);
+  expect(joined(app, "id:browse-toolbar")).toContain("分类：夜景");
+  expect(app.shows(`id:cat-${SITE_ID}-cat-many-0`)).toBe(false);
+  await app.press("id:browse-clear-all");
+  await app.waitFor("id:post-p-001");
+  expect(joined(app, "id:browse-toolbar")).toContain("全部图集");
 });
 
 test("棱镜浏览：Bento 首屏统计、焦点图集与继续浏览", async () => {
@@ -404,6 +480,11 @@ test("视频详情：播放/暂停、进度与音量控件就位，无媒体帖�
   await app.press("id:post-p-004");
   await app.waitFor("id:detail-page");
   await app.waitFor("id:video-0");
+  // 视频按 16:9 展示，不再在宽卡片里出现大片黑边
+  const videoFrame = app.layout("id:video-0");
+  expect(videoFrame).toBeTruthy();
+  expect(videoFrame!.width / videoFrame!.height).toBeGreaterThan(1.6);
+  expect(videoFrame!.width / videoFrame!.height).toBeLessThan(1.95);
   expect(app.shows("id:video-0-play")).toBe(true);
   expect(app.shows("id:video-0-seek")).toBe(true);
   expect(app.shows("id:video-0-mute")).toBe(true);
@@ -577,8 +658,13 @@ test("插件管理：权限摘要、停用/启用、日志与卸载确认", asyn
     plugins: [fixturePlugin(), fixturePlugin({ id: "second.site", name: "第二站点", enabled: true })],
   });
   const app = await openApp(host);
-  await app.waitFor(`id:site-${SITE_ID}`);
+  await app.waitFor("id:browse-source");
+  await app.press("id:browse-source");
+  await app.waitFor("id:source-sheet");
+  expect(app.shows(`id:site-${SITE_ID}`)).toBe(true);
   expect(app.shows("id:site-second.site")).toBe(true);
+  await app.press("id:source-sheet-close");
+  await app.wait(60);
 
   await app.press("id:nav-plugins");
   await app.waitFor(`id:plugin-${SITE_ID}`);
@@ -614,20 +700,28 @@ test("插件管理：权限摘要、停用/启用、日志与卸载确认", asyn
   await app.wait(30);
   expect(app.shows(`id:plugin-permissions-${SITE_ID}`)).toBe(false);
 
-  // 停用：侧栏站点消失，活动站点回退到另一个站点
+  // 停用：活动站点回退到另一个站点，工具条摘要随之更新
   await app.press(`id:plugin-switch-${SITE_ID}`);
   await app.waitFor("text:已停用「示例站点」");
   expect(host.state.plugins.find((p) => p.id === SITE_ID)?.enabled).toBe(false);
   await app.wait(30);
-  expect(app.shows(`id:site-${SITE_ID}`)).toBe(false);
+  expect(joined(app, "id:browse-toolbar")).toContain("当前：第二站点 · 全部图集");
   card = joined(app, `id:plugin-${SITE_ID}`);
   expect(card).toContain("已停用");
 
-  // 启用：站点回到侧栏
+  // 启用：站点回到来源切换列表
   await app.press(`id:plugin-switch-${SITE_ID}`);
   await app.waitFor("text:已启用「示例站点」");
   expect(host.state.plugins.find((p) => p.id === SITE_ID)?.enabled).toBe(true);
+  await app.press("id:nav-browse");
+  await app.waitFor("id:browse-source");
+  await app.press("id:browse-source");
+  await app.waitFor("id:source-sheet");
   await app.waitFor(`id:site-${SITE_ID}`);
+  await app.press("id:source-sheet-close");
+  await app.wait(60);
+  await app.press("id:nav-plugins");
+  await app.waitFor(`id:plugin-${SITE_ID}`);
 
   // 查看日志
   await app.press(`id:plugin-logs-${SITE_ID}`);
@@ -662,7 +756,7 @@ test("插件管理：权限摘要、停用/启用、日志与卸载确认", asyn
   expect(host.state.uninstallCalls).toEqual([SITE_ID]);
   expect(host.state.plugins.map((p) => p.id)).toEqual(["second.site"]);
   await app.wait(30);
-  expect(app.shows(`id:site-${SITE_ID}`)).toBe(false);
+  expect(joined(app, "id:browse-toolbar")).not.toContain("示例站点");
   expect(app.shows(`id:plugin-${SITE_ID}`)).toBe(false);
   expect(app.shows("id:plugin-second.site")).toBe(true);
 });
@@ -1014,6 +1108,8 @@ test("移动端：底部浮动 Dock 导航与筛选弹层，系统返回键依�
   expect(app.shows("id:browse-page")).toBe(true);
 
   // 详情页隐藏 Dock；返回键退回浏览页
+  await app.scroll("id:browse-scroll", 340);
+  await app.wait(60);
   await app.press("id:post-p-001");
   await app.waitFor("id:detail-page");
   expect(app.shows("id:mobile-dock")).toBe(false);
@@ -1028,6 +1124,8 @@ test("移动端：灯箱底部缩放条与左右滑动切换，返回键关闭�
   const host = makeHost();
   const app = await openApp(host, PHONE);
   await app.waitFor("id:post-p-001");
+  await app.scroll("id:browse-scroll", 340);
+  await app.wait(60);
   await app.press("id:post-p-001");
   await app.waitFor("id:media-open-0");
   await app.press("id:media-open-0");
@@ -1214,11 +1312,20 @@ test("桌面窄窗：同样进入紧凑布局，但保留触控不相关的桌�
 // v0.4.0：Android 媒体路径、下载中心任务管理
 // ---------------------------------------------------------------------------
 
-test("Android 媒体地址与播放入口：本地绝对路径转 file:// URI，解码失败给出友好提示", () => {
-  expect(mediaFileUri("/data/user/0/app/cache/a b/视频 1.mp4", "android")).toBe(
+test("Android 媒体地址与播放入口：优先 FilesProvider content://，回退 file://，解码失败给出友好提示", () => {
+  const path = "/data/user/0/app/cache/a b/视频 1.mp4";
+  const content = mediaFileUri(path, "android", { androidAppId: "io.example.app" });
+  expect(content).toBe(`content://io.example.app.files/${encodeURIComponent(path)}`);
+  expect(mediaFileUri("cache/clip.mp4", "android", { androidAppId: "io.example.app" })).toBe(
+    `content://io.example.app.files/${encodeURIComponent("/cache/clip.mp4")}`,
+  );
+  expect(mediaFileUri(path, "android", { androidAppId: "io.example.app", androidScheme: "file" })).toBe(
     "file:///data/user/0/app/cache/a%20b/%E8%A7%86%E9%A2%91%201.mp4",
   );
-  expect(mediaFileUri("cache/clip.mp4", "android")).toBe("file:///cache/clip.mp4");
+  // 拿不到包名时退回旧的 file:// 方案
+  expect(mediaFileUri(path, "android")).toBe(
+    "file:///data/user/0/app/cache/a%20b/%E8%A7%86%E9%A2%91%201.mp4",
+  );
   expect(mediaFileUri("file:///already/encoded.mp4", "android")).toBe("file:///already/encoded.mp4");
   expect(mediaFileUri("content://media/external/video/1", "android")).toBe("content://media/external/video/1");
   // 桌面端保持宿主传入的路径不变（Windows 盘符不能被改写）
@@ -1227,6 +1334,15 @@ test("Android 媒体地址与播放入口：本地绝对路径转 file:// URI，
   const friendly = videoErrorText("media error -2147483648");
   expect(friendly).toContain("无法解码");
   expect(friendly).not.toContain("-2147483648");
+  // Android MediaPlayer 的 what (extra) 形式：按 extra 给出可操作说明，不透出原始错误码
+  const ioErr = videoErrorText("media error 1 (-1004)");
+  expect(ioErr).toContain("无法读取");
+  expect(ioErr).not.toContain("-1004");
+  expect(videoErrorText("media error 1 (-1007)")).toContain("损坏");
+  const unsupported = videoErrorText("media error 1 (-1010)");
+  expect(unsupported).toContain("无法解码");
+  expect(unsupported).not.toContain("-1010");
+  expect(videoErrorText("播放超时")).toContain("播放超时");
   expect(videoErrorText("其他错误")).toContain("其他错误");
 });
 
@@ -1367,6 +1483,9 @@ test("移动端：侧栏长标签组默认收起，展开后可收起且保留�
   host.state.categories[SITE_ID] = [...FIXTURE_CATEGORIES, ...extraTags];
   const app = await openApp(host, PHONE);
   await app.waitFor("id:post-p-001");
+  expect(app.shows(`id:cat-${SITE_ID}-tag-winter`)).toBe(false);
+  await app.press("id:browse-filter");
+  await app.waitFor("id:filter-sheet");
   await app.waitFor(`id:cat-${SITE_ID}-tag-winter`);
 
   // 手机端默认只展示前 5 个标签，其余收起
@@ -1379,11 +1498,16 @@ test("移动端：侧栏长标签组默认收起，展开后可收起且保留�
   await app.waitFor(`id:cat-${SITE_ID}-tag-extra-9`);
   expect(joined(app, `id:tags-toggle-${SITE_ID}`)).toContain("收起标签");
 
-  // 选中最末标签后列表刷新，标签区回到收起态；已选中的标签保持可见
+  // 选中最末标签后列表刷新，底部弹层自动收起
   await app.press(`id:cat-${SITE_ID}-tag-extra-9`);
   await app.waitFor("text:没有匹配的图集");
+  await app.wait(80);
+  expect(app.shows("id:filter-sheet")).toBe(false);
+
+  // 重新打开筛选：标签区回到收起态，已选中的末位标签仍保持可见
+  await app.press("id:browse-filter");
+  await app.waitFor("id:filter-sheet");
   await app.waitFor("text:展开其余 6 个");
-  // 已选中的标签即使排在预览范围之外也保持可见
   expect(app.shows(`id:cat-${SITE_ID}-tag-extra-9`)).toBe(true);
   expect(app.shows(`id:cat-${SITE_ID}-tag-extra-8`)).toBe(false);
 

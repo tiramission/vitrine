@@ -128,9 +128,13 @@ function MediaBlock(props: { pluginId: string; detail: PostDetail; item: MediaIt
     if (it.width && it.height) return `${it.width}×${it.height}`;
     return "图片";
   };
-  const contentW = () => screenWidth() - (isPhone() ? 32 : 40) - 2;
-  /** 窄屏里视频按 16:9 适应当前宽度；桌面固定 384 高。 */
-  const videoHeight = () => (isCompact() ? Math.min(384, Math.round((contentW() * 9) / 16)) : 384);
+  /** 媒体卡内部宽度：紧凑布局减页面边距，桌面按内容列 max-w-4xl（896）与 px-8 估算。 */
+  const contentW = () => {
+    if (isCompact()) return screenWidth() - (isPhone() ? 32 : 40) - 2;
+    return Math.max(260, Math.min(896, screenWidth()) - 64 - 2);
+  };
+  /** 视频按 16:9 展示（窄屏与桌面都跟随卡片宽度），避免宽卡片里出现大片黑边。 */
+  const videoHeight = () => Math.max(200, Math.min(480, Math.round((contentW() * 9) / 16)));
   /** 窄屏图片按原始比例展示（未返回尺寸时按 3:2），并限制在 200–420 高度内。 */
   const imageHeight = () => {
     if (!isCompact()) return 340;
