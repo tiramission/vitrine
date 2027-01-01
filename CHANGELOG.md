@@ -2,6 +2,12 @@
 
 本项目的所有重要变更都记录在此文件。格式参照 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [Unreleased]
+
+### 变更
+
+- **MSIX 自签名证书签名**：生成 Subject 为 `CN=Vitrine` 的自签名代码签名证书并配置到 `WINDOWS_CERT_PFX_BASE64` / `WINDOWS_CERT_PASSWORD` Secrets；Windows 发布流水线强制用该证书签名 `Vitrine.msix` 并校验签名主体，缺失证书时直接失败，不再产出未签名 MSIX。仓库与 Release 附带公开证书 `keys/vitrine-msix-sign.cer` / `Vitrine-msix-sign.cer`，新增 `scripts/install-msix-cert.ps1` 与 README/官网信任安装说明
+
 ## [v0.3.1] - 2027-01-01
 
 **发布体验修补**：修复加载动画静止与真机截图黑边，Release Notes 与更新清单只输出当前版本说明，并拆分、加速 CI。

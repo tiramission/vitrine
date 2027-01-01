@@ -613,10 +613,11 @@
                 下载安装包 <span style="font-weight:500;opacity:.75">.exe</span>
               </a>
               <a class="btn btn-outline" href="https://github.com/tiramission/vitrine/releases/latest/download/Vitrine.zip">便携版 .zip</a>
-              <a class="btn btn-outline" href="https://github.com/tiramission/vitrine/releases/latest/download/Vitrine.msix">MSIX 包</a>
+              <a class="btn btn-outline" href="https://github.com/tiramission/vitrine/releases/latest/download/Vitrine.msix">MSIX 包（自签名）</a>
+              <a class="btn btn-outline" href="https://github.com/tiramission/vitrine/releases/latest/download/Vitrine-msix-sign.cer">下载信任证书</a>
             </div>
             <div class="req">
-              <b>说明：</b>安装包与便携版目前未做商业代码签名；首次运行若出现 SmartScreen 提示，请选择「更多信息 → 仍要运行」。MSIX 适合 Microsoft Store 提交或已配置受信任证书的侧载环境，未签名 MSIX 不能直接在普通桌面安装。应用内更新包由 NSH 的更新私钥签名，下载时自动校验。
+              <b>说明：</b>安装包与便携版未做商业代码签名；首次运行若出现 SmartScreen 提示，请选择「更多信息 → 仍要运行」。MSIX 使用项目自签名证书（主体 <code>CN=Vitrine</code>）签名，首次安装前请先下载 <code>Vitrine-msix-sign.cer</code>，以管理员 PowerShell 运行 <code>scripts/install-msix-cert.ps1</code>（或把证书安装到「本地计算机 → 受信任人」），再双击 <code>Vitrine.msix</code> 安装。应用内更新包由 NSH 的更新私钥签名，下载时自动校验。
             </div>
           </article>
 
