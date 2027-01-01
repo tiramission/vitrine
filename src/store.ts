@@ -88,9 +88,19 @@ export function openDrawer() {
 export function closeDrawer() {
   drawerOpenSig.set(false);
 }
+/** 紧凑布局「筛选」底部弹层是否展开。 */
+const filterSheetOpenSig = signal(false);
+export const filterSheetOpen = () => filterSheetOpenSig();
+export function openFilterSheet() {
+  filterSheetOpenSig.set(true);
+}
+export function closeFilterSheet() {
+  filterSheetOpenSig.set(false);
+}
 export function navigate(next: Route) {
   if (next.name !== "detail") closeViewer();
   drawerOpenSig.set(false);
+  filterSheetOpenSig.set(false);
   routeSig.set(next);
 }
 
@@ -160,6 +170,19 @@ const searchDraftsSig = signal<Record<string, string>>({});
 const browseScrollResetSig = signal(0);
 /** 空画廊“安装插件…”按钮：跳转插件管理并请求打开文件选择器（递增序号）。 */
 const installRequestSig = signal(0);
+
+/** 最近打开过的图集（来自当前会话已加载列表，供浏览页「继续浏览」卡使用）。 */
+export interface RecentPost {
+  pluginId: string;
+  post: PostSummary;
+}
+const recentPostsSig = signal<RecentPost[]>([]);
+export const recentPosts = () => recentPostsSig();
+function rememberRecentPost(pluginId: string, postId: string) {
+  const sum = sessionsSig()[pluginId]?.items.find((p) => p.id === postId);
+  if (!sum) return;
+  recentPostsSig.update((list) => [{ pluginId, post: sum }, ...list.filter((r) => !(r.pluginId === pluginId && r.post.id === postId))].slice(0, 6));
+}
 
 export const installRequest = () => installRequestSig();
 export function requestInstallFlow() {
@@ -464,6 +487,8 @@ let detailToken = 0;
 export async function openPost(pluginId: string, postId: string, title?: string) {
   const token = ++detailToken;
   closeViewer();
+  filterSheetOpenSig.set(false);
+  rememberRecentPost(pluginId, postId);
   routeSig.set({ name: "detail", pluginId, postId });
   detailSig.set({ pluginId, postId, status: "loading", data: null, error: null, passwordRequired: false });
   try {

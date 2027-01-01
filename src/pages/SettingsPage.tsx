@@ -1,6 +1,6 @@
 // 设置页：下载、网络代理、外观主题、媒体缓存、数据与诊断、关于。
 import type { JSX } from "nsh";
-import { effect, Scroll, signal, Text, View } from "nsh";
+import { effect, Scroll, signal, Text, View, windowSize } from "nsh";
 import { FileDialog } from "nsh/desktop";
 import type { ShellInfo } from "nsh/updater";
 import { parseError } from "../api";
@@ -30,7 +30,7 @@ import { Select } from "../ui/Select";
 import { Segmented } from "../ui/Segmented";
 import { AppIcon, Icon, type IconName } from "../ui/Icon";
 import { toast } from "../ui/Toast";
-import { cx } from "../ui/tokens";
+import { cx, RADIUS } from "../ui/tokens";
 import { isCompact, isPhone, isTouch, pick, safeBottom } from "../ui/responsive";
 import { getShellInfo } from "../update";
 
@@ -58,13 +58,15 @@ function isValidProxyUrl(value: string): boolean {
 
 function Section(props: { icon: IconName; title: string; children?: JSX.Element }) {
   return (
-    <View class="gap-2.5">
-      <View class="flex-row items-center gap-2">
-        <Icon name={props.icon} size={isTouch() ? 17 : 15} tone="brass" />
-        <Text class={cx("font-semibold text-foreground", pick("text-[13px]", "text-[14px]"))}>{props.title}</Text>
+    <Surface class={isCompact() ? "p-4 gap-4" : "p-5 gap-4"}>
+      <View class="flex-row items-center gap-2.5">
+        <View class={cx("size-9 items-center justify-center bg-primary/12 shrink-0", RADIUS.control)}>
+          <Icon name={props.icon} size={isTouch() ? 18 : 17} tone="primary" />
+        </View>
+        <Text class="text-[17px] font-bold text-foreground tracking-tight">{props.title}</Text>
       </View>
-      <Surface class={isCompact() ? "p-4 gap-4" : "p-4 gap-4"}>{props.children}</Surface>
-    </View>
+      <View class="gap-4">{props.children}</View>
+    </Surface>
   );
 }
 
@@ -88,7 +90,7 @@ function Row(props: { title: string; description?: string; children?: JSX.Elemen
 
 function PathBox(props: { path: string }) {
   return (
-    <View class="flex-row items-center gap-2.5 px-3 py-2.5 rounded-(--radius) border border-border bg-muted/50">
+    <View class="flex-row items-center gap-2.5 px-3.5 py-2.5 rounded-2xl border border-border bg-muted/50">
       <Icon name="folder" size={isTouch() ? 16 : 14} tone="muted" />
       <Text class={cx("flex-1 text-foreground", pick("text-xs", "text-[13px]"))} style={{ numberOfLines: 2, lineHeight: isTouch() ? 20 : 18 }}>
         {props.path || "（尚未设置）"}
@@ -197,14 +199,18 @@ export function SettingsPage() {
 
   const concurrencyItems = [1, 2, 3, 4].map((n) => ({ value: String(n), title: `${n} 个` }));
 
+  const pageWidth = () => (isCompact() ? Math.max(260, windowSize().width - (isPhone() ? 32 : 40)) : Math.max(720, Math.min(1180, windowSize().width - 64)));
+  const colWidth = () => (isCompact() ? pageWidth() : Math.floor((pageWidth() - 20) / 2));
+
   return (
     <View class="absolute inset-0 z-20 flex flex-col bg-background" testID="settings-page">
       <PageTop title="设置" subtitle="更改会立即生效并保存到本地数据目录。" />
       <Scroll class="flex-1" contentClass="items-center" testID="settings-scroll">
         <View
-          class={isCompact() ? (isPhone() ? "w-full max-w-4xl px-3 pt-4 gap-5" : "w-full max-w-4xl px-4 pt-4 gap-5") : "w-full max-w-4xl px-7 py-6 gap-6"}
-          style={isCompact() ? { paddingBottom: 24 + safeBottom() } : undefined}
+          class={isCompact() ? "flex-col items-stretch gap-4" : "flex-row items-start gap-5"}
+          style={{ width: pageWidth(), paddingBottom: isCompact() ? 104 + safeBottom() : 40 }}
         >
+          <View class="gap-4" style={{ width: colWidth() }}>
           {/* 下载 */}
           <Section icon="download" title="下载">
             <View class="gap-2">
@@ -380,7 +386,9 @@ export function SettingsPage() {
               );
             }}
           </Section>
+          </View>
 
+          <View class="gap-4" style={{ width: colWidth() }}>
           {/* 数据与诊断 */}
           <Section icon="cpu" title="数据与诊断">
             <View class="gap-2">
@@ -441,7 +449,7 @@ export function SettingsPage() {
               <View class="flex-1 gap-1">
                 <View class="flex-row items-center gap-2 flex-wrap">
                   <Text class="text-[15px] font-semibold text-foreground">Vitrine</Text>
-                  <Badge tone="brass" label={`v${appVersionLabel()}`} />
+                  <Badge tone="primary" label={`v${appVersionLabel()}`} />
                   {() => {
                     const sh = shell();
                     if (!sh) return null;
@@ -468,6 +476,7 @@ export function SettingsPage() {
               <Button label="隐私说明" variant="ghost" size="sm" icon="shield-check" onPress={() => void openExternal(PRIVACY_URL)} testID="settings-privacy" />
             </View>
           </Section>
+          </View>
         </View>
       </Scroll>
     </View>

@@ -1,4 +1,4 @@
-// 对话框：包装 nsh/base Dialog，统一标题、说明与按钮区外观。
+// 对话框（Prism）：包装 nsh/base Dialog，统一大圆角弹层、粗体标题、说明与按钮区外观。
 // 紧凑布局（手机 / 窄窗）下对话框占满可用宽度，正文放进可滚动区域，底部按钮可换行。
 import type { JSX } from "nsh";
 import { Scroll, Text, View, windowSize } from "nsh";
@@ -31,16 +31,16 @@ export function Dialog(props: {
       animation="fade"
       class={cx(
         "m-auto max-w-full gap-4 border border-border bg-popover shadow-lg",
-        RADIUS.card,
-        compact() ? "p-4" : "p-5",
+        RADIUS.sheet,
+        compact() ? "p-5" : "p-6",
         compact() ? undefined : (props.widthClass ?? "w-[460px]"),
       )}
       style={compact() ? { width: compactWidth(), maxHeight: compactHeight() } : undefined}
     >
-      <View class="gap-1">
-        <Text role="header" class={cx("font-semibold text-popover-foreground", pick("text-base", "text-[18px]"))}>{props.title}</Text>
+      <View class="gap-1.5">
+        <Text role="header" class={cx("font-bold text-popover-foreground tracking-tight", pick("text-lg", "text-[21px]"))}>{props.title}</Text>
         <If when={props.description}>
-          <Text class={cx("text-muted-foreground", pick("text-xs", "text-[13px]"))} style={{ lineHeight: isTouch() ? 20 : 18 }}>{props.description ?? ""}</Text>
+          <Text class={cx("text-muted-foreground", pick("text-xs", "text-[13px]"))} style={{ lineHeight: isTouch() ? 20 : 19 }}>{props.description ?? ""}</Text>
         </If>
       </View>
       <If when={props.children}>

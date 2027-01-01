@@ -1,5 +1,6 @@
-// 插件管理：安装 / 更新（先检查 .wasm 并展示权限摘要）、启用 / 停用、卸载、日志查看。
-import { effect, Scroll, signal, Text, View, windowSize } from "nsh";
+// 来源（插件管理，Prism）：安装 / 更新（先检查 .wasm 并展示权限摘要）、启用 / 停用、卸载、日志查看。
+// 桌面为两列白色圆角卡片 + 蓝橙渐变「接入新来源」卡；紧凑布局为单列。
+import { effect, Scroll, signal, Text, token, View, windowSize } from "nsh";
 import { Picker } from "nsh";
 import { FileDialog } from "nsh/desktop";
 import { parseError } from "../api";
@@ -25,8 +26,9 @@ import { Badge, Banner, EmptyState, ErrorState, ProgressBar, Spinner, Surface } 
 import { Button } from "../ui/Button";
 import { Switch } from "../ui/Switch";
 import { Dialog, confirmAction } from "../ui/Dialog";
-import { Icon, type IconName } from "../ui/Icon";
+import { Icon } from "../ui/Icon";
 import { cx, FOCUS_RING, RADIUS } from "../ui/tokens";
+import { motionClass } from "../ui/motion";
 import { toast } from "../ui/Toast";
 import { isCompact, isPhone, isTouch, pick, safeBottom } from "../ui/responsive";
 
@@ -37,16 +39,26 @@ const MAX_PLUGIN_BYTES = 32 * 1024 * 1024;
 
 let handledInstallRequest = 0;
 
+function contentWidth(): number {
+  if (isCompact()) return Math.max(260, windowSize().width - (isPhone() ? 32 : 40));
+  return Math.max(560, Math.min(1180, windowSize().width - 64));
+}
+
+function cardWidth(): number {
+  if (isCompact()) return contentWidth();
+  return Math.floor((contentWidth() - 16) / 2);
+}
+
 /** 安装进行中的真实状态反馈：宿主校验并写入时展示转圈与不确定进度条，不额外等待。 */
 function InstallProgressPanel(props: { name: string; version: string }) {
   return (
     <View class="gap-4 py-2" testID="install-progress">
       <View class="items-center gap-3 py-2">
-        <View class="size-14 items-center justify-center rounded-full bg-brass/15">
-          <Spinner size={26} tone="brass" />
+        <View class="size-16 items-center justify-center rounded-full bg-primary/12">
+          <Spinner size={28} tone="primary" />
         </View>
         <View class="items-center gap-1">
-          <Text class="text-sm font-semibold text-foreground" testID="install-progress-label">
+          <Text class="text-base font-bold text-foreground" testID="install-progress-label">
             正在安装插件…
           </Text>
           <Text class="text-[11px] text-muted-foreground">{`${props.name} v${props.version}`}</Text>
@@ -83,7 +95,7 @@ function PermissionChips(props: { features: PluginMeta["features"] }) {
     <View class="flex-row items-center gap-1.5 flex-wrap">
       <If when={labels.length > 0}>
         <Each of={labels} key={(label) => label}>
-          {(label) => <Badge tone="brass" icon="check" label={label()} />}
+          {(label) => <Badge tone="primary" icon="check" label={label()} />}
         </Each>
       </If>
       <If when={labels.length === 0}>
@@ -99,24 +111,24 @@ function PermissionDetails(props: {
   mediaReferer?: string | null;
   tickIntervalMs?: number | null;
 }) {
-  const lineHeight = isTouch() ? 20 : 18;
+  const lineHeight = isTouch() ? 20 : 19;
   return (
     <View class="gap-3">
       <View class="gap-1">
-        <Text class="text-[11px] font-medium text-muted-foreground">{`数据请求域名（${props.fetchHosts.length}）`}</Text>
+        <Text class="text-[11px] font-bold text-muted-foreground">{`数据请求域名（${props.fetchHosts.length}）`}</Text>
         <Text class={cx("text-foreground", pick("text-xs", "text-[13px]"))} style={{ lineHeight }}>
           {props.fetchHosts.length > 0 ? props.fetchHosts.join("、") : "不请求网络（仅使用内置或本地数据）"}
         </Text>
       </View>
       <View class="gap-1">
-        <Text class="text-[11px] font-medium text-muted-foreground">{`媒体域名（${props.mediaHosts.length}）`}</Text>
+        <Text class="text-[11px] font-bold text-muted-foreground">{`媒体域名（${props.mediaHosts.length}）`}</Text>
         <Text class={cx("text-foreground", pick("text-xs", "text-[13px]"))} style={{ lineHeight }}>
           {props.mediaHosts.length > 0 ? props.mediaHosts.join("、") : "不加载外部媒体"}
         </Text>
       </View>
       <If when={props.mediaReferer}>
         <View class="gap-1">
-          <Text class="text-[11px] font-medium text-muted-foreground">媒体 Referer</Text>
+          <Text class="text-[11px] font-bold text-muted-foreground">媒体 Referer</Text>
           <Text class={cx("text-foreground", pick("text-xs", "text-[13px]"))} style={{ lineHeight }}>
             {props.mediaReferer ?? ""}
           </Text>
@@ -124,13 +136,13 @@ function PermissionDetails(props: {
       </If>
       <View class="flex-row items-center justify-between gap-3">
         <Text class={cx("text-muted-foreground", pick("text-xs", "text-[13px]"))}>定时刷新</Text>
-        <Text class={cx("text-foreground", pick("text-xs", "text-[13px]"))}>
+        <Text class={cx("font-medium text-foreground", pick("text-xs", "text-[13px]"))}>
           {props.tickIntervalMs ? `每 ${Math.round((props.tickIntervalMs ?? 0) / 1000)} 秒` : "不启用"}
         </Text>
       </View>
       <View class="flex-row items-center justify-between gap-3">
         <Text class={cx("text-muted-foreground", pick("text-xs", "text-[13px]"))}>本地存储配额</Text>
-        <Text class={cx("text-foreground", pick("text-xs", "text-[13px]"))}>{`${STORAGE_QUOTA}（每插件）`}</Text>
+        <Text class={cx("font-medium text-foreground", pick("text-xs", "text-[13px]"))}>{`${STORAGE_QUOTA}（每插件）`}</Text>
       </View>
     </View>
   );
@@ -146,7 +158,7 @@ function Permissions(props: {
   return (
     <View class="gap-3">
       <View class="gap-1.5">
-        <Text class="text-[11px] font-medium text-muted-foreground">已请求功能</Text>
+        <Text class="text-[11px] font-bold text-muted-foreground">已请求功能</Text>
         <PermissionChips features={props.features} />
       </View>
       <PermissionDetails
@@ -165,6 +177,47 @@ function permissionSummary(meta: PluginMeta): string {
   return `${data} · ${media} · 存储 ${STORAGE_QUOTA}`;
 }
 
+/** 蓝橙渐变的「接入新来源」卡：点击选择 .wasm 插件文件。 */
+function AddSourceCard(props: { busy: boolean; onPress: () => void }) {
+  return (
+    <View
+      class={cx("relative overflow-hidden p-5 justify-between min-h-52", FOCUS_RING, motionClass("fast", "transform"), "active:scale-[0.995]")}
+      style={{
+        width: cardWidth(),
+        borderRadius: 24,
+        backgroundImage: `linear-gradient(120deg, ${token("primary")} 0%, ${token("primary")} 46%, ${token("highlight")} 100%)`,
+      }}
+      role="button"
+      focusable
+      accessibilityLabel="接入新来源：选择 .wasm 插件文件"
+      testID="add-source-card"
+      onPress={props.onPress}
+    >
+      <View class="absolute -top-8 -right-8 size-32 rounded-full bg-plate/10" />
+      <View class="absolute top-16 right-12 size-10 rounded-full bg-plate/20" />
+      <View class="gap-3 pr-12">
+        <View class="self-start flex-row items-center gap-1.5 h-8 px-3 rounded-full bg-plate/90">
+          <Icon name="plus" size={13} tone="plateFg" />
+          <Text class="text-xs font-bold text-plate-foreground">接入新来源</Text>
+        </View>
+        <Text class="text-[24px] font-bold text-on-media tracking-tight" style={{ lineHeight: 30 }}>
+          添加一个站点插件
+        </Text>
+        <Text class="text-sm text-on-media/90" style={{ lineHeight: 21 }}>
+          选择 .wasm 文件，确认权限摘要后安装。插件只能访问清单声明的域名。
+        </Text>
+      </View>
+      <View class="flex-row items-center justify-between gap-3 pt-4">
+        <View class="flex-row items-center gap-2 h-10 px-4 rounded-full bg-plate">
+          {() => (props.busy ? <Spinner size={16} tone="plateFg" /> : <Icon name="package" size={16} tone="plateFg" />)}
+          <Text class="text-sm font-bold text-plate-foreground">{props.busy ? "正在检查插件…" : "选择 .wasm 文件"}</Text>
+        </View>
+        <Icon name="arrow-right" size={20} tone="onMedia" />
+      </View>
+    </View>
+  );
+}
+
 function PluginCard(props: {
   meta: PluginMeta;
   busy: boolean;
@@ -175,17 +228,17 @@ function PluginCard(props: {
   const m = () => props.meta;
   const detailsOpen = signal(false);
   return (
-    <Surface class="p-4 gap-3" testID={`plugin-${m().id}`}>
+    <Surface class="p-5 gap-3.5" style={{ width: cardWidth() }} testID={`plugin-${m().id}`}>
       <View class="flex-row items-start gap-3">
-        <View class={cx("items-center justify-center bg-muted shrink-0", isTouch() ? "size-11" : "size-10", RADIUS.control)}>
-          <Icon name="puzzle" size={isTouch() ? 21 : 19} tone="brass" />
+        <View class={cx("items-center justify-center bg-primary/12 shrink-0", isTouch() ? "size-12" : "size-12", RADIUS.control)}>
+          <Icon name="puzzle" size={isTouch() ? 22 : 21} tone="primary" />
         </View>
         <View class="flex-1 gap-1">
           <View class="flex-row items-center gap-2 flex-wrap">
-            <Text class={cx("font-semibold text-foreground", pick("text-[15px]", "text-[16px]"))} style={{ numberOfLines: 1 }}>
+            <Text class={cx("font-bold text-foreground tracking-tight", pick("text-[17px]", "text-[19px]"))} style={{ numberOfLines: 1 }}>
               {m().name}
             </Text>
-            <Badge tone="neutral" label={`v${m().version}`} />
+            <Badge tone="primary" label={`v${m().version}`} />
           </View>
           <Text class={cx("text-muted-foreground", pick("text-[11px]", "text-xs"))} style={{ numberOfLines: 1 }}>
             {m().id}
@@ -200,26 +253,27 @@ function PluginCard(props: {
             onChange={(v) => props.onToggle(v)}
             testID={`plugin-switch-${m().id}`}
           />
-          <Text class={cx("text-[11px] font-medium", m().enabled ? "text-success" : "text-muted-foreground")}>
+          <Text class={cx("text-[11px] font-bold", m().enabled ? "text-success" : "text-muted-foreground")}>
             {() => (m().enabled ? "已启用" : "已停用")}
           </Text>
         </View>
       </View>
 
       <If when={!!m().description}>
-        <Text class={cx("text-muted-foreground", pick("text-[13px]", "text-sm"))} style={{ lineHeight: isTouch() ? 22 : 20 }}>
+        <Text class={cx("text-muted-foreground", pick("text-[13px]", "text-sm"))} style={{ lineHeight: isTouch() ? 22 : 21 }}>
           {m().description}
         </Text>
       </If>
 
-      <View class="gap-1">
+      <View class="gap-1.5">
         <PermissionChips features={m().features} />
         <View
           class={cx(
-            "flex-row items-center justify-between gap-2 rounded-(--radius) px-1 -mx-1",
-            pick("h-8", "h-11"),
+            "flex-row items-center justify-between gap-2 rounded-2xl px-3 -mx-1 bg-muted/60",
+            pick("h-10", "h-11"),
             FOCUS_RING,
-            "hover:bg-muted/50 active:bg-muted",
+            motionClass("instant", "colors"),
+            "hover:bg-secondary active:bg-secondary",
           )}
           role="button"
           focusable
@@ -231,16 +285,16 @@ function PluginCard(props: {
           <Text class="flex-1 text-xs text-muted-foreground" style={{ numberOfLines: 1 }}>
             {permissionSummary(m())}
           </Text>
-          <View class="flex-row items-center gap-1 shrink-0">
-            <Text class={cx("text-xs font-medium", detailsOpen() ? "text-foreground" : "text-brass")}>
+          <View class="flex-row items-center gap-1 shrink-0 pr-2">
+            <Text class="text-xs font-bold text-foreground">
               {detailsOpen() ? "收起权限" : "权限详情"}
             </Text>
-            <Icon name={detailsOpen() ? "chevron-up" : "chevron-down"} size={14} tone={detailsOpen() ? "muted" : "brass"} />
+            <Icon name={detailsOpen() ? "chevron-up" : "chevron-down"} size={14} tone="primary" />
           </View>
         </View>
         <If when={detailsOpen()}>
           <View
-            class="gap-2 px-3 py-3 rounded-(--radius) bg-muted/40 border border-border"
+            class="gap-2 px-4 py-3.5 rounded-2xl bg-muted/60 border border-border/70"
             testID={`plugin-permissions-${m().id}`}
           >
             <PermissionDetails
@@ -253,7 +307,7 @@ function PluginCard(props: {
         </If>
       </View>
 
-      <View class={isCompact() ? "gap-2.5 pt-2 border-t border-border" : "flex-row items-center justify-between gap-2 pt-2 border-t border-border"}>
+      <View class={isCompact() ? "gap-2.5 pt-3 border-t border-border/70" : "flex-row items-center justify-between gap-2 pt-3 border-t border-border/70"}>
         <Text class={cx("flex-1 text-muted-foreground", pick("text-[11px]", "text-xs"))} style={{ numberOfLines: 1 }}>
           {`安装于 ${formatTimestamp(m().installedAtMs)} · ${formatBytes(m().sizeBytes)} · sha256 ${m().sha256.slice(0, 12)}…`}
         </Text>
@@ -446,7 +500,7 @@ export function PluginsPage() {
     void refreshPlugins();
   });
 
-  // 来自空画廊的“安装插件…”：打开文件选择器。先让出微任务，避免在 effect 运行期内同步写信号。
+  // 来自空画廊 / 顶栏的“安装插件”：打开文件选择器。先让出微任务，避免在 effect 运行期内同步写信号。
   effect(() => {
     const req = installRequest();
     if (req > handledInstallRequest) {
@@ -457,7 +511,7 @@ export function PluginsPage() {
 
   return (
     <View class="absolute inset-0 z-20 flex flex-col bg-background" testID="plugins-page">
-      <PageTop title="插件管理" subtitle="用 .wasm 插件添加画廊来源">
+      <PageTop title="来源" subtitle="用 .wasm 插件添加画廊来源">
         <If when={isPhone()}>
           <Button
             label="安装"
@@ -482,39 +536,47 @@ export function PluginsPage() {
 
       <Scroll class="flex-1" contentClass="items-center" testID="plugins-scroll">
         <View
-          class={isCompact() ? (isPhone() ? "w-full max-w-4xl px-3 pt-4 gap-4" : "w-full max-w-4xl px-4 pt-4 gap-4") : "w-full max-w-4xl px-7 py-6 gap-4"}
-          style={isCompact() ? { paddingBottom: 24 + safeBottom() } : undefined}
+          class="w-full items-center"
+          style={{
+            paddingLeft: isCompact() ? (isPhone() ? 16 : 20) : 32,
+            paddingRight: isCompact() ? (isPhone() ? 16 : 20) : 32,
+            paddingTop: isCompact() ? 4 : 2,
+            paddingBottom: isCompact() ? 104 + safeBottom() : 40,
+          }}
         >
           {() => {
             const list = installedPlugins();
             if (list.length === 0) {
               return (
-                <EmptyState
-                  icon="puzzle"
-                  title="还没有安装插件"
-                  description="点击「安装插件…」选择一个 .wasm 插件文件。安装前会先检查组件并展示它申请的域名与功能权限。"
-                >
-                  <Button label="安装插件…" icon="package" onPress={() => void pickPluginFile()} loading={inspectBusy()} />
-                  <Button label="查看插件规范" variant="outline" icon="file-text" onPress={() => void openExternal(SPEC_URL)} />
-                </EmptyState>
+                <View class="w-full max-w-[720px] pt-2">
+                  <EmptyState
+                    icon="puzzle"
+                    title="还没有安装插件"
+                    description="点击「安装插件…」选择一个 .wasm 插件文件。安装前会先检查组件并展示它申请的域名与功能权限。"
+                  >
+                    <Button label="安装插件…" icon="package" onPress={() => void pickPluginFile()} loading={inspectBusy()} />
+                    <Button label="查看插件规范" variant="outline" icon="file-text" onPress={() => void openExternal(SPEC_URL)} />
+                  </EmptyState>
+                </View>
               );
             }
             return (
-              <View class="gap-3">
-                <Each of={list} key={(p) => p.id}>
-                  {(p) => (
-                    <PluginCard
-                      meta={p()}
-                      busy={busyPluginId() === p().id}
-                      onToggle={(v) => void onToggle(p(), v)}
-                      onLogs={() => void openLogs(p())}
-                      onUninstall={() => void askUninstall(p())}
-                    />
-                  )}
-                </Each>
-                <View class="flex-row justify-center pt-2">
-                  <Button label="查看插件规范" variant="ghost" size="sm" icon="file-text" onPress={() => void openExternal(SPEC_URL)} />
+              <View class="w-full items-center gap-4" style={{ maxWidth: 1180 }}>
+                <View class="w-full flex-row flex-wrap gap-4 items-stretch">
+                  <Each of={list} key={(p) => p.id}>
+                    {(p) => (
+                      <PluginCard
+                        meta={p()}
+                        busy={busyPluginId() === p().id}
+                        onToggle={(v) => void onToggle(p(), v)}
+                        onLogs={() => void openLogs(p())}
+                        onUninstall={() => void askUninstall(p())}
+                      />
+                    )}
+                  </Each>
+                  <AddSourceCard busy={inspectBusy()} onPress={() => void pickPluginFile()} />
                 </View>
+                <Button label="查看插件规范" variant="ghost" size="sm" icon="file-text" onPress={() => void openExternal(SPEC_URL)} />
               </View>
             );
           }}
@@ -570,18 +632,18 @@ export function PluginsPage() {
             return <InstallProgressPanel name={pv.name} version={pv.version} />;
           }
           return (
-            <View class="gap-3">
-              <View class="gap-1.5 px-3 py-2.5 rounded-(--radius) bg-muted/50 border border-border">
+            <View class="gap-3.5">
+              <View class="gap-1.5 px-4 py-3.5 rounded-2xl bg-muted/60 border border-border/70">
                 <View class="flex-row items-center gap-2 flex-wrap">
-                  <Text class={cx("font-semibold text-foreground", pick("text-sm", "text-[15px]"))}>{pv.name}</Text>
-                  <Badge tone="brass" label={`v${pv.version}`} />
+                  <Text class={cx("font-bold text-foreground", pick("text-[15px]", "text-[17px]"))}>{pv.name}</Text>
+                  <Badge tone="primary" label={`v${pv.version}`} />
                   <Badge tone="neutral" label={`插件 API v${pv.apiVersion}`} />
                 </View>
                 <Text class={cx("text-muted-foreground", pick("text-[11px]", "text-xs"))}>
                   {[pv.id, pv.author ? `作者 ${pv.author}` : null, `文件 ${baseName(pv.path)}`, formatBytes(pv.sizeBytes)].filter(Boolean).join(" · ")}
                 </Text>
                 <If when={!!pv.description}>
-                  <Text class={cx("text-foreground", pick("text-xs", "text-[13px]"))} style={{ lineHeight: isTouch() ? 20 : 18 }}>{pv.description}</Text>
+                  <Text class={cx("text-foreground", pick("text-xs", "text-[13px]"))} style={{ lineHeight: isTouch() ? 20 : 19 }}>{pv.description}</Text>
                 </If>
               </View>
 
@@ -598,10 +660,10 @@ export function PluginsPage() {
 
               <If when={pv.changes.length > 0}>
                 <View class="gap-1">
-                  <Text class="text-xs font-medium text-foreground">版本变化</Text>
+                  <Text class="text-xs font-bold text-foreground">版本变化</Text>
                   <Each of={pv.changes} key={(c, i) => `${i}-${c}`}>
                     {(c) => (
-                      <Text class="text-xs text-muted-foreground" style={{ lineHeight: 18 }}>
+                      <Text class="text-xs text-muted-foreground" style={{ lineHeight: 19 }}>
                         · {c()}
                       </Text>
                     )}
@@ -610,8 +672,8 @@ export function PluginsPage() {
               </If>
 
               <View class="gap-2">
-                <Text class="text-xs font-medium text-foreground">权限与限制</Text>
-                <View class="gap-2 px-3 py-2.5 rounded-(--radius) bg-muted/50 border border-border">
+                <Text class="text-xs font-bold text-foreground">权限与限制</Text>
+                <View class="gap-2 px-4 py-3.5 rounded-2xl bg-muted/60 border border-border/70">
                   <Permissions
                     features={pv.features}
                     fetchHosts={pv.fetchHosts}
@@ -685,7 +747,7 @@ export function PluginsPage() {
           if (logsBusy()) {
             return (
               <View class="items-center justify-center gap-2 py-8">
-                <Spinner size={18} />
+                <Spinner size={18} tone="primary" />
                 <Text class="text-xs text-muted-foreground">正在读取日志…</Text>
               </View>
             );
@@ -704,14 +766,14 @@ export function PluginsPage() {
           return (
             <Scroll
               style={{ maxHeight: isCompact() ? Math.max(200, Math.round(windowSize().height * 0.42)) : 360 }}
-              class="rounded-(--radius) border border-border bg-muted/40"
+              class="rounded-2xl border border-border/70 bg-muted/50"
               testID="logs-scroll"
             >
-              <View class="p-2.5 gap-1.5">
+              <View class="p-3 gap-2">
                 <Each of={logEntries()} key={(e, i) => `${i}-${e.tsMs}`}>
                   {(entry) => (
                     <View class="flex-row items-start gap-2">
-                      <Text class="text-[11px] text-muted-foreground w-16 shrink-0" style={{ fontVariant: ["tabular-nums"] }}>
+                      <Text class="text-[11px] font-medium text-muted-foreground w-16 shrink-0" style={{ fontVariant: ["tabular-nums"] }}>
                         {formatClock(entry().tsMs)}
                       </Text>
                       <Badge tone={levelTone(entry().level)} label={entry().level.toUpperCase()} />

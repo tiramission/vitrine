@@ -1,12 +1,13 @@
-// Vitrine 应用入口：侧栏 + 主区（浏览页常驻底层，详情/下载/插件/设置/组件总览为覆盖层），
-// 全局灯箱查看器、解锁密码对话框与 toast 宿主挂在根容器下。
-// 紧凑布局（手机 / 窄窗）下侧栏收进左侧抽屉，由各页顶栏的菜单按钮打开。
-import { createMotion, effect, mount, Text, View } from "nsh";
+// Vitrine 应用入口（方案 C · 棱镜 Prism）：
+// 桌面端：自绘标题栏 + 顶部导航（品牌 / 胶囊 Tab / 搜索胶囊 / 安装按钮），主区由各页面组成；
+// 紧凑布局：无侧栏，底部白色浮动胶囊 Dock（浏览 / 来源 / 筛选 / 下载 / 设置）。
+// 浏览页常驻底层，详情 / 下载 / 插件 / 设置 / 组件总览为覆盖层；灯箱、解锁框、toast 挂在根容器下。
+import { effect, mount, Text, View } from "nsh";
 import { BackHandler } from "nsh/mobile";
 import { ToastHost } from "./src/ui/Toast";
 import { ErrorState, Spinner } from "./src/ui/Feedback";
 import { AppTitleBar } from "./src/components/AppTitleBar";
-import { Sidebar } from "./src/pages/Sidebar";
+import { MobileDock, TopNav } from "./src/components/AppNav";
 import { BrowsePage } from "./src/pages/BrowsePage";
 import { DetailPage } from "./src/pages/DetailPage";
 import { DownloadsPage } from "./src/pages/DownloadsPage";
@@ -19,10 +20,10 @@ import {
   bootError,
   booting,
   closeDetail,
-  closeDrawer,
+  closeFilterSheet,
   closeUnlock,
   closeViewer,
-  drawerOpen,
+  filterSheetOpen,
   initApp,
   navigate,
   route,
@@ -30,48 +31,7 @@ import {
   viewerState,
 } from "./src/store";
 import { errorText } from "./src/format";
-import { isCompact, isDesktop, safeInsets, screenWidth } from "./src/ui/responsive";
-
-/** 紧凑布局抽屉宽度：窄屏占 84%，上限 300。 */
-function drawerWidth(): number {
-  return Math.min(300, Math.round(screenWidth() * 0.84));
-}
-
-/** 紧凑布局的侧栏抽屉：半透明遮罩淡入 + 侧栏从左滑出，点击遮罩收起。 */
-function SidebarDrawer() {
-  const scrim = createMotion({ enter: "fadeIn", duration: 180 });
-  const panel = createMotion({
-    enter: {
-      duration: 260,
-      easing: "easeOut",
-      keyframes: { translateX: [-(drawerWidth() + 24), 0] },
-    },
-  });
-  const ins = safeInsets();
-  return (
-    <View class="absolute inset-0 z-30 flex-row" testID="sidebar-drawer">
-      <View
-        class="h-full bg-background shadow-lg"
-        style={{
-          width: drawerWidth(),
-          paddingLeft: Math.max(0, ins.left),
-          paddingRight: Math.max(0, ins.right),
-          ...panel.style,
-        }}
-        testID="drawer-panel"
-      >
-        <Sidebar drawer />
-      </View>
-      <View
-        class="flex-1 bg-scrim/60"
-        style={scrim.style}
-        onPress={closeDrawer}
-        accessibilityLabel="关闭侧栏"
-        testID="drawer-scrim"
-      />
-    </View>
-  );
-}
+import { isCompact, isDesktop } from "./src/ui/responsive";
 
 function App() {
   // 启动：读取设置并应用主题、加载站点与插件、启动下载轮询。
@@ -79,7 +39,7 @@ function App() {
     void initApp();
   });
 
-  // Android 系统返回键：先收覆盖层（灯箱、解锁框、抽屉），再退页面，最后交还系统退出应用。
+  // Android 系统返回键：先收覆盖层（灯箱、解锁框、筛选弹层），再退页面，最后交还系统退出应用。
   if (!isDesktop()) {
     BackHandler.on("press", () => {
       if (viewerState() !== null) {
@@ -90,8 +50,8 @@ function App() {
         closeUnlock();
         return true;
       }
-      if (drawerOpen()) {
-        closeDrawer();
+      if (filterSheetOpen()) {
+        closeFilterSheet();
         return true;
       }
       const r = route();
@@ -117,15 +77,17 @@ function App() {
       <If when={isDesktop()}>
         <AppTitleBar />
       </If>
-      <View class="flex-1 w-full flex-row relative overflow-hidden" testID="app-body">
-        <If when={!isCompact()}>
-          <Sidebar />
-        </If>
+      <If when={!isCompact()}>
+        <TopNav />
+      </If>
+      <View class="flex-1 w-full relative overflow-hidden" testID="app-body">
         <View class="flex-1 h-full relative flex-col overflow-hidden" testID="main-area">
           <If when={booting()}>
-            <View class="flex-1 items-center justify-center gap-3">
-              <Spinner size={26} tone="brass" />
-              <Text class="text-sm text-muted-foreground">正在准备画廊…</Text>
+            <View class="flex-1 items-center justify-center gap-3.5">
+              <View class="size-16 items-center justify-center rounded-3xl bg-primary/12">
+                <Spinner size={28} tone="primary" />
+              </View>
+              <Text class="text-sm font-medium text-muted-foreground">正在准备画廊…</Text>
             </View>
           </If>
           <If when={!booting() && bootError() !== null}>
@@ -149,16 +111,16 @@ function App() {
               return null;
             }}
           </If>
-          <If when={isCompact() && drawerOpen()}>
-            <SidebarDrawer />
-          </If>
         </View>
-        <If when={viewerState() !== null}>
-          <ViewerOverlay />
-        </If>
-        <UnlockDialog />
-        <ToastHost />
       </View>
+      <If when={isCompact() && route().name !== "detail" && viewerState() === null && !filterSheetOpen()}>
+        <MobileDock />
+      </If>
+      <If when={viewerState() !== null}>
+        <ViewerOverlay />
+      </If>
+      <UnlockDialog />
+      <ToastHost />
     </View>
   );
 }

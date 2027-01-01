@@ -242,6 +242,27 @@ test("浏览：分类树、游标分页去重、搜索与清除筛选", async ()
   expect(app.value("id:browse-search")).toBe("");
 });
 
+test("棱镜浏览：Bento 首屏统计、焦点图集与继续浏览", async () => {
+  const host = makeHost();
+  const app = await openApp(host);
+  await app.waitFor("id:feature-post-p-001");
+  expect(app.shows("id:top-nav")).toBe(true);
+  expect(joined(app, "id:stat-total")).toContain("馆藏总数");
+  expect(joined(app, "id:stat-total")).toContain("18");
+  expect(joined(app, "id:stat-categories")).toContain("分类标签");
+  expect(joined(app, "id:stat-categories")).toContain("个分类");
+  expect(joined(app, "id:feature-post-p-001")).toContain("城市夜景");
+  expect(app.shows("id:recent-post-p-001")).toBe(false);
+
+  // 焦点图集直接进入详情；返回后“继续浏览”卡保留最近打开图集
+  await app.press("id:feature-post-p-001");
+  await app.waitFor("id:detail-page");
+  expect(joined(app, "id:detail-page")).toContain("城市夜景");
+  await app.press("id:detail-back");
+  await app.waitFor("id:recent-post-p-001");
+  expect(joined(app, "id:recent-post-p-001")).toContain("城市夜景");
+});
+
 test("浏览：限流错误展示等待建议，重试恢复", async () => {
   const host = makeHost();
   const app = await openApp(host);
@@ -945,64 +966,62 @@ const PHONE: Partial<OpenOptions> = {
 
 const WASM_BYTES = new Uint8Array([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]);
 
-test("移动端：侧栏收进抽屉，系统返回键依次关抽屉、退页面", async () => {
+test("移动端：底部浮动 Dock 导航与筛选弹层，系统返回键依次收起并退页面", async () => {
   const host = makeHost();
   const app = await openApp(host, PHONE);
   await app.waitFor("id:browse-page");
   await app.waitFor("id:post-p-001");
 
-  // 侧栏不常驻，顶栏出现菜单按钮，并让出顶部安全区（32 + 12 内边距 = 44）
+  // 旧侧栏与抽屉已移除：紧凑布局显示品牌头 + 搜索胶囊 + 白色浮动 Dock，并让出顶部安全区（32 + 12 内边距 = 44）
   expect(app.shows("id:sidebar")).toBe(false);
+  expect(app.shows("id:menu-button")).toBe(false);
   expect(app.shows("id:app-title-bar")).toBe(false);
-  expect(app.shows("id:menu-button")).toBe(true);
-  const menu = app.layout("id:menu-button");
-  expect(menu).toBeTruthy();
-  expect(menu!.y).toBeGreaterThanOrEqual(44);
+  expect(app.shows("id:mobile-dock")).toBe(true);
+  expect(app.shows("id:browse-search")).toBe(true);
+  const search = app.layout("id:browse-search");
+  expect(search).toBeTruthy();
+  expect(search!.y).toBeGreaterThanOrEqual(44);
+  const dock = app.layout("id:mobile-dock");
+  expect(dock).toBeTruthy();
+  expect(dock!.y).toBeGreaterThan(700);
 
-  // 打开抽屉：面板宽 84% 且不超过 300
-  await app.press("id:menu-button");
-  await app.waitFor("id:sidebar-drawer");
-  expect(app.shows("id:sidebar")).toBe(true);
-  const panel = app.layout("id:drawer-panel");
-  expect(panel).toBeTruthy();
-  expect(panel!.x).toBe(0);
-  expect(panel!.width).toBeLessThanOrEqual(300);
-  expect(panel!.width).toBeGreaterThan(240);
-
-  // 点遮罩收起
-  await app.press("id:drawer-scrim");
+  // 点「筛选」打开底部圆角弹层，再点关闭按钮收起
+  await app.press("id:browse-filter");
+  await app.waitFor("id:filter-sheet");
+  expect(joined(app, "id:filter-sheet")).toContain("筛选");
+  // 弹层打开时收起 Dock，避免遮挡底部弹层
+  expect(app.shows("id:mobile-dock")).toBe(false);
+  await app.press("id:filter-sheet-close");
   await app.wait(80);
-  expect(app.shows("id:sidebar-drawer")).toBe(false);
+  expect(app.shows("id:filter-sheet")).toBe(false);
+  expect(app.shows("id:mobile-dock")).toBe(true);
 
-  // 进设置：抽屉自动收起
-  await app.press("id:menu-button");
-  await app.waitFor("id:sidebar-drawer");
-  await app.press("id:nav-settings");
-  await app.waitFor("id:settings-page");
-  await app.wait(80);
-  expect(app.shows("id:sidebar-drawer")).toBe(false);
-
-  // 系统返回键：先关抽屉，仍留在设置页
-  await app.press("id:page-menu-button");
-  await app.waitFor("id:sidebar-drawer");
+  // 系统返回键：先关筛选弹层，仍留在浏览页
+  await app.press("id:browse-filter");
+  await app.waitFor("id:filter-sheet");
   await app.back();
   await app.wait(80);
-  expect(app.shows("id:sidebar-drawer")).toBe(false);
-  expect(app.shows("id:settings-page")).toBe(true);
+  expect(app.shows("id:filter-sheet")).toBe(false);
+  expect(app.shows("id:browse-page")).toBe(true);
 
-  // 系统返回键：设置页退回浏览页
+  // Dock 进设置；系统返回键退回浏览页
+  await app.press("id:nav-settings");
+  await app.waitFor("id:settings-page");
+  expect(app.shows("id:mobile-dock")).toBe(true);
   await app.back();
   await app.wait(80);
   expect(app.shows("id:settings-page")).toBe(false);
   expect(app.shows("id:browse-page")).toBe(true);
 
-  // 系统返回键：详情页退回浏览页
+  // 详情页隐藏 Dock；返回键退回浏览页
   await app.press("id:post-p-001");
   await app.waitFor("id:detail-page");
+  expect(app.shows("id:mobile-dock")).toBe(false);
   await app.back();
   await app.wait(80);
   expect(app.shows("id:detail-page")).toBe(false);
   expect(app.shows("id:browse-page")).toBe(true);
+  expect(app.shows("id:mobile-dock")).toBe(true);
 });
 
 test("移动端：灯箱底部缩放条与左右滑动切换，返回键关闭灯箱", async () => {
@@ -1119,9 +1138,6 @@ test("移动端：设置页用复制路径替代打开文件夹，下载中心�
   addTask(host.state, "task-m1", { title: "城市夜景.zip", kind: "album", status: "done", progress: 100, filePath: "C:\\mock\\城市夜景.zip" });
   const app = await openApp(host, PHONE);
   await app.waitFor("id:browse-page");
-
-  await app.press("id:menu-button");
-  await app.waitFor("id:sidebar-drawer");
   await app.press("id:nav-settings");
   await app.waitFor("id:settings-page");
 
@@ -1143,8 +1159,6 @@ test("移动端：设置页用复制路径替代打开文件夹，下载中心�
   await clearToasts(app);
 
   // 下载中心：任务行不提供“打开所在文件夹”，顶栏不提供“打开下载目录”
-  await app.press("id:page-menu-button");
-  await app.waitFor("id:sidebar-drawer");
   await app.press("id:nav-downloads");
   await app.waitFor("id:downloads-page");
   await app.waitFor("text:城市夜景.zip");
@@ -1165,8 +1179,6 @@ test("移动端：更新面板下载后显示「安装更新」，不提供退�
   });
   const app = await openApp(host, PHONE);
   await app.waitFor("id:browse-page");
-  await app.press("id:menu-button");
-  await app.waitFor("id:sidebar-drawer");
   await app.waitFor("id:sidebar-update");
   await app.press("id:sidebar-update");
   await app.waitFor("id:update-available");
@@ -1188,9 +1200,9 @@ test("桌面窄窗：同样进入紧凑布局，但保留触控不相关的桌�
   const app = await openApp(host, { width: 720, height: 800 });
   await app.waitFor("id:browse-page");
   expect(app.shows("id:sidebar")).toBe(false);
-  expect(app.shows("id:menu-button")).toBe(true);
-  await app.press("id:menu-button");
-  await app.waitFor("id:sidebar-drawer");
+  expect(app.shows("id:menu-button")).toBe(false);
+  expect(app.shows("id:top-nav")).toBe(false);
+  expect(app.shows("id:mobile-dock")).toBe(true);
   await app.press("id:nav-settings");
   await app.waitFor("id:settings-page");
   expect(app.shows("id:settings-choose-dir")).toBe(true);
@@ -1355,8 +1367,6 @@ test("移动端：侧栏长标签组默认收起，展开后可收起且保留�
   host.state.categories[SITE_ID] = [...FIXTURE_CATEGORIES, ...extraTags];
   const app = await openApp(host, PHONE);
   await app.waitFor("id:post-p-001");
-  await app.press("id:menu-button");
-  await app.waitFor("id:sidebar-drawer");
   await app.waitFor(`id:cat-${SITE_ID}-tag-winter`);
 
   // 手机端默认只展示前 5 个标签，其余收起
@@ -1369,17 +1379,10 @@ test("移动端：侧栏长标签组默认收起，展开后可收起且保留�
   await app.waitFor(`id:cat-${SITE_ID}-tag-extra-9`);
   expect(joined(app, `id:tags-toggle-${SITE_ID}`)).toContain("收起标签");
 
-  // 选中最末标签后收起到抽屉关闭/重开状态
+  // 选中最末标签后列表刷新，标签区回到收起态；已选中的标签保持可见
   await app.press(`id:cat-${SITE_ID}-tag-extra-9`);
-  await app.wait(80);
-  if (!app.shows("id:sidebar-drawer")) {
-    await app.press("id:menu-button");
-    await app.waitFor("id:sidebar-drawer");
-  }
-  if (joined(app, `id:tags-toggle-${SITE_ID}`).includes("收起标签")) {
-    await app.press(`id:tags-toggle-${SITE_ID}`);
-    await app.wait(40);
-  }
+  await app.waitFor("text:没有匹配的图集");
+  await app.waitFor("text:展开其余 6 个");
   // 已选中的标签即使排在预览范围之外也保持可见
   expect(app.shows(`id:cat-${SITE_ID}-tag-extra-9`)).toBe(true);
   expect(app.shows(`id:cat-${SITE_ID}-tag-extra-8`)).toBe(false);

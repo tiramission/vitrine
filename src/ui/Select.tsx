@@ -1,4 +1,4 @@
-// 下拉选择：包装 nsh/base Select，统一触发器与弹层外观。
+// 下拉选择（Prism）：包装 nsh/base Select，统一胶囊触发器与弹层外观。
 import { Text, View } from "nsh";
 import { Select as BaseSelect, type SelectItem } from "nsh/base";
 import { Icon } from "./Icon";
@@ -33,31 +33,31 @@ export function Select(props: {
       accessibilityLabel={props.accessibilityLabel}
       testID={props.testID}
       class={cx("min-w-36", props.class)}
-      popupClass={cx("border border-border bg-popover p-1 shadow-lg", RADIUS.control)}
+      popupClass={cx("border border-border bg-popover p-1.5 shadow-lg", RADIUS.control)}
       itemClass={cx(
-        "px-2.5 text-popover-foreground focus:bg-accent selected:bg-accent",
+        "px-3 text-popover-foreground focus:bg-accent selected:bg-accent",
         pick("text-sm", "text-[15px]"),
         pick("py-2", "py-3.5"),
-        RADIUS.control,
+        "rounded-xl",
       )}
       trigger={
         <View
           class={cx(
-            "flex-row items-center justify-between gap-2 px-3 border border-input bg-card",
-            pick("h-9", "h-12"),
-            RADIUS.control,
+            "flex-row items-center justify-between gap-2 px-3.5 border border-border bg-card shadow-sm",
+            pick("h-10", "h-12"),
+            RADIUS.pill,
             motionClass("instant", "colors"),
             "hover:bg-accent",
             props.disabled ? "opacity-50" : "",
           )}
         >
           <Text
-            class={cx(title() ? "text-foreground" : "text-muted-foreground", pick("text-sm", "text-[16px]"))}
+            class={cx(title() ? "text-foreground font-medium" : "text-muted-foreground", pick("text-sm", "text-[16px]"))}
             style={{ numberOfLines: 1 }}
           >
             {title() ?? props.placeholder ?? "请选择"}
           </Text>
-          <Icon name="chevron-down" size={isTouch() ? 18 : 14} tone="muted" />
+          <Icon name="chevron-down" size={isTouch() ? 18 : 15} tone="muted" />
         </View>
       }
     />
