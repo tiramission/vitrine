@@ -1,6 +1,7 @@
 // 设置页的「应用更新」面板：检查更新、展示更新说明、下载进度与安装操作。
 // 更新流程与状态在 src/update.ts；这里只负责呈现与交互。
 import { Text, View } from "nsh";
+import { TextView } from "nsh/base";
 import { formatBytes } from "../format";
 import { openExternal, appRepoUrlLabel } from "../store";
 import {
@@ -68,21 +69,48 @@ function statusLabel(phase: string, hasUpdate: boolean): string {
   }
 }
 
-/** 更新说明卡片：有说明显示正文，没有则给出通用说明。 */
-function UpdateNotes(props: { notes?: string | null }) {
-  const text = () => {
-    const raw = (props.notes ?? "").trim();
-    if (!raw) return "包含体验改进、问题修复与稳定性提升。";
-    // 截断过长的说明，避免把设置页撑得过长；完整内容可在发布页查看。
-    const lines = raw.split("\n").slice(0, 12).join("\n");
-    return lines.length > 1200 ? `${lines.slice(0, 1200)}…` : lines;
-  };
+/** 更新说明卡片：以 Markdown 渲染发布说明（标题、列表、强调、链接、代码块），空说明给出默认文案。 */
+export function UpdateNotes(props: { notes?: string | null }) {
+  const raw = () => (props.notes ?? "").trim();
   return (
-    <View class="gap-1.5 px-3 py-2.5 border border-border bg-card rounded-2xl">
+    <View class="gap-1.5 px-3 py-2.5 border border-border bg-card rounded-2xl" testID="update-notes">
       <Text class={cx("font-medium text-muted-foreground", pick("text-[11px]", "text-xs"))}>更新说明</Text>
-      <Text class={cx("text-foreground", pick("text-xs", "text-[13px]"))} style={{ lineHeight: isTouch() ? 21 : 19 }}>
-        {text()}
-      </Text>
+      {() => {
+        const md = raw();
+        if (!md) {
+          return (
+            <Text class={cx("text-foreground", pick("text-xs", "text-[13px]"))} style={{ lineHeight: isTouch() ? 21 : 19 }}>
+              包含体验改进、问题修复与稳定性提升。
+            </Text>
+          );
+        }
+        return (
+          <TextView
+            markdown={md}
+            links="open"
+            selectable
+            classes={{
+              root: "text-foreground",
+              paragraph: "text-[13px]",
+              heading1: "text-[18px] font-bold",
+              heading2: "text-[16px] font-bold",
+              heading3: "text-[14px] font-bold",
+              heading4: "text-[13px] font-bold",
+              heading5: "text-[13px] font-bold",
+              heading6: "text-[13px] font-bold",
+              list: "gap-0.5",
+              listItem: "gap-1",
+              strong: "font-semibold",
+              code: "text-xs",
+              codeBlock: "rounded-xl border border-border bg-muted/60",
+              codeBlockCode: "text-xs",
+              link: "text-primary underline",
+              blockquote: "text-muted-foreground",
+            }}
+            styles={{ paragraph: { lineHeight: 21 } }}
+          />
+        );
+      }}
     </View>
   );
 }
@@ -101,7 +129,7 @@ export function UpdatePanel() {
   };
 
   return (
-    <View class="gap-3.5 p-4 border border-border/70 bg-muted/40 rounded-3xl" testID="update-panel">
+    <View class="gap-3 p-3.5 border border-border/70 bg-muted/40 rounded-3xl" testID="update-panel">
       <View class="flex-row items-center gap-2.5">
         <View class={cx("size-9 items-center justify-center bg-primary/12 shrink-0", RADIUS.control)}>
           <If when={phase() === "checking"}>

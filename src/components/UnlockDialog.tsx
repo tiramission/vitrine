@@ -43,12 +43,12 @@ export function UnlockDialog() {
       testID="unlock-dialog"
       footer={
         <>
-          <Button label="取消" variant="outline" onPress={() => closeUnlock()} testID="unlock-cancel" />
+          <Button label="取消" variant="outline" disabled={unlockState().busy} onPress={() => closeUnlock()} testID="unlock-cancel" />
           <Button
             label={unlockState().busy ? "解锁中…" : "解锁"}
             icon="key-round"
             loading={unlockState().busy}
-            disabled={password().length === 0}
+            disabled={!canSubmit()}
             onPress={submit}
             testID="unlock-submit"
           />

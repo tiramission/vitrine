@@ -1,5 +1,5 @@
 // 浏览页（方案 C · 棱镜 Prism）：
-// 桌面 7/5 Bento 首屏（焦点大图 + 钴蓝 / 橘红统计磁贴 + 继续浏览卡）、来源与分类胶囊、四列圆角作品格；
+// 桌面 7/5 Bento 首屏（焦点大图 + 钴蓝 / 橘红统计磁贴 + 继续浏览卡）、来源与分类胶囊、五列圆角作品格；
 // 紧凑布局为圆角 Hero、蓝橙统计小卡、两列网格与筛选底部弹层。
 import { cleanup, effect, reduceMotion, Scroll, signal, Text, token, View, windowSize } from "nsh";
 import type { ScrollRef } from "nsh";
@@ -37,17 +37,17 @@ import { Badge, EmptyState, ErrorState, Skeleton, Spinner } from "../ui/Feedback
 import { Button, IconButton } from "../ui/Button";
 import { SearchInput } from "../ui/Input";
 import { AppIcon, Icon } from "../ui/Icon";
-import { cx, FOCUS_RING, RADIUS } from "../ui/tokens";
+import { COVER_ASPECT, cx, FOCUS_RING, RADIUS } from "../ui/tokens";
 import { motionClass } from "../ui/motion";
 import { isCompact, isPhone, isTouch, pick, safeBottom, safeTop } from "../ui/responsive";
 
 const SPEC_URL = "https://github.com/tiramission/vitrine/blob/main/docs/plugin-spec.md";
 const CONTENT_MAX = 1280;
-const BENTO_GAP = 20;
+const BENTO_GAP = 14;
 
 function gutter(): number {
-  if (!isCompact()) return 32;
-  return isPhone() ? 16 : 20;
+  if (!isCompact()) return 24;
+  return isPhone() ? 14 : 18;
 }
 
 function contentWidth(): number {
@@ -55,19 +55,20 @@ function contentWidth(): number {
 }
 
 function gridGap(): number {
-  return isPhone() ? 10 : isCompact() ? 14 : BENTO_GAP;
+  return isPhone() ? 9 : isCompact() ? 12 : BENTO_GAP;
 }
 
 function gridColumns(): number {
   const w = contentWidth();
   if (isCompact()) {
-    if (w >= 720) return 4;
-    if (w >= 520) return 3;
+    if (w >= 700) return 4;
+    if (w >= 500) return 3;
     return 2;
   }
-  if (w >= 1120) return 4;
-  if (w >= 800) return 3;
-  if (w >= 520) return 2;
+  if (w >= 1200) return 5;
+  if (w >= 960) return 4;
+  if (w >= 720) return 3;
+  if (w >= 480) return 2;
   return 1;
 }
 
@@ -79,7 +80,7 @@ function cardWidth(): number {
 
 /** 作品格封面高度：接近 4:3 的横向画幅，与原型圆角卡片一致。 */
 function coverHeight(width: number): number {
-  return Math.max(96, Math.round(width * 0.72));
+  return Math.max(88, Math.round(width / COVER_ASPECT));
 }
 
 function PostCard(props: { pluginId: string; post: PostSummary; width: number; index?: number }) {
@@ -116,10 +117,10 @@ function PostCard(props: { pluginId: string; post: PostSummary; width: number; i
         placeholderIcon={props.post.mediaKind === "video" ? "film" : "image"}
         testID={`post-cover-${props.post.id}`}
       />
-      <View class={isPhone() ? "p-2.5 gap-1.5" : "p-3.5 gap-2"}>
+      <View class={isPhone() ? "p-2 gap-1" : "p-2.5 gap-1.5"}>
         <Text
-          class={cx("font-bold text-foreground", pick("text-[13px]", "text-[15px]"))}
-          style={{ numberOfLines: 2, lineHeight: isTouch() ? 20 : 21 }}
+          class={cx("font-bold text-foreground", pick("text-[13px]", "text-[14px]"))}
+          style={{ numberOfLines: 2, lineHeight: isTouch() ? 19 : 20 }}
         >
           {props.post.title}
         </Text>
@@ -152,9 +153,9 @@ function SkeletonGrid() {
         {(n) => (
           <View style={{ width: cardWidth() }} class={cx("border border-border/60 bg-card overflow-hidden shadow-sm", RADIUS.card)}>
             <Skeleton class="w-full rounded-none" style={{ height: coverHeight(cardWidth()) }} />
-            <View class="p-3.5 gap-2">
-              <Skeleton class="h-4 w-[82%]" />
-              <Skeleton class="h-3 w-[52%]" />
+            <View class="p-2.5 gap-1.5">
+              <Skeleton class="h-3.5 w-[82%]" />
+              <Skeleton class="h-2.5 w-[52%]" />
             </View>
           </View>
         )}
@@ -168,7 +169,7 @@ function FeatureCard(props: { pluginId: string; post: PostSummary; width: number
   return (
     <View
       class={cx("relative overflow-hidden bg-foreground shrink-0", FOCUS_RING, motionClass("fast", "transform"), "active:scale-[0.995]")}
-      style={{ width: props.width, height: props.height, borderRadius: 28 }}
+      style={{ width: props.width, height: props.height, borderRadius: 24 }}
       role="button"
       focusable
       accessibilityLabel={`查看焦点图集 ${props.post.title}`}
@@ -182,7 +183,7 @@ function FeatureCard(props: { pluginId: string; post: PostSummary; width: number
         class="absolute inset-0 w-full h-full"
         placeholderIcon={props.post.mediaKind === "video" ? "film" : "image"}
       />
-      <View class="absolute left-0 right-0 bottom-0 p-5 gap-2 bg-scrim/70">
+      <View class={cx("absolute left-0 right-0 bottom-0 p-3.5 gap-1.5 bg-scrim/70")}>
         <View class="flex-row items-center gap-2 flex-wrap">
           <Badge tone="primary" icon="images" label="馆藏焦点" />
           <If when={props.post.mediaKind === "video"}>
@@ -196,13 +197,13 @@ function FeatureCard(props: { pluginId: string; post: PostSummary; width: number
           </If>
         </View>
         <Text
-          class={cx("font-bold text-on-media tracking-tight", isCompact() ? "text-[21px]" : "text-[28px]")}
-          style={{ numberOfLines: 2, lineHeight: isCompact() ? 27 : 35 }}
+          class={cx("font-bold text-on-media tracking-tight", isCompact() ? "text-[18px]" : "text-[24px]")}
+          style={{ numberOfLines: 2, lineHeight: isCompact() ? 23 : 29 }}
         >
           {props.post.title}
         </Text>
         <If when={!!props.post.excerpt}>
-          <Text class="text-on-media/80 text-xs" style={{ numberOfLines: isCompact() ? 1 : 2, lineHeight: 19 }}>
+          <Text class="text-on-media/80 text-[11px]" style={{ numberOfLines: isCompact() ? 1 : 2, lineHeight: 17 }}>
             {props.post.excerpt ?? ""}
           </Text>
         </If>
@@ -222,25 +223,25 @@ function FeatureCard(props: { pluginId: string; post: PostSummary; width: number
 function StatementHero(props: { site: PluginMeta | null; width: number; height: number }) {
   return (
     <View
-      class="relative overflow-hidden p-6 justify-end"
+      class="relative overflow-hidden p-4 justify-end"
       style={{
         width: props.width,
         height: props.height,
-        borderRadius: 28,
+        borderRadius: 24,
         backgroundImage: `linear-gradient(120deg, ${token("primary")} 0%, ${token("primary")} 46%, ${token("highlight")} 100%)`,
       }}
     >
-      <View class="absolute top-6 right-6 size-20 rounded-full bg-plate/15" />
-      <View class="absolute top-16 right-16 size-10 rounded-full bg-plate/25" />
-      <View class="gap-3">
-        <View class="self-start flex-row items-center gap-1.5 h-8 px-3 rounded-full bg-plate/90">
-          <Icon name="images" size={13} tone="plateFg" />
-          <Text class="text-xs font-bold text-plate-foreground">本地优先 · 无内置站点</Text>
+      <View class="absolute top-4 right-4 size-16 rounded-full bg-plate/15" />
+      <View class="absolute top-12 right-12 size-8 rounded-full bg-plate/25" />
+      <View class="gap-2">
+        <View class="self-start flex-row items-center gap-1.5 h-7 px-2.5 rounded-full bg-plate/90">
+          <Icon name="images" size={12} tone="plateFg" />
+          <Text class="text-[11px] font-bold text-plate-foreground">本地优先 · 无内置站点</Text>
         </View>
-        <Text class={cx("font-bold text-on-media tracking-tight", isCompact() ? "text-[26px]" : "text-[36px]")} style={{ numberOfLines: 2, lineHeight: isCompact() ? 32 : 44 }}>
+        <Text class={cx("font-bold text-on-media tracking-tight", isCompact() ? "text-[22px]" : "text-[30px]")} style={{ numberOfLines: 2, lineHeight: isCompact() ? 27 : 36 }}>
           {props.site ? props.site.name : "你的私人画廊橱窗"}
         </Text>
-        <Text class="text-on-media/90 text-sm" style={{ numberOfLines: isCompact() ? 2 : 3, lineHeight: 22 }}>
+        <Text class="text-on-media/90 text-[13px]" style={{ numberOfLines: isCompact() ? 2 : 2, lineHeight: 19 }}>
           {props.site ? props.site.description || "这个站点还没有内容，稍后刷新或检查插件状态。" : "安装一个 .wasm 站点插件，就能在这里浏览、观看和下载它的图集。"}
         </Text>
       </View>
@@ -251,15 +252,15 @@ function StatementHero(props: { site: PluginMeta | null; width: number; height: 
 function StatBlue(props: { total: number | null; loaded: number; compact: boolean }) {
   const value = () => (props.total != null ? props.total : props.loaded);
   return (
-    <View class={cx("flex-1 justify-between bg-primary shadow-sm", RADIUS.card, props.compact ? "p-4 h-[96px]" : "p-5 h-[168px]")} testID="stat-total">
+    <View class={cx("flex-1 justify-between bg-primary shadow-sm", RADIUS.card, props.compact ? "p-3 h-[80px]" : "p-3.5 h-[128px]")} testID="stat-total">
       <View class="flex-row items-center justify-between">
         <Text class={cx("font-semibold text-primary-foreground/85", props.compact ? "text-[11px]" : "text-xs")}>
           {props.total != null ? "馆藏总数" : "已载入"}
         </Text>
-        <Icon name="images" size={props.compact ? 16 : 19} tone="primaryFg" />
+        <Icon name="images" size={props.compact ? 15 : 17} tone="primaryFg" />
       </View>
       <View class="gap-0.5">
-        <Text class={cx("font-bold text-primary-foreground tracking-tight", props.compact ? "text-[26px]" : "text-[44px]")} style={{ lineHeight: props.compact ? 30 : 48, fontVariant: ["tabular-nums"] }}>
+        <Text class={cx("font-bold text-primary-foreground tracking-tight", props.compact ? "text-[22px]" : "text-[34px]")} style={{ lineHeight: props.compact ? 25 : 37, fontVariant: ["tabular-nums"] }}>
           {value()}
         </Text>
         <Text class={cx("text-primary-foreground/80", props.compact ? "text-[10px]" : "text-[11px]")}>
@@ -273,17 +274,17 @@ function StatBlue(props: { total: number | null; loaded: number; compact: boolea
 function StatOrange(props: { count: number | null; compact: boolean; enabledSites: number }) {
   return (
     <View
-      class={cx("justify-between bg-highlight shadow-sm shrink-0", RADIUS.card, props.compact ? "p-4 h-[96px] w-[118px]" : "p-5 h-[168px] w-[42%]")}
+      class={cx("justify-between bg-highlight shadow-sm shrink-0", RADIUS.card, props.compact ? "p-3 h-[80px] w-[108px]" : "p-3.5 h-[128px] w-[42%]")}
       testID="stat-categories"
     >
       <View class="flex-row items-center justify-between">
         <Text class={cx("font-semibold text-highlight-foreground/80", props.compact ? "text-[11px]" : "text-xs")}>
           分类标签
         </Text>
-        <Icon name="tag" size={props.compact ? 15 : 18} tone="highlightFg" />
+        <Icon name="tag" size={props.compact ? 14 : 16} tone="highlightFg" />
       </View>
       <View class="gap-0.5">
-        <Text class={cx("font-bold text-highlight-foreground tracking-tight", props.compact ? "text-[26px]" : "text-[40px]")} style={{ lineHeight: props.compact ? 30 : 44, fontVariant: ["tabular-nums"] }}>
+        <Text class={cx("font-bold text-highlight-foreground tracking-tight", props.compact ? "text-[22px]" : "text-[32px]")} style={{ lineHeight: props.compact ? 25 : 35, fontVariant: ["tabular-nums"] }}>
           {props.count != null ? props.count : "—"}
         </Text>
         <Text class={cx("text-highlight-foreground/80", props.compact ? "text-[10px]" : "text-[11px]")} style={{ numberOfLines: 1 }}>
@@ -298,10 +299,10 @@ function StatOrange(props: { count: number | null; compact: boolean; enabledSite
 function ContinueCard(props: { site: PluginMeta; compact: boolean }) {
   const recent = () => recentPosts().find((r) => r.pluginId === props.site.id) ?? recentPosts()[0] ?? null;
   return (
-    <View class={cx("flex-1 justify-between bg-card border border-border/70 shadow-sm gap-3", RADIUS.card, props.compact ? "p-4" : "p-5")}>
+    <View class={cx("flex-1 justify-between bg-card border border-border/70 shadow-sm gap-2", RADIUS.card, props.compact ? "p-3" : "p-3.5")}>
       <View class="flex-row items-center justify-between">
         <View class="flex-row items-center gap-2">
-          <Text class="text-[15px] font-bold text-foreground">继续浏览</Text>
+          <Text class="text-[14px] font-bold text-foreground">继续浏览</Text>
           <View class="size-2 rounded-full bg-highlight" />
         </View>
         <Icon name="clock" size={16} tone="muted" />
@@ -311,7 +312,7 @@ function ContinueCard(props: { site: PluginMeta; compact: boolean }) {
         if (r) {
           return (
             <View
-              class={cx("flex-row items-center gap-3 p-2 -mx-1 rounded-2xl", FOCUS_RING, motionClass("instant", "colors"), "hover:bg-secondary active:bg-secondary")}
+              class={cx("flex-row items-center gap-2.5 p-1.5 -mx-1 rounded-2xl", FOCUS_RING, motionClass("instant", "colors"), "hover:bg-secondary active:bg-secondary")}
               role="button"
               focusable
               accessibilityLabel={`继续浏览 ${r.post.title}`}
@@ -321,7 +322,7 @@ function ContinueCard(props: { site: PluginMeta; compact: boolean }) {
               <RemoteImage
                 pluginId={r.pluginId}
                 src={r.post.thumb}
-                class="size-14 rounded-2xl shrink-0"
+                class="size-11 rounded-xl shrink-0"
                 placeholderIcon={r.post.mediaKind === "video" ? "film" : "image"}
               />
               <View class="flex-1 gap-1">
@@ -360,16 +361,16 @@ function HeroBento(props: { site: PluginMeta; items: PostSummary[]; total: numbe
   };
   return (
     <If when={isCompact()}>
-      <View class="gap-3">
+      <View class="gap-2.5">
         {() => {
           const post = first();
           return post ? (
-            <FeatureCard pluginId={props.site.id} post={post} width={contentWidth()} height={isPhone() ? 248 : 300} />
+            <FeatureCard pluginId={props.site.id} post={post} width={contentWidth()} height={isPhone() ? 216 : 244} />
           ) : (
-            <StatementHero site={props.site} width={contentWidth()} height={isPhone() ? 230 : 280} />
+            <StatementHero site={props.site} width={contentWidth()} height={isPhone() ? 200 : 228} />
           );
         }}
-        <View class="flex-row items-stretch gap-3">
+        <View class="flex-row items-stretch gap-2.5">
           <StatBlue total={props.total} loaded={props.items.length} compact />
           <StatOrange count={categoryCount()} compact enabledSites={enabledSites().length} />
         </View>
@@ -394,13 +395,13 @@ function HeroBentoDesktop(props: { site: PluginMeta; items: PostSummary[]; total
         {() => {
           const post = props.items[0] ?? null;
           return post ? (
-            <FeatureCard pluginId={props.site.id} post={post} width={leftW()} height={380} />
+            <FeatureCard pluginId={props.site.id} post={post} width={leftW()} height={300} />
           ) : (
-            <StatementHero site={props.site} width={leftW()} height={380} />
+            <StatementHero site={props.site} width={leftW()} height={300} />
           );
         }}
-        <View style={{ width: rightW(), height: 380 }} class="gap-5">
-          <View class="flex-row items-stretch gap-4">
+        <View style={{ width: rightW(), height: 300 }} class="gap-3">
+          <View class="flex-row items-stretch gap-3">
             <StatBlue total={props.total} loaded={props.items.length} compact={false} />
             <StatOrange count={categoryCount()} compact={false} enabledSites={enabledSites().length} />
           </View>
@@ -490,12 +491,12 @@ function BrowseToolbar(props: { id: string; onOpenSource: () => void }) {
   return (
     <If when={!isCompact()}>
       <View
-        class={cx("flex-row items-center gap-2.5 px-4 py-3 bg-card border border-border/70 shadow-sm", RADIUS.card)}
+        class={cx("flex-row items-center gap-2 px-3 py-2 bg-card border border-border/70 shadow-sm", RADIUS.card)}
         testID="browse-toolbar"
       >
         <View
           class={cx(
-            "flex-row items-center gap-1.5 h-9 px-3 bg-secondary/80 shrink-0",
+            "flex-row items-center gap-1.5 h-8 px-2.5 bg-secondary/80 shrink-0",
             RADIUS.pill,
             FOCUS_RING,
             motionClass("instant", "colors"),
@@ -515,7 +516,7 @@ function BrowseToolbar(props: { id: string; onOpenSource: () => void }) {
         </View>
         <View
           class={cx(
-            "flex-row items-center gap-1.5 h-9 px-3.5 bg-primary shadow-sm shrink-0",
+            "flex-row items-center gap-1.5 h-8 px-3 bg-primary shadow-sm shrink-0",
             RADIUS.pill,
             FOCUS_RING,
             motionClass("fast", "transform"),
@@ -600,18 +601,18 @@ function CompactHeader(props: { site: PluginMeta }) {
   return (
     <If when={isCompact()}>
       <View
-        class="shrink-0 gap-3 bg-background"
+        class="shrink-0 gap-2 bg-background"
         style={{
-          paddingTop: 12 + safeTop(),
+          paddingTop: 10 + safeTop(),
           paddingLeft: gutter(),
           paddingRight: gutter(),
-          paddingBottom: 12,
+          paddingBottom: 8,
         }}
       >
-        <View class="flex-row items-center gap-2.5">
-          <AppIcon size={28} />
+        <View class="flex-row items-center gap-2">
+          <AppIcon size={26} />
           <View class="flex-1">
-            <Text class="text-[20px] font-bold text-foreground tracking-tight" style={{ letterSpacing: -0.4 }}>Vitrine</Text>
+            <Text class="text-[18px] font-bold text-foreground tracking-tight" style={{ letterSpacing: -0.4 }}>Vitrine</Text>
           </View>
           <UpdateHint compact />
           <IconButton
@@ -646,7 +647,7 @@ function FilterOverlay(props: { id: string }) {
   const cur = () => browseSessions()[props.id] ?? sessionFor(props.id);
   const activeCount = () => (cur().category ? 1 : 0) + (cur().query.trim().length > 0 ? 1 : 0);
   const scrollHeight = () =>
-    isCompact() ? Math.round(windowSize().height * 0.46) : Math.min(520, Math.max(280, windowSize().height - 300));
+    isCompact() ? Math.round(windowSize().height * 0.44) : Math.min(480, Math.max(260, windowSize().height - 320));
   const pickAndMaybeClose = () => {
     if (isCompact()) closeFilterSheet();
   };
@@ -660,13 +661,13 @@ function FilterOverlay(props: { id: string }) {
         class={cx(
           "relative bg-card border border-border shadow-lg",
           isCompact()
-            ? "rounded-t-[28px] px-5 pt-4 gap-3"
-            : "w-full max-w-[780px] rounded-[28px] p-6 gap-4",
+            ? "rounded-t-[24px] px-4 pt-3 gap-2.5"
+            : "w-full max-w-[760px] rounded-[24px] p-5 gap-3",
         )}
         style={
           isCompact()
-            ? { paddingBottom: 20 + safeBottom(), maxHeight: Math.round(windowSize().height * 0.82) }
-            : { maxHeight: Math.round(windowSize().height * 0.84) }
+            ? { paddingBottom: 18 + safeBottom(), maxHeight: Math.round(windowSize().height * 0.8) }
+            : { maxHeight: Math.round(windowSize().height * 0.82) }
         }
       >
         <View class="flex-row items-center justify-between gap-3">
@@ -674,13 +675,13 @@ function FilterOverlay(props: { id: string }) {
             <View
               class={cx(
                 "items-center justify-center bg-primary shrink-0",
-                isCompact() ? "size-10 rounded-2xl" : "size-11 rounded-2xl",
+                isCompact() ? "size-9 rounded-xl" : "size-10 rounded-xl",
               )}
             >
-              <Icon name="sliders-horizontal" size={isTouch() ? 19 : 18} tone="primaryFg" />
+              <Icon name="sliders-horizontal" size={isTouch() ? 18 : 17} tone="primaryFg" />
             </View>
             <View class="gap-0.5 flex-1 min-w-0">
-              <Text class="text-[20px] font-bold text-foreground tracking-tight">筛选</Text>
+              <Text class="text-[18px] font-bold text-foreground tracking-tight">筛选</Text>
               <Text class="text-xs text-muted-foreground" style={{ numberOfLines: 1 }}>
                 按来源、分类或标签缩小范围
               </Text>
@@ -689,7 +690,7 @@ function FilterOverlay(props: { id: string }) {
           <IconButton icon="x" label="关闭筛选" variant="secondary" onPress={closeFilterSheet} testID="filter-sheet-close" />
         </View>
         <Scroll class="w-full" style={{ height: scrollHeight() }} testID="filter-sheet-scroll">
-          <View class="gap-4 pb-1 pr-1">
+          <View class="gap-3 pb-1 pr-1">
             <View class="gap-2">
               <Text class="text-[11px] font-bold text-muted-foreground" style={{ letterSpacing: 0.4 }}>来源</Text>
               <SitePills onPicked={pickAndMaybeClose} />
@@ -702,7 +703,7 @@ function FilterOverlay(props: { id: string }) {
           </View>
         </Scroll>
         <If when={!isCompact()}>
-          <View class="flex-row items-center justify-between gap-3 pt-3 border-t border-border/70">
+          <View class="flex-row items-center justify-between gap-3 pt-2.5 border-t border-border/70">
             <Text class="text-xs text-muted-foreground">
               {activeCount() > 0 ? `已选 ${activeCount()} 项筛选` : "未选择筛选条件"}
             </Text>
@@ -737,14 +738,14 @@ function SourceOverlay(props: { onClose: () => void }) {
         accessibilityLabel="关闭来源列表"
         testID="source-sheet-scrim"
       />
-      <View class="relative w-full max-w-[440px] rounded-[28px] bg-card border border-border shadow-lg p-5 gap-4">
+      <View class="relative w-full max-w-[420px] rounded-[24px] bg-card border border-border shadow-lg p-4 gap-3">
         <View class="flex-row items-center justify-between gap-3">
           <View class="flex-row items-center gap-2.5 flex-1 min-w-0">
-            <View class="size-11 items-center justify-center bg-primary rounded-2xl shrink-0">
-              <Icon name="puzzle" size={18} tone="primaryFg" />
+            <View class="size-10 items-center justify-center bg-primary rounded-xl shrink-0">
+              <Icon name="puzzle" size={17} tone="primaryFg" />
             </View>
             <View class="gap-0.5 flex-1 min-w-0">
-              <Text class="text-[20px] font-bold text-foreground tracking-tight">切换来源</Text>
+              <Text class="text-[18px] font-bold text-foreground tracking-tight">切换来源</Text>
               <Text class="text-xs text-muted-foreground" style={{ numberOfLines: 1 }}>
                 {`${enabledSites().length} 个已启用来源`}
               </Text>
@@ -840,11 +841,11 @@ export function BrowsePage() {
                   maxWidth: CONTENT_MAX + gutter() * 2,
                   paddingLeft: gutter(),
                   paddingRight: gutter(),
-                  paddingTop: isCompact() ? 4 : 28,
-                  paddingBottom: isCompact() ? 104 + safeBottom() : 40,
+                  paddingTop: isCompact() ? 2 : 16,
+                  paddingBottom: isCompact() ? 92 + safeBottom() : 24,
                 }}
               >
-                <View style={{ gap: isCompact() ? 16 : 24 }}>
+                <View style={{ gap: isCompact() ? 12 : 16 }}>
                   {() => {
                     const cur = s();
                     const hideHero = hasFilter() || cur.status === "error" && cur.items.length === 0;
@@ -898,7 +899,7 @@ export function BrowsePage() {
                       );
                     }
                     return (
-                      <View class="gap-4">
+                      <View class="gap-3">
                         {() => {
                           if (!hasFilter()) return null;
                           const latest = s();
@@ -916,7 +917,7 @@ export function BrowsePage() {
                             {(post) => <PostCard pluginId={id} post={post()} width={cardWidth()} index={cur.items.findIndex((x) => x.id === post().id)} />}
                           </Each>
                         </View>
-                        <View class="items-center pt-1 pb-3">
+                        <View class="items-center pt-0.5 pb-2">
                           {() => {
                             const latest = s();
                             if (latest.status === "loadingMore") {

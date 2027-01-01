@@ -51,7 +51,7 @@ function TopTab(props: { label: string; icon: IconName; active: boolean; onPress
   return (
     <View
       class={cx(
-        "flex-row items-center gap-1.5 h-10 px-4 rounded-full",
+        "flex-row items-center gap-1.5 h-9 px-3.5 rounded-full",
         FOCUS_RING,
         motionClass("instant", "colors"),
         props.active ? "bg-foreground text-background shadow-sm" : "text-muted-foreground hover:text-foreground hover:bg-card/70",
@@ -63,8 +63,8 @@ function TopTab(props: { label: string; icon: IconName; active: boolean; onPress
       testID={props.testID}
       onPress={() => props.onPress()}
     >
-      <Icon name={props.icon} size={16} color={props.active ? token("background") : token("muted-foreground")} />
-      <Text class={cx("text-sm font-bold", props.active ? "text-background" : "text-muted-foreground")}>{props.label}</Text>
+      <Icon name={props.icon} size={15} color={props.active ? token("background") : token("muted-foreground")} />
+      <Text class={cx("text-[13px] font-bold", props.active ? "text-background" : "text-muted-foreground")}>{props.label}</Text>
     </View>
   );
 }
@@ -73,7 +73,7 @@ function NavAction(props: { icon: IconName; label: string; count?: number; selec
   return (
     <View
       class={cx(
-        "relative size-10 items-center justify-center rounded-full border",
+        "relative size-9 items-center justify-center rounded-full border",
         FOCUS_RING,
         motionClass("instant", "colors"),
         props.selected ? "bg-foreground border-transparent" : "bg-card border-border hover:bg-accent active:scale-[0.94]",
@@ -103,13 +103,13 @@ export function TopNav() {
   const showSearch = () => !!site() && !!site()?.features.search;
   return (
     <View
-      class="w-full shrink-0 flex-row items-center gap-4 border-b border-border/70 bg-background px-6"
+      class="w-full shrink-0 flex-row items-center gap-3 border-b border-border/70 bg-background px-4"
       style={{ height: TOP_NAV_HEIGHT }}
       testID="top-nav"
     >
-      <View class="flex-row items-center gap-2.5 shrink-0">
-        <AppIcon size={30} />
-        <Text class="text-[20px] font-bold text-foreground tracking-tight" style={{ letterSpacing: -0.4 }}>
+      <View class="flex-row items-center gap-2 shrink-0">
+        <AppIcon size={26} />
+        <Text class="text-[18px] font-bold text-foreground tracking-tight" style={{ letterSpacing: -0.4 }}>
           Vitrine
         </Text>
       </View>
@@ -159,7 +159,7 @@ export function TopNav() {
           onPress={() => navigate({ name: "settings" })}
           testID="nav-settings"
         />
-        <Button label="安装插件" icon="plus" size="sm" class="h-10 px-4" onPress={() => requestInstallFlow()} testID="nav-install" />
+        <Button label="安装插件" icon="plus" size="sm" class="h-9 px-3.5" onPress={() => requestInstallFlow()} testID="nav-install" />
       </View>
     </View>
   );
@@ -179,7 +179,7 @@ function DockItem(props: {
   return (
     <View
       class={cx(
-        "relative w-14 h-12 rounded-full flex-col items-center justify-center gap-0.5",
+        "relative w-14 h-11 rounded-full flex-col items-center justify-center gap-0.5",
         FOCUS_RING,
         motionClass("instant", "colors"),
         props.active ? "bg-primary" : props.accent ? "bg-highlight" : "hover:bg-secondary active:bg-secondary",
@@ -210,11 +210,11 @@ export function MobileDock() {
   return (
     <View
       class="absolute left-0 right-0 bottom-0 z-30 items-center"
-      style={{ paddingBottom: 10 + safeBottom() }}
+      style={{ paddingBottom: 8 + safeBottom() }}
       testID="mobile-dock"
     >
       <View
-        class={cx("flex-row items-center gap-0.5 px-2 py-2 bg-card border border-border shadow-lg", RADIUS.pill)}
+        class={cx("flex-row items-center gap-0.5 px-2 py-1.5 bg-card border border-border shadow-lg", RADIUS.pill)}
         style={{ height: DOCK_HEIGHT }}
       >
         <DockItem icon="images" label="浏览" active={r() === "browse" || r() === "detail"} onPress={() => navigate({ name: "browse" })} testID="nav-browse" />

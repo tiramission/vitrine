@@ -553,12 +553,17 @@ export async function submitUnlock(password: string) {
   unlockSig.set({ ...u, busy: true, error: null });
   try {
     const data = await unlockPost(u.pluginId, u.postId, password);
+    const cur = unlockSig();
+    // 用户可能在请求期间取消 / 关闭了密码对话框（或已离开该帖）：忽略过期的解锁结果。
+    if (!cur.open || cur.pluginId !== u.pluginId || cur.postId !== u.postId) return;
     detailToken++;
     detailSig.set({ pluginId: u.pluginId, postId: u.postId, status: "ready", data, error: null, passwordRequired: false });
-    unlockSig.update((cur) => ({ ...cur, open: false, busy: false, error: null }));
+    unlockSig.update((s) => ({ ...s, open: false, busy: false, error: null }));
     toast.success("已解锁");
   } catch (e) {
-    unlockSig.update((cur) => ({ ...cur, busy: false, error: parseError(e) }));
+    const cur = unlockSig();
+    if (!cur.open || cur.pluginId !== u.pluginId || cur.postId !== u.postId) return;
+    unlockSig.update((s) => ({ ...s, busy: false, error: parseError(e) }));
   }
 }
 

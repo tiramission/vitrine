@@ -30,15 +30,15 @@ export function Dialog(props: {
       accessibilityDescription={props.description ?? undefined}
       animation="fade"
       class={cx(
-        "m-auto max-w-full gap-4 border border-border bg-popover shadow-lg",
+        "m-auto max-w-full gap-3 border border-border bg-popover shadow-lg",
         RADIUS.sheet,
-        compact() ? "p-5" : "p-6",
+        compact() ? "p-4" : "p-5",
         compact() ? undefined : (props.widthClass ?? "w-[460px]"),
       )}
       style={compact() ? { width: compactWidth(), maxHeight: compactHeight() } : undefined}
     >
-      <View class="gap-1.5">
-        <Text role="header" class={cx("font-bold text-popover-foreground tracking-tight", pick("text-lg", "text-[21px]"))}>{props.title}</Text>
+      <View class="gap-1">
+        <Text role="header" class={cx("font-bold text-popover-foreground tracking-tight", pick("text-[17px]", "text-[19px]"))}>{props.title}</Text>
         <If when={props.description}>
           <Text class={cx("text-muted-foreground", pick("text-xs", "text-[13px]"))} style={{ lineHeight: isTouch() ? 20 : 19 }}>{props.description ?? ""}</Text>
         </If>

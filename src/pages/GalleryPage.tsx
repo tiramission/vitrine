@@ -22,7 +22,7 @@ function Demo(props: { title: string; children?: JSX.Element }) {
         <View class="size-1.5 rounded-full bg-primary" />
         <Text class="text-xs font-bold text-muted-foreground" style={{ letterSpacing: 0.4 }}>{props.title}</Text>
       </View>
-      <Surface class="p-5 gap-3.5">{props.children}</Surface>
+      <Surface class="p-4 gap-3">{props.children}</Surface>
     </View>
   );
 }
@@ -53,12 +53,12 @@ export function GalleryPage() {
       </PageTop>
       <Scroll class="flex-1" contentClass="items-center" testID="gallery-scroll">
         <View
-          class="w-full max-w-4xl gap-5"
+          class="w-full max-w-4xl gap-4"
           style={{
-            paddingLeft: isCompact() ? 16 : 32,
-            paddingRight: isCompact() ? 16 : 32,
-            paddingTop: isCompact() ? 4 : 6,
-            paddingBottom: isCompact() ? 104 + safeBottom() : 40,
+            paddingLeft: isCompact() ? 16 : 24,
+            paddingRight: isCompact() ? 16 : 24,
+            paddingTop: isCompact() ? 2 : 4,
+            paddingBottom: isCompact() ? 92 + safeBottom() : 28,
           }}
         >
           <Demo title="棱镜色板 · Prism Palette（当前主题）">

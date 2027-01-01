@@ -59,13 +59,13 @@ export const FOCUS_RING =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
 /** 网格卡片封面比例（宽 / 高）。 */
-export const COVER_ASPECT = 1.36;
+export const COVER_ASPECT = 1.47;
 
 /** 桌面顶栏高度（点）。 */
-export const TOP_NAV_HEIGHT = 68;
+export const TOP_NAV_HEIGHT = 56;
 
 /** 移动端浮动 Dock 高度（点，不含安全区）。 */
-export const DOCK_HEIGHT = 64;
+export const DOCK_HEIGHT = 56;
 
 /** 组合类名，忽略假值。 */
 export function cx(...parts: Array<string | false | null | undefined>): string {

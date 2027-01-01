@@ -50,7 +50,7 @@ export function Input(props: {
         FOCUS_RING,
         motionClass("instant", "colors"),
         "text-foreground",
-        props.multiline ? "min-h-28 py-2.5" : pick("h-10 py-1", "h-12 py-2"),
+        props.multiline ? "min-h-24 py-2" : pick("h-9 py-1", "h-12 py-2"),
         props.disabled ? "opacity-60" : "",
         props.class,
       )}
@@ -90,8 +90,8 @@ export function SearchInput(props: {
 }) {
   return (
     <View class={cx("flex-row items-center relative", props.class)}>
-      <View class="absolute left-3.5 z-10" style={{ pointerEvents: "none" }}>
-        <Icon name="search" size={isTouch() ? 18 : 16} tone="muted" />
+      <View class="absolute left-3 z-10" style={{ pointerEvents: "none" }}>
+        <Icon name="search" size={isTouch() ? 18 : 15} tone="muted" />
       </View>
       <BaseInput
         value={props.value}
@@ -102,9 +102,9 @@ export function SearchInput(props: {
         returnKeyType="search"
         testID={props.testID}
         class={cx(
-          "flex-1 bg-card pl-10 pr-10 placeholder:text-muted-foreground",
-          pick("h-10", "h-12"),
-          pick("text-sm", "text-[16px]"),
+          "flex-1 bg-card pl-9 pr-9 placeholder:text-muted-foreground",
+          pick("h-9", "h-12"),
+          pick("text-[13px]", "text-[16px]"),
           "text-foreground",
           RADIUS.pill,
           "border border-border focus-visible:border-primary shadow-sm",
