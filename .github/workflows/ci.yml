@@ -1,11 +1,17 @@
 name: CI
 
 on:
-  push:
-    branches: [main]
-    tags: ["v*"]
   pull_request:
     branches: [main]
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "website/**"
+      - "screenshots/**"
+      - ".github/workflows/pages.yml"
+      - ".github/workflows/release.yml"
   workflow_dispatch:
 
 permissions:
@@ -17,15 +23,17 @@ concurrency:
 
 env:
   NSH_VERSION: v0.12.0
-  # `nsh package` 的 runner 默认是 fat LTO + 单 codegen 单元（本地一次 8m26s，CI 冷缓存 15 分钟以上）。
-  # 用 Cargo 环境变量覆盖成 thin LTO + 多 codegen 单元，把发布 runner 的编译时间压到几分钟。
+  # 无头测试与检查不需要调试符号：减少编译/链接体积与耗时。
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_PROFILE_TEST_DEBUG: "0"
+  CARGO_INCREMENTAL: "0"
+  # `nsh package` / `nsh test` 的 runner 默认是 fat LTO + 单 codegen 单元；
+  # 用 Cargo 环境变量覆盖成 thin LTO + 多 codegen 单元，缩短编译时间。
   CARGO_PROFILE_RUNNER_LTO: thin
   CARGO_PROFILE_RUNNER_CODEGEN_UNITS: "16"
 
 jobs:
-  # ---------------------------------------------------------------------------
-  # 静态检查：Rust fmt / clippy（Windows 目标，覆盖 cfg(windows) 分支）+ nsh check / build
-  # ---------------------------------------------------------------------------
+  # 静态检查：Rust fmt / clippy + nsh check / build（不打包，PR 与 main 每次运行）
   check:
     name: Check · fmt / clippy / nsh check
     runs-on: windows-latest
@@ -46,6 +54,7 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: ext/vitrine-native -> target
+          key: check
 
       - name: Rust fmt
         run: cargo fmt --manifest-path ext/vitrine-native/Cargo.toml --all -- --check
@@ -59,9 +68,7 @@ jobs:
       - name: nsh build
         run: nsh build
 
-  # ---------------------------------------------------------------------------
   # 测试：nsh test 内含 vitrine-native 的 cargo test 与全部 TSX 无头用例（含移动端）
-  # ---------------------------------------------------------------------------
   test:
     name: Test · nsh test
     runs-on: windows-latest
@@ -80,247 +87,16 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: ext/vitrine-native -> target
+          key: test
+
+      # NSH 0.12 把 rustc 产物缓存在 ~/.nsh/cache/rustc；缓存它可跳过无头 runner 与依赖的重复编译。
+      - name: Cache NSH compiler cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.nsh/cache/rustc
+          key: nsh-rustc-windows-${{ env.NSH_VERSION }}-${{ hashFiles('nsh.lock', 'ext/vitrine-native/Cargo.lock') }}-v1
+          restore-keys: |
+            nsh-rustc-windows-${{ env.NSH_VERSION }}-
 
       - name: nsh test (cargo test + TSX headless)
         run: nsh test
-
-  # ---------------------------------------------------------------------------
-  # Windows 打包：与 check / test 并行，不再串行等待
-  # 产出：安装包 / 便携 zip / 带版本号的更新归档 / MSIX（配置证书时签名）
-  # ---------------------------------------------------------------------------
-  package-windows:
-    name: Package · Windows x64
-    runs-on: windows-latest
-    timeout-minutes: 45
-    env:
-      WINDOWS_CERT_PFX_BASE64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: native-shell/setup-nsh@v1
-        with:
-          version: ${{ env.NSH_VERSION }}
-
-      - name: Setup Rust (stable)
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Cache Cargo (vitrine-native)
-        uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: ext/vitrine-native -> target
-
-      - name: Cache NSH release runner (Windows)
-        uses: actions/cache@v6
-        with:
-          path: |
-            target/runner
-            .nsh/rust/.built
-          key: nsh-runner-windows-${{ env.NSH_VERSION }}-${{ hashFiles('nsh.json', 'nsh.lock', 'ext/vitrine-native/Cargo.toml', 'ext/vitrine-native/Cargo.lock', 'ext/vitrine-native/src/**') }}
-          restore-keys: |
-            nsh-runner-windows-${{ env.NSH_VERSION }}-
-
-      - name: Prepare MSIX signing certificate (optional)
-        if: env.WINDOWS_CERT_PFX_BASE64 != ''
-        shell: pwsh
-        run: |
-          $path = Join-Path $env:RUNNER_TEMP "vitrine-sign.pfx"
-          [IO.File]::WriteAllBytes($path, [Convert]::FromBase64String($env:WINDOWS_CERT_PFX_BASE64))
-          "SIGN_PFX=$path" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-
-      - name: Package (Windows x64)
-        shell: pwsh
-        env:
-          NSH_WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
-        run: |
-          nsh package --target windows
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $msixArgs = @("package", "--target", "windows", "--format", "msix")
-          if ($env:SIGN_PFX) { $msixArgs += @("--sign", $env:SIGN_PFX) }
-          nsh @msixArgs
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          if (-not (Test-Path ".nsh/out/Vitrine.msix")) { throw "Vitrine.msix 未生成" }
-          Get-ChildItem .nsh/out | Select-Object Name, Length
-
-      - name: Upload Windows package
-        uses: actions/upload-artifact@v7
-        with:
-          name: vitrine-windows-x64
-          path: |
-            .nsh/out/Vitrine.zip
-            .nsh/out/Vitrine-setup.exe
-            .nsh/out/Vitrine-windows.map
-            .nsh/out/Vitrine.msix
-            .nsh/out/Vitrine-*-windows-*.zip
-          if-no-files-found: error
-
-  # ---------------------------------------------------------------------------
-  # Android 打包：arm64-v8a APK（与 Windows 打包并行）
-  # 配置 ANDROID_KEYSTORE_* 时用同一把发布密钥签名，保证应用内自更新可覆盖安装
-  # ---------------------------------------------------------------------------
-  package-android:
-    name: Package · Android (arm64-v8a)
-    runs-on: windows-latest
-    timeout-minutes: 60
-    env:
-      ANDROID_NDK_VERSION: 27.2.12479018
-      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: native-shell/setup-nsh@v1
-        with:
-          version: ${{ env.NSH_VERSION }}
-          components: android, android-link-kit
-
-      - name: Setup JDK 17
-        uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: "17"
-
-      # windows-latest 镜像已带 Android SDK（ANDROID_HOME=C:\Android\android-sdk）与 licenses；
-      # 不再用 android-actions/setup-android@v3（它会对 sdkmanager 执行已不存在的 "tools" 包而失败）。
-      - name: Install Android platform / build-tools / NDK
-        shell: pwsh
-        run: |
-          $sdk = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } elseif ($env:ANDROID_SDK_ROOT) { $env:ANDROID_SDK_ROOT } else { "$env:LOCALAPPDATA\Android\Sdk" }
-          if (-not (Test-Path $sdk)) { throw "Android SDK not found at $sdk" }
-          "ANDROID_HOME=$sdk" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          "ANDROID_SDK_ROOT=$sdk" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          $sdkmanager = Get-ChildItem (Join-Path $sdk "cmdline-tools") -Recurse -Filter "sdkmanager.bat" -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -First 1
-          if (-not $sdkmanager) { throw "sdkmanager.bat not found under $sdk\cmdline-tools" }
-          "sdkmanager: $($sdkmanager.FullName)"
-          ("y`n" * 40) | & $sdkmanager.FullName --sdk_root="$sdk" "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;$env:ANDROID_NDK_VERSION" 2>&1 | Select-Object -Last 20
-          if ($LASTEXITCODE -ne 0) { throw "sdkmanager exited with $LASTEXITCODE" }
-          $ndk = Join-Path $sdk "ndk\$env:ANDROID_NDK_VERSION"
-          if (-not (Test-Path $ndk)) { throw "NDK not found at $ndk" }
-          "ANDROID_NDK_HOME=$ndk" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          "NDK ready: $ndk"
-
-      - name: Setup Rust (stable + Android target)
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-linux-android
-
-      - name: Cache Cargo (vitrine-native)
-        uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: ext/vitrine-native -> target
-          key: android-arm64
-
-      - name: Cache NSH release runner (Android)
-        uses: actions/cache@v6
-        with:
-          path: |
-            target/runner
-            .nsh/rust/.built
-          key: nsh-runner-android-${{ env.NSH_VERSION }}-${{ hashFiles('nsh.json', 'nsh.lock', 'ext/vitrine-native/Cargo.toml', 'ext/vitrine-native/Cargo.lock', 'ext/vitrine-native/src/**') }}
-          restore-keys: |
-            nsh-runner-android-${{ env.NSH_VERSION }}-
-
-      - name: Prepare Android release keystore (optional)
-        if: env.ANDROID_KEYSTORE_BASE64 != ''
-        shell: pwsh
-        run: |
-          $path = Join-Path $env:RUNNER_TEMP "vitrine-release.p12"
-          [IO.File]::WriteAllBytes($path, [Convert]::FromBase64String($env:ANDROID_KEYSTORE_BASE64))
-          "ANDROID_KEYSTORE_FILE=$path" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-
-      - name: Package (Android arm64-v8a)
-        shell: pwsh
-        env:
-          NSH_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-        run: |
-          $nshArgs = @("package", "--target", "android", "--abi", "arm64-v8a")
-          if ($env:ANDROID_KEYSTORE_FILE) {
-            $nshArgs += @("--keystore", $env:ANDROID_KEYSTORE_FILE, "--key-alias", $env:ANDROID_KEY_ALIAS)
-          }
-          nsh @nshArgs
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Get-ChildItem .nsh/out | Select-Object Name, Length
-
-      - name: Upload Android package
-        uses: actions/upload-artifact@v7
-        with:
-          name: vitrine-android-arm64
-          path: |
-            .nsh/out/Vitrine.apk
-            .nsh/out/Vitrine-android.map
-            .nsh/out/Vitrine-*-android-*.apk
-          if-no-files-found: error
-
-  # ---------------------------------------------------------------------------
-  # 标签发布：汇总 Windows + Android 产物，生成并签名更新清单（latest.json / .sig）
-  # ---------------------------------------------------------------------------
-  release:
-    name: GitHub Release (tag)
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [package-windows, package-android]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: native-shell/setup-nsh@v1
-        with:
-          version: ${{ env.NSH_VERSION }}
-
-      - name: Download Windows package
-        uses: actions/download-artifact@v8
-        with:
-          name: vitrine-windows-x64
-          path: dist
-
-      - name: Download Android package
-        uses: actions/download-artifact@v8
-        with:
-          name: vitrine-android-arm64
-          path: dist
-
-      - name: Build signed update manifest
-        shell: bash
-        env:
-          UPDATE_SECRET: ${{ secrets.UPDATE_SECRET }}
-          TAG: ${{ github.ref_name }}
-        run: |
-          set -euo pipefail
-          key="$RUNNER_TEMP/update.secret"
-          printf '%s' "$UPDATE_SECRET" > "$key"
-          chmod 600 "$key"
-          shopt -s nullglob
-          archives=(dist/Vitrine-*-windows-*.zip dist/Vitrine-*-android-*.apk)
-          if [ ${#archives[@]} -eq 0 ]; then
-            echo "没有找到带版本号的更新归档" >&2
-            exit 1
-          fi
-          nsh update-manifest "${archives[@]}" \
-            --notes CHANGELOG.md \
-            --key "$key" \
-            --base-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}" \
-            -o dist
-          rm -f "$key"
-          ls -lh dist
-
-      - name: Create or update GitHub Release
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-        run: |
-          set -euo pipefail
-          shopt -s nullglob
-          assets=(dist/*)
-          if [ ${#assets[@]} -eq 0 ]; then
-            echo "dist 为空" >&2
-            exit 1
-          fi
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$TAG" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --clobber
-          else
-            gh release create "$TAG" "${assets[@]}" \
-              --repo "$GITHUB_REPOSITORY" \
-              --title "Vitrine $TAG" \
-              --notes-file CHANGELOG.md
-          fi

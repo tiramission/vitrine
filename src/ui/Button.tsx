@@ -3,6 +3,7 @@ import type { JSX } from "nsh";
 import { Text, View } from "nsh";
 import { Button as BaseButton, Tooltip } from "nsh/base";
 import { Icon, type IconName } from "./Icon";
+import { Spinner } from "./Spinner";
 import { cx, FOCUS_RING, RADIUS, type Tone } from "./tokens";
 import { motionClass } from "./motion";
 import { isTouch } from "./responsive";
@@ -110,7 +111,7 @@ export function Button(props: {
       )}
     >
       {props.loading ? (
-        <Icon name="loader-circle" size={s().icon} tone={v().icon} />
+        <Spinner size={s().icon} tone={v().icon} />
       ) : props.icon ? (
         <Icon name={props.icon} size={s().icon} tone={v().icon} />
       ) : null}

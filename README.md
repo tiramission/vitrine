@@ -8,7 +8,7 @@
 
 - 仓库：<https://github.com/tiramission/vitrine>
 - 产品官网：<https://tiramission.github.io/vitrine/>
-- 最新版本：v0.3.0（见 [Releases](https://github.com/tiramission/vitrine/releases/tag/v0.3.0)）
+- 最新版本：v0.3.1（见 [Releases](https://github.com/tiramission/vitrine/releases/tag/v0.3.1)）
 - 文档：[PRD](docs/PRD.md) · [插件规范](docs/plugin-spec.md) · [插件契约 WIT](wit/site-plugin.wit) · [设计系统](DESIGN.md) · [隐私政策](PRIVACY.md) · [更新日志](CHANGELOG.md)
 
 ## 特性
@@ -25,14 +25,14 @@
 - **移动端（Android，v0.2.0 起）**：同一套 TSX 代码在手机上使用紧凑布局——侧栏收进左侧抽屉（宽度 84% 且 ≤ 300dp、scrim 点击收起，带滑入/淡入动效），各页顶栏菜单按钮，安全区避让，触控控件 ≥ 40–48dp；系统返回键依次关灯箱/解锁框/抽屉、退页面；灯箱支持双指捏合缩放（1–4×）、双击放大、放大后拖动、左右滑动切换，缩放控件移到底部缩放条；插件安装走系统文档选择器（`Picker.pickFiles`，32 MiB 上限）并直接提交字节给宿主检查/安装；设置与下载中心以“复制目录路径”替代桌面文件夹动作。**v0.3.0 修复 Android 上请求线程 TLS 初始化 panic（改用内置 webpki-roots + 预配置 rustls），分类加载恢复正常。**
 - **设计**：暖白画廊 + 中性暗房两套语义主题令牌，`src/ui/` 控件层，Lucide SVG 图标，浅/深色跟随系统，完整动效清单并尊重“减少动态效果”；响应式判定集中在 `src/ui/responsive.ts`（断点 760）。
 
-## 截图（真机 1860×1170）
+## 截图（真机 1860×1172）
 
-> 以下前两张为 **v0.3.0 打包版真机截图**（1882×1183，含自绘标题栏）；其余 14 张为 v0.2.0 真机验收截图。v0.3.0 的详情页下载区前移与「关于与更新」面板由 `nsh test` 无头用例覆盖。
+> 以下前两张为 **v0.3.0/v0.3.1 打包版真机截图**（1860×1172，已裁掉窗口抓取带出的黑边，含自绘标题栏）；其余 14 张为 v0.2.0 真机验收截图。v0.3.0 的详情页下载区前移与「关于与更新」面板由 `nsh test` 无头用例覆盖。
 
 | 场景 | 浅色 | 深色 |
 | --- | --- | --- |
-| 空画廊（全新安装，v0.3.0 真机） | ![空画廊](screenshots/00-empty-light-v030.png) | — |
-| 浏览（分类树 + 帖子网格，v0.3.0 真机） | ![浏览-浅色](screenshots/01-browse-light-v030.png) | ![浏览-深色](screenshots/12-browse-dark.png) |
+| 空画廊（全新安装，v0.3.1 真机） | ![空画廊](screenshots/00-empty-light-v031.png) | — |
+| 浏览（分类树 + 帖子网格，v0.3.1 真机） | ![浏览-浅色](screenshots/01-browse-light-v031.png) | ![浏览-深色](screenshots/12-browse-dark.png) |
 | 帖子详情 | ![详情-浅色](screenshots/02-detail-light.png) | ![详情-深色](screenshots/13-detail-dark.png) |
 | 图片灯箱 | ![灯箱](screenshots/03-viewer-light.png) | — |
 | 视频播放 | ![视频](screenshots/04-video-detail-light.png) | — |
@@ -45,7 +45,7 @@
 
 ## 快速开始（Windows x64）
 
-1. 从 [Releases v0.3.0](https://github.com/tiramission/vitrine/releases/tag/v0.3.0) 下载：
+1. 从 [Releases v0.3.1](https://github.com/tiramission/vitrine/releases/tag/v0.3.1) 下载：
    - `Vitrine-setup.exe` 安装包，或 `Vitrine.zip` 便携包解压后运行 `Vitrine/Vitrine.exe`；
    - `Vitrine.msix`：MSIX 包（适合提交 Microsoft Store，或在配置受信任证书后侧载；未签名 MSIX 不能直接在普通桌面安装）。
    - 安装包、便携包与未签名 MSIX 未做商业代码签名：首次运行若出现 SmartScreen 提示，选择“更多信息 → 仍要运行”。
@@ -59,9 +59,9 @@
 
    安装 `fixture.wasm` 后侧栏出现“示例画廊（Fixture）”：14 篇帖子、6 个分类、搜索、密码帖（`p-003` 密码 `vitrine`、`p-014` 密码 `winter-pass`）、视频帖、直链/网盘解析下载与解压密码（`vitrine`）。
 
-### Android（v0.3.0）
+### Android（v0.3.1）
 
-1. 从 [Releases v0.3.0](https://github.com/tiramission/vitrine/releases/tag/v0.3.0) 下载 `Vitrine.apk`（arm64-v8a，minSdk 26 / Android 8.0+，targetSdk 36）。CI 使用项目固定的 Android 发布密钥（Secrets `ANDROID_KEYSTORE_*`）签名，可覆盖升级并通过应用内自更新下载新 APK；首次安装需允许“安装未知来源应用”。
+1. 从 [Releases v0.3.1](https://github.com/tiramission/vitrine/releases/tag/v0.3.1) 下载 `Vitrine.apk`（arm64-v8a，minSdk 26 / Android 8.0+，targetSdk 36）。CI 使用项目固定的 Android 发布密钥（Secrets `ANDROID_KEYSTORE_*`）签名，可覆盖升级并通过应用内自更新下载新 APK；首次安装需允许“安装未知来源应用”。
 2. 首次启动同样是空画廊：点菜单按钮 → 插件管理（或空画廊引导按钮）→ 安装插件…，由系统文档选择器选择 `.wasm` 文件，核对清单与权限后安装。v0.3.0 修复了 Android 请求线程的 TLS 初始化 panic，插件网络请求改用内置根证书，分类与列表可正常加载。
 3. 手机端交互：左右滑动切换灯箱图片，双指捏合或双击放大，底部缩放条提供缩小/百分比/放大/适应/1:1；系统返回键依次关闭灯箱、解锁框、抽屉或退回上一页；设置页可复制下载目录路径（默认在应用数据目录的 `downloads/` 下，可用系统文件管理器查看）；「关于与更新」中下载 APK 后按系统提示完成安装。
 
@@ -133,12 +133,17 @@ nsh package --target windows --format msix   # 另产出 .nsh/out/Vitrine.msix�
 nsh package --target android --abi arm64-v8a   # 产出 .nsh/out/Vitrine.apk（需 Android SDK/NDK/JDK 与 Rust aarch64-linux-android 目标）
 nsh update-manifest .nsh/out/Vitrine-*-windows-*.zip .nsh/out/Vitrine-*-android-*.apk \
   --notes CHANGELOG.md --key keys/update.secret \
-  --base-url https://github.com/tiramission/vitrine/releases/download/v0.3.0 -o dist   # 生成 latest.json 与 latest.json.sig
+  --base-url https://github.com/tiramission/vitrine/releases/download/v0.3.1 -o dist   # 生成 latest.json 与 latest.json.sig
 ```
 
 Android 打包前置（本机或 CI）：NSH `nsh component add android android-link-kit`、JDK 17、Android SDK（`platform-tools`、`platforms;android-36`、`build-tools;36.0.0`、`ndk;27.2.12479018`，`ANDROID_NDK_HOME` 指向 NDK）、`rustup target add aarch64-linux-android`。
 
-> CI（`.github/workflows/ci.yml`）拆为并行 job：`check`（fmt / clippy / `nsh check` / `nsh build`）、`test`（`nsh test`）、`package-windows`（安装包 + 便携包 + 带版本号更新归档 + MSIX）、`package-android`（arm64-v8a APK，优先用发布密钥签名）；`v*` 标签由 `release` 汇总产物，运行 `nsh update-manifest` 生成并签名 `latest.json` / `latest.json.sig` 后创建 GitHub Release。NSH 安装用 `native-shell/setup-nsh@v1`（Android job 附带 `android, android-link-kit` 组件并缓存），其余 action 使用最新主版本；打包 job 用 `CARGO_PROFILE_RUNNER_LTO=thin`、`CARGO_PROFILE_RUNNER_CODEGEN_UNITS=16` 覆盖 runner 的 fat LTO 配置，并缓存 `target/runner` 与 `.nsh/rust/.built`（键仅含 Rust 输入）。
+> CI 拆分为两条流水线：
+>
+> - `.github/workflows/ci.yml`（PR / main 质量门禁，文档、官网、截图变动不触发）：`check`（fmt / clippy / `nsh check` / `nsh build`）与 `test`（`nsh test`，含 Rust 单测/e2e 与 TSX 无头测试）并行；`test` 用 `actions/cache@v6` 缓存 NSH 0.12 的 `~/.nsh/cache/rustc`。
+> - `.github/workflows/release.yml`（`v*` 标签，或 `workflow_dispatch` 手动仅打包验证）：`package-windows` 与 `package-android` 并行，再 `release` 汇总。Windows job 一次 `nsh package --target windows --format msix` 产出便携包、安装器、带版本号更新归档与 MSIX（配置 `WINDOWS_CERT_*` 时签名）；Android job 用 `native-shell/setup-nsh@v1`（`components: android, android-link-kit`）、`actions/setup-java@v6`、`android-actions/setup-android@v4` 安装 SDK/NDK，用 `timheuer/base64-to-file@v2` 解码 keystore 后 `nsh package --target android --abi arm64-v8a`（配置 `ANDROID_KEYSTORE_*` 时用发布密钥签名）。
+> - `release` job 用 `actions/github-script@v9` 从 `CHANGELOG.md` 只提取当前 tag 的版本章节写入 `release-notes.md`，`nsh update-manifest` 用它生成并签名 `latest.json` / `latest.json.sig`，再由 `softprops/action-gh-release@v3` 发布（Release 正文与更新说明都只含当前版本）。
+> - 缓存：`Swatinem/rust-cache@v2` 缓存 `vitrine-native` Cargo target，`actions/cache@v6` 缓存 `~/.nsh/cache/rustc`（Windows / Android 分键，键含 NSH 版本与锁文件哈希）；打包 job 用 `CARGO_PROFILE_RUNNER_LTO=thin`、`CARGO_PROFILE_RUNNER_CODEGEN_UNITS=16` 覆盖 runner 的 fat LTO 配置。所有 action 保持最新主版本。
 >
 > `.github/workflows/pages.yml` 在 `website/**` 变更时用 `actions/configure-pages@v6`、`upload-pages-artifact@v5`、`deploy-pages@v5` 部署产品官网到 GitHub Pages。
 >
@@ -184,6 +189,16 @@ python scripts/gen_fixture_site.py  # 生成 examples/fixture-site/posts.json �
 | 6 | MSIX 打包 | `package-windows` 产出 `Vitrine.msix` 并随 Release 发布（可选证书签名） |
 | 7 | 产品官网 | `website/index.html` 部署到 <https://tiramission.github.io/vitrine/>（Pages workflow） |
 | 8 | 隐私与文档 | `PRIVACY.md`、`CHANGELOG.md` v0.3.0、`DESIGN.md` v0.3.0 动效清单、`docs/PRD.md` §17、README |
+
+## 验收对照（v0.3.1 体验修补与 CI）
+
+| # | 验收项 | 证据 |
+| --- | --- | --- |
+| 1 | 安装插件按钮加载图标持续旋转 | `src/ui/Spinner.tsx` 使用 `createMotion({ enter: "spin" })`，`Button` loading 复用 `Spinner`；`Skeleton` / 不确定态 `ProgressBar` 用 `glow`；`UpdatePanel` 检查中用 `Spinner`；全仓无 `animate-spin` / `animate-pulse` |
+| 2 | 真机截图无黑边 | `screenshots/00-empty-light-v031.png`、`01-browse-light-v031.png` 与官网副本为 1860×1172，裁掉左/右/下各 11px 黑边 |
+| 3 | Release notes 只含当前版本 | `release.yml` 用 `actions/github-script@v9` 提取 `CHANGELOG.md` 当前 tag 章节；Release 正文与 `latest.json` 的 `notes` 共用 `release-notes.md` |
+| 4 | CI 拆分、提速、流行 Action | `ci.yml`（check + test）与 `release.yml`（package-windows + package-android + release）分离；缓存 `~/.nsh/cache/rustc`；使用 `android-actions/setup-android@v4`、`timheuer/base64-to-file@v2`、`actions/github-script@v9`、`softprops/action-gh-release@v3` 等最新主版本 |
+| 5 | 流程 | Issue #1 跟踪、PR 合并、tag `v0.3.1` 发布 |
 
 ## 许可
 

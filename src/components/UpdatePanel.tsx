@@ -104,7 +104,12 @@ export function UpdatePanel() {
     <View class="gap-3 p-3.5 border border-border bg-muted/30" style={{ borderRadius: 12 }} testID="update-panel">
       <View class="flex-row items-center gap-2.5">
         <View class={cx("size-9 items-center justify-center bg-brass/12 shrink-0", RADIUS.control)}>
-          <Icon name="refresh-cw" size={17} tone="brass" class={phase() === "checking" ? "animate-spin" : undefined} />
+          <If when={phase() === "checking"}>
+            <Spinner size={17} tone="brass" />
+          </If>
+          <If when={phase() !== "checking"}>
+            <Icon name="refresh-cw" size={17} tone="brass" />
+          </If>
         </View>
         <View class="flex-1 gap-1">
           <View class="flex-row items-center gap-2 flex-wrap">

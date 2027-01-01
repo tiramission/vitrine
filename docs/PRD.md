@@ -361,3 +361,36 @@
 - v0.3.0 Release 附带 `latest.json`、`latest.json.sig`；线上 `https://github.com/tiramission/vitrine/releases/latest/download/latest.json` 可被应用读取并通过验签。
 - 产品官网部署至 `https://tiramission.github.io/vitrine/`。
 - 安全：`keys/update.secret`、`vitrine-keys/` 不入库；仓库只提交 `keys/update.pub`。
+
+## 18. v0.3.1：发布体验与 CI 优化
+
+### 18.1 目标
+
+修复 v0.3.0 用户反馈的四个体验/工程问题，并把仓库变更流程切换为 Issue + PR 管理：
+
+1. 插件安装按钮的加载图标在真机上静止不动；
+2. v0.3.0 真机截图左右与底部存在黑边；
+3. GitHub Release notes 与 `latest.json` 的 `notes` 被写入整份 `CHANGELOG.md`；
+4. CI 结构臃肿（PR / main 也执行 Android/Windows 打包）、缓存路径错误、部分步骤仍在跑自写脚本，需要拆分提速并统一使用公开流行 Action 的最新主版本。
+
+### 18.2 问题与方案
+
+| # | 问题 | 方案 | 验收 |
+| --- | --- | --- | --- |
+| 1 | 加载图标静止：`Spinner` / `Skeleton` / 不确定进度使用 `animate-spin` / `animate-pulse`，NSH 运行时没有对应 CSS 关键帧 | 新增 `src/ui/Spinner.tsx`：`createMotion({ enter: "spin" })` 绑定到图标容器 `style`；`Button` loading 直接渲染 `Spinner`；`Skeleton` 与不确定态 `ProgressBar` 用 `createMotion({ enter: "glow" })`；`UpdatePanel` 检查中使用 `Spinner` | 全仓无 `animate-spin` / `animate-pulse`；`nsh check` / `nsh test` 通过；DESIGN 动效清单更新 |
+| 2 | 真机截图黑边：窗口抓取（`PrintWindow`）得到 1882×1183，其中左/右/下各 11px 为纯黑，有效客户区 1860×1172 | 按有效客户区裁掉黑边，输出 1860×1172 截图并替换 `screenshots/` 与 `website/assets/screenshots/` 副本；文档与官网尺寸说明同步 | 像素扫描四边无黑边；README / DESIGN / 官网标注一致 |
+| 3 | Release notes 含全部版本 changelog | `release.yml` 的 `release` job 用 `actions/github-script@v9` 从 `CHANGELOG.md` 只提取当前 tag 的 `## [vX.Y.Z]` 章节写入 `release-notes.md`，同时供 `nsh update-manifest --notes` 与 `softprops/action-gh-release@v3` 的 `body_path` 使用；缺少当前版本章节时失败 | `v0.3.1` Release 正文与 `latest.json` 的 `notes` 仅含 v0.3.1 章节，不含 v0.3.0/0.2.0/0.1.0 |
+| 4 | CI 慢且拆分不合理 | 拆为 `.github/workflows/ci.yml`（PR/main：`check` + `test`，文档/官网/截图改动不触发）与 `.github/workflows/release.yml`（tag：`package-windows` + `package-android` 并行 → `release`；支持手动 dispatch 仅打包）；缓存 NSH 真实的 `~/.nsh/cache/rustc`（替换无效的 `target/runner`、`.nsh/rust/.built`）；Windows 一次 `nsh package --target windows --format msix` 产出全部 Windows 产物；Android SDK 用 `android-actions/setup-android@v4`、证书/keystore 用 `timheuer/base64-to-file@v2`、发布用 `softprops/action-gh-release@v3`、说明提取用 `actions/github-script@v9` | PR CI 只跑检查与测试；tag run 打包并行且发布成功；缓存命中后 `nsh test` 与打包 job 编译耗时下降 |
+
+### 18.3 流程与版本
+
+- 从本版本起，仓库变更通过 GitHub Issue 跟踪、PR 评审合并；本轮对应 Issue #1，分支 `fix/v0.3.1-release-polish`。
+- 版本号 `0.3.1`、build `4`（`nsh.json`、`ext/vitrine-native/Cargo.toml`、`Cargo.lock`、`nsh.lock` 同步）。
+- 文档：`CHANGELOG.md` 新增 v0.3.1 章节；`README.md`、`DESIGN.md`、`PRIVACY.md`、`website/index.html` 更新版本、截图与 CI 说明。
+
+### 18.4 验收（v0.3.1）
+
+- `nsh check`、`nsh test`（63 项）通过；`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings` 通过。
+- 全仓不再使用无效的 `animate-spin` / `animate-pulse` 类；安装插件按钮、更新检查、加载占位与不确定进度使用 NSH 原生 `createMotion`。
+- 两张 v0.3.0+ 真机截图尺寸为 1860×1172，左右/上下无黑边，文档与官网引用同步。
+- PR CI 只运行 `check` / `test`；tag `v0.3.1` 的 Release 正文与 `latest.json` 的 `notes` 仅含 v0.3.1 章节；Windows / Android 产物与签名清单齐全。

@@ -2,6 +2,30 @@
 
 本项目的所有重要变更都记录在此文件。格式参照 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [v0.3.1] - 2027-01-01
+
+**发布体验修补**：修复加载动画静止与真机截图黑边，Release Notes 与更新清单只输出当前版本说明，并拆分、加速 CI。
+
+### 修复
+
+- **加载动画静止**：`Spinner`、`Skeleton`、不确定态 `ProgressBar` 与更新检查图标改用 NSH 原生 `createMotion`（`spin` 无限旋转、`glow` 呼吸脉冲），由 NSH 运行时驱动并自动尊重系统“减少动态效果”；`Button` 的 `loading` 状态直接复用 `Spinner`，插件安装「安装插件…」、更新检查与加载占位都有持续动效。移除 NSH 中不生效的 `animate-spin` / `animate-pulse` 类
+- **真机截图左右/底部黑边**：裁剪 v0.3.0 Windows 打包版窗口抓取带出的左、右、下各 11px 纯黑边（1882×1183 → 1860×1172 有效客户区），同步替换 `screenshots/` 与 `website/assets/screenshots/` 中的副本并修正文档尺寸说明
+- **Release Notes 只含当前版本**：发布流水线用 `actions/github-script@v9` 从 `CHANGELOG.md` 只提取当前 tag 对应版本章节写入 `release-notes.md`；GitHub Release 正文与 `latest.json` 的 `notes` 共用该文件，找不到当前版本章节时直接失败
+
+### 变更
+
+- **CI 合理拆分**：`.github/workflows/ci.yml` 只保留 `check` 与 `test`（PR / main，文档、官网、截图改动不触发）；新增 `.github/workflows/release.yml` 承担 tag 的 `package-windows` / `package-android` / `release`，并支持 `workflow_dispatch` 手动触发打包验证
+- **CI 提速与 Action 更新**：
+  - `nsh test` 与打包 job 用 `actions/cache@v6` 缓存 NSH 0.12 真正的 rustc 内容寻址缓存 `~/.nsh/cache/rustc`（替换此前无效的 `target/runner`、`.nsh/rust/.built` 路径），Windows 与 Android 分键并保留 restore key
+  - Windows 打包一次 `nsh package --target windows --format msix` 同时产出便携 zip、安装器、带版本号更新归档与 MSIX
+  - Android SDK 改用 `android-actions/setup-android@v4`，证书/keystore 解码改用 `timheuer/base64-to-file@v2`，Release 发布改用 `softprops/action-gh-release@v3`，发布说明提取使用 `actions/github-script@v9`；全部 action 保持最新主版本，移除手写长脚本
+
+### 质量门禁
+
+- `nsh check`、`nsh test`（63 项：36 项 Rust 单测 + 2 项 Rust e2e + 25 条 TSX 无头测试）全部通过；`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings` 通过
+- `docs/PRD.md` 新增 §18，`README.md`、`DESIGN.md`、`PRIVACY.md`、产品官网同步至 v0.3.1
+- CI 拆分与缓存优化在 v0.3.1 tag 发布 run 中验证：Release 正文与 `latest.json` 的 `notes` 仅含 v0.3.1 章节
+
 ## [v0.3.0] - 2027-01-01
 
 **产品化版本**：修复 Android 分类加载崩溃，补齐桌面自绘标题栏、图集下载区前移、安装过渡动画、应用内自更新、MSIX 打包、产品官网与签名发布流水线。
