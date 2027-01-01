@@ -104,16 +104,37 @@ jobs:
           }
           "MSIX signed by $($sig.SignerCertificate.Subject) (thumbprint $($sig.SignerCertificate.Thumbprint))" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
 
+      # 统一资产名为 Vitrine-<版本>-<平台>-<架构>[-角色].<扩展名>：
+      # 便携 zip 直接复用 nsh 生成的带版本号更新归档，不再重复上传 Vitrine.zip；
+      # source map 两个平台内容一致，只保留一份 Vitrine-<版本>-bundle.map。
+      - name: Normalize Windows release assets
+        shell: pwsh
+        run: |
+          $version = (Get-Content -LiteralPath 'nsh.json' -Raw | ConvertFrom-Json).version
+          $prefix = "Vitrine-$version-windows-x86_64"
+          $out = '.nsh/out'
+          $archive = Join-Path $out "$prefix.zip"
+          if (-not (Test-Path -LiteralPath $archive)) { throw "缺少带版本号的便携/更新归档：$archive" }
+          $renames = @{
+            'Vitrine-setup.exe'   = "$prefix-setup.exe"
+            'Vitrine.msix'        = "$prefix.msix"
+            'Vitrine-windows.map' = "Vitrine-$version-bundle.map"
+          }
+          foreach ($source in $renames.Keys) {
+            $path = Join-Path $out $source
+            if (-not (Test-Path -LiteralPath $path)) { throw "缺少打包产物：$path" }
+            Rename-Item -LiteralPath $path -NewName $renames[$source]
+          }
+
       - name: Upload Windows package
         uses: actions/upload-artifact@v7
         with:
           name: vitrine-windows-x64
           path: |
-            .nsh/out/Vitrine.zip
-            .nsh/out/Vitrine-setup.exe
-            .nsh/out/Vitrine-windows.map
-            .nsh/out/Vitrine.msix
-            .nsh/out/Vitrine-*-windows-*.zip
+            .nsh/out/Vitrine-*-windows-x86_64.zip
+            .nsh/out/Vitrine-*-windows-x86_64-setup.exe
+            .nsh/out/Vitrine-*-windows-x86_64.msix
+            .nsh/out/Vitrine-*-bundle.map
           if-no-files-found: error
 
   # ---------------------------------------------------------------------------
@@ -197,9 +218,7 @@ jobs:
         with:
           name: vitrine-android-arm64
           path: |
-            .nsh/out/Vitrine.apk
-            .nsh/out/Vitrine-android.map
-            .nsh/out/Vitrine-*-android-*.apk
+            .nsh/out/Vitrine-*-android-aarch64.apk
           if-no-files-found: error
 
   # ---------------------------------------------------------------------------
@@ -265,7 +284,7 @@ jobs:
           chmod 600 "$key"
           trap 'rm -f "$key"' EXIT
           shopt -s nullglob
-          archives=(dist/Vitrine-*-windows-*.zip dist/Vitrine-*-android-*.apk)
+          archives=(dist/Vitrine-*-windows-x86_64.zip dist/Vitrine-*-android-aarch64.apk)
           if [ ${#archives[@]} -eq 0 ]; then
             echo "没有找到带版本号的更新归档" >&2
             exit 1

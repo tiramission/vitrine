@@ -1,5 +1,5 @@
 // Vitrine 界面层无头测试：用内存宿主（tests/mock-host.ts）替换 vitrine-native 与文件选择器，
-// 覆盖 docs/PRD.md §11 验收里的首次安装、浏览筛选、分页去重、密码帖、灯箱、视频、下载闭环、插件管理与设置。
+// 覆盖 README「验收对照」里的首次安装、浏览筛选、分页去重、密码帖、灯箱、视频、下载闭环、插件管理与设置。
 import { expect, open, test, type App } from "nsh/test";
 import type { OpenOptions } from "nsh/test";
 import {
@@ -755,9 +755,9 @@ test("设置：下载目录、并发数、代理校验、主题切换、缓存�
   expect(page).toContain("宿主状态正常");
 
   // 关于：版本、更新面板与外链
-  expect(page).toContain("v0.4.0");
+  expect(page).toContain("v0.4.1");
   expect(page).toContain("NSH 0.12.0");
-  expect(page).toContain("build 5");
+  expect(page).toContain("build 6");
   await app.press("id:settings-repo");
   await app.wait(50);
   expect(app.openedUrls()).toContain("https://github.com/tiramission/vitrine");
@@ -886,9 +886,9 @@ test("应用内更新：已是最新、手动检查、前往发布页与失败�
 
   // 无应用内安装能力（例如商店版本）：提供前往发布页
   host.state.updateResult = {
-    version: "0.4.1",
+    version: "0.5.1",
     notes: null,
-    url: "https://example.test/vitrine-0.4.1.apk",
+    url: "https://example.test/vitrine-0.5.1.apk",
     canInstall: false,
     shell: false,
   };
@@ -897,7 +897,7 @@ test("应用内更新：已是最新、手动检查、前往发布页与失败�
   expect(app.shows("id:update-download")).toBe(false);
   await app.press("id:update-open-url");
   await app.wait(40);
-  expect(app.openedUrls()).toContain("https://example.test/vitrine-0.4.1.apk");
+  expect(app.openedUrls()).toContain("https://example.test/vitrine-0.5.1.apk");
   await app.press("id:update-dismiss");
   await app.wait(40);
   expect(app.shows("id:update-available")).toBe(false);

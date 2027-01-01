@@ -2,6 +2,29 @@
 
 本项目的所有重要变更都记录在此文件。格式参照 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [v0.4.1] - 2027-01-01
+
+**文档精简与 Release 资产规范**：移除 PRD 文档，统一发布资产命名并消除重复产物。
+
+### 变更
+
+- **移除 PRD 文档**：删除 `docs/PRD.md`，清理 README、官网与测试注释中的引用；插件规范保留在 `docs/plugin-spec.md`，验收对照保留在 README
+- **Release 资产统一命名**：所有平台产物统一为 `Vitrine-<版本>-<平台>-<架构>[-角色].<扩展名>`：
+  - `Vitrine-<版本>-windows-x86_64.zip`：便携包，同时作为 Windows 应用内更新归档（不再重复上传 `Vitrine.zip`）
+  - `Vitrine-<版本>-windows-x86_64-setup.exe`：Windows 安装器
+  - `Vitrine-<版本>-windows-x86_64.msix`：自签名 MSIX 安装包
+  - `Vitrine-<版本>-android-aarch64.apk`：Android arm64 安装包，同时作为 Android 应用内更新归档（不再重复上传 `Vitrine.apk`）
+  - `Vitrine-<版本>-bundle.map`：单一 JS source map（原 Windows/Android 两份内容相同的 map 合并）
+  - `Vitrine-msix-sign.cer`、`latest.json`、`latest.json.sig` 保持稳定文件名
+- **官网下载适配**：下载按钮默认指向 Releases 页，页面加载时通过 GitHub Releases API 解析最新版本的版本化资产地址；API 不可用时回退到 Releases 页
+- **打包流水线**：`release.yml` 在 Windows 打包后校验并重命名安装器、MSIX 与 source map，Android 打包只上传带版本号的 APK，更新清单继续用带版本号的 zip / apk 生成并签名
+
+### 质量门禁
+
+- `nsh check`、`nsh test`（66 项）通过；`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings` 通过
+- `README.md`、`DESIGN.md`、`PRIVACY.md`、`website/index.html` 同步至 v0.4.1；仓库不再包含 `docs/PRD.md`
+- 发布 v0.4.1 验证新资产命名、`latest.json` 归档地址与官网下载解析
+
 ## [v0.4.0] - 2027-01-01
 
 **移动端体验与交付打磨**：Android 视频播放修复、灯箱原生级跟手缩放、下载中心任务管理、移动端全面重设计，以及自签名 MSIX 交付。

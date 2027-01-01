@@ -1,6 +1,6 @@
 # Vitrine 设计系统（DESIGN）
 
-> 适用版本：v0.4.0 · 目标平台：Windows 桌面（键盘 + 鼠标，窗口 1240×780，最小 960×600）与 Android 移动端
+> 适用版本：v0.4.1 · 目标平台：Windows 桌面（键盘 + 鼠标，窗口 1240×780，最小 960×600）与 Android 移动端
 > 主题令牌：[`theme/vitrine.json`](theme/vitrine.json) · TS 侧令牌：[`src/ui/tokens.ts`](src/ui/tokens.ts) / [`src/ui/motion.ts`](src/ui/motion.ts)
 
 ## 1. 设计主张
@@ -316,7 +316,7 @@
 ### 12.5 自签名 MSIX
 
 - 证书：Subject `CN=Vitrine`，RSA 3072，SHA-256，有效期 5 年；公开证书 `keys/vitrine-msix-sign.cer`，私钥材料仅保存在本地 `vitrine-keys/`（gitignored）与 GitHub Secrets。
-- CI：`release.yml` 解码 `WINDOWS_CERT_PFX_BASE64` / `WINDOWS_CERT_PASSWORD`，缺失即失败；`nsh package --format msix --sign` 签名后用 PowerShell 校验签名主体包含 `CN=Vitrine`；Release 附带 `Vitrine-msix-sign.cer`。
+- CI：`release.yml` 解码 `WINDOWS_CERT_PFX_BASE64` / `WINDOWS_CERT_PASSWORD`，缺失即失败；`nsh package --format msix --sign` 签名后用 PowerShell 校验签名主体包含 `CN=Vitrine`；打包 job 将资产统一改名为 `Vitrine-<版本>-windows-x86_64.msix` 等版本化名称，Release 附带 `Vitrine-msix-sign.cer`。
 - 用户安装：先运行 `scripts/install-msix-cert.ps1` 或手动将证书导入「受信任的根证书颁发机构」与「受信任的人」，再安装 `Vitrine.msix`。
 
 ### 12.6 验证与未决
