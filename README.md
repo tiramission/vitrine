@@ -27,12 +27,12 @@
 
 ## 截图（真机 1860×1170）
 
-> 以下 16 张为 v0.2.0 真机验收截图；v0.3.0 新增的自绘标题栏、详情页下载区前移与「关于与更新」面板见官网预览与 `nsh test` 无头用例，截图将在后续版本重拍。
+> 以下前两张为 **v0.3.0 打包版真机截图**（1882×1183，含自绘标题栏）；其余 14 张为 v0.2.0 真机验收截图。v0.3.0 的详情页下载区前移与「关于与更新」面板由 `nsh test` 无头用例覆盖。
 
 | 场景 | 浅色 | 深色 |
 | --- | --- | --- |
-| 空画廊（全新安装） | ![空画廊](screenshots/00-empty-light.png) | — |
-| 浏览（分类树 + 帖子网格） | ![浏览-浅色](screenshots/01-browse-light.png) | ![浏览-深色](screenshots/12-browse-dark.png) |
+| 空画廊（全新安装，v0.3.0 真机） | ![空画廊](screenshots/00-empty-light-v030.png) | — |
+| 浏览（分类树 + 帖子网格，v0.3.0 真机） | ![浏览-浅色](screenshots/01-browse-light-v030.png) | ![浏览-深色](screenshots/12-browse-dark.png) |
 | 帖子详情 | ![详情-浅色](screenshots/02-detail-light.png) | ![详情-深色](screenshots/13-detail-dark.png) |
 | 图片灯箱 | ![灯箱](screenshots/03-viewer-light.png) | — |
 | 视频播放 | ![视频](screenshots/04-video-detail-light.png) | — |

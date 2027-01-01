@@ -30,6 +30,7 @@
 - `nsh check`、`nsh test`（63 项：36 项 Rust 单测 + 2 项 Rust 端到端验收 + 25 条 TSX 无头测试，含桌面标题栏、更新全流程、移动端更新与安装过渡态用例）全部通过
 - Rust：`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings` 全部通过
 - Android TLS 修复与发布签名由 CI `package-android` 在 `v*` 标签构建验证；Windows 安装包、MSIX、Android APK、签名更新清单由 `release` job 汇总发布
+- **真机验收**：用 CI 产出的 v0.3.0 Windows 打包版在 Windows 真机运行（1882×1183），截取带自绘标题栏的空画廊与 fixture 浏览页（`screenshots/00-empty-light-v030.png`、`screenshots/01-browse-light-v030.png`），确认隐藏原生标题栏后拖拽区、路由上下文（浏览 · 示例画廊（Fixture））、右侧版本标识与系统窗口按钮避让均正常
 
 ## [v0.2.0] - 2027-01-01
 
