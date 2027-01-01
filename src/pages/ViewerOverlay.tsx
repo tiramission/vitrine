@@ -2,6 +2,7 @@
 // 触屏（Android）：原生双指捏合缩放（pinch={{ scale }} 绑定 AnimatedValue，跟手无跳变）、
 // 双击在触点处放大/还原、放大后单指拖动平移、未放大时左右滑动切换、邻图预取与尺寸记忆避免切图白屏。
 import { createAnimatedValue, effect, Image, keymap, signal, Text, untracked, View, windowSize } from "nsh";
+import type { AnimatedValue } from "nsh";
 import { clamp, errorText } from "../format";
 import {
   closeViewer,
@@ -91,6 +92,125 @@ function MediaButton(props: {
         >
           {props.text ?? ""}
         </Text>
+      </If>
+    </View>
+  );
+}
+
+/**
+ * 灯箱图片舞台。作为独立组件挂载：图片节点只在“本地路径就绪”时创建一次，
+ * 尺寸/缩放/平移只更新 style 绑定，不重建 `<Image>`，避免 onLoad → natural.set → 重建 → 再 onLoad 的循环闪烁。
+ */
+function ViewerImageStage(props: {
+  pluginId: string;
+  item: MediaItem;
+  natural: () => { w: number; h: number } | null;
+  setNatural: (dims: { w: number; h: number }) => void;
+  zoomNow: () => number;
+  panX: () => number;
+  panY: () => number;
+  swipeX: () => number;
+  pinchScale: AnimatedValue;
+  imageFailed: () => boolean;
+  setImageFailed: (failed: boolean) => void;
+}) {
+  const entry = () => mediaStates()[mediaKey(props.pluginId, props.item.url)];
+  const path = () => {
+    const e = entry();
+    return e && e.status === "ready" ? (e.path ?? null) : null;
+  };
+  const mediaErr = () => {
+    const e = entry();
+    return e && e.status === "error" ? (e.error ?? { code: "internal", message: "媒体加载失败" }) : null;
+  };
+  const retry = () => {
+    props.setImageFailed(false);
+    retryMedia(props.pluginId, props.item.url);
+  };
+  const imageStyle = () => {
+    const nat = props.natural();
+    if (!nat) return { width: 1, height: 1, opacity: 0 };
+    const z = props.zoomNow();
+    return { width: Math.max(1, nat.w * z), height: Math.max(1, nat.h * z), opacity: 1 };
+  };
+  const transformStyle = () => ({
+    transform: [
+      { translateX: props.panX() + props.swipeX() },
+      { translateY: props.panY() },
+      { scale: props.pinchScale },
+    ],
+  });
+  return (
+    <View class="relative w-full h-full items-center justify-center">
+      <If when={props.imageFailed()}>
+        <View class="absolute inset-0 items-center justify-center gap-3 p-6">
+          <Icon name="triangle-alert" size={28} tone="onMedia" />
+          <Text class={isTouch() ? "text-[13px] text-on-media" : "text-xs text-on-media"}>图片显示失败</Text>
+          <Button label="重试" variant="plate" size="sm" icon="rotate-ccw" onPress={retry} />
+        </View>
+      </If>
+      <If when={!props.imageFailed()}>
+        <View class="w-full h-full items-center justify-center">
+          <View class="items-center justify-center" style={transformStyle()}>
+            <If when={path()}>
+              {(p) => (
+                <Image
+                  src={p()}
+                  fadeDuration={0}
+                  accessibilityLabel={props.item.caption ?? props.item.url}
+                  testID="viewer-image"
+                  style={imageStyle()}
+                  onLoad={(e) => {
+                    const dims = { w: Math.round(e.size.width), h: Math.round(e.size.height) };
+                    if (dims.w <= 0 || dims.h <= 0) return;
+                    rememberDims(props.pluginId, props.item.url, dims);
+                    // 仅当当前仍是这张图时采纳尺寸，避免快速切图时旧图的 onLoad 覆盖新图。
+                    const cur = viewerState();
+                    const active = cur ? cur.items[cur.index] : null;
+                    if (!active || active.kind === "video" || active.url !== props.item.url) return;
+                    const prev = untracked(() => props.natural());
+                    if (!prev || prev.w !== dims.w || prev.h !== dims.h) props.setNatural(dims);
+                  }}
+                  onError={() => props.setImageFailed(true)}
+                />
+              )}
+            </If>
+          </View>
+          <If when={!path()}>
+            {() => {
+              const err = mediaErr();
+              if (err) {
+                return (
+                  <View class="absolute inset-0 items-center justify-center gap-3 p-6">
+                    <Icon name="circle-alert" size={28} tone="onMedia" />
+                    <Text
+                      class={isTouch() ? "text-[13px] text-on-media text-center" : "text-xs text-on-media text-center"}
+                      style={{ numberOfLines: 2 }}
+                    >
+                      {errorText(err)}
+                    </Text>
+                    <Button label="重试" variant="plate" size="sm" icon="rotate-ccw" onPress={retry} />
+                  </View>
+                );
+              }
+              return (
+                <View class="absolute inset-0 items-center justify-center gap-2" style={{ pointerEvents: "none" }}>
+                  <Spinner size={24} tone="onMedia" />
+                  <Text class={isTouch() ? "text-[13px] text-on-media" : "text-xs text-on-media"}>正在缓存图片…</Text>
+                </View>
+              );
+            }}
+          </If>
+          <If when={!!path() && !props.natural()}>
+            <View
+              class="absolute inset-0 items-center justify-center gap-2"
+              style={{ pointerEvents: "none" }}
+            >
+              <Spinner size={24} tone="onMedia" />
+              <Text class={isTouch() ? "text-[13px] text-on-media" : "text-xs text-on-media"}>载入图片…</Text>
+            </View>
+          </If>
+        </View>
       </If>
     </View>
   );
@@ -305,21 +425,6 @@ export function ViewerOverlay() {
     }
   }
 
-  const mediaEntry = () => {
-    const v = viewerState();
-    const it = current();
-    if (!v || !it) return undefined;
-    return mediaStates()[mediaKey(v.pluginId, it.url)];
-  };
-  const localPath = () => {
-    const e = mediaEntry();
-    return e && e.status === "ready" ? (e.path ?? null) : null;
-  };
-  const mediaErr = () => {
-    const e = mediaEntry();
-    return e && e.status === "error" ? (e.error ?? { code: "internal", message: "媒体加载失败" }) : null;
-  };
-
   const hint = () => {
     if (isImage()) return "Ctrl+滚轮缩放 · 滚轮平移 · Shift+滚轮横移 · ←/→ 切换 · Esc 关闭";
     return "空格/点按视频播放 · ←/→ 切换 · Esc 关闭";
@@ -532,95 +637,22 @@ export function ViewerOverlay() {
                 </Each>
               );
             }
-            if (imageFailed()) {
-              return (
-                <View class="items-center justify-center gap-3 p-6">
-                  <Icon name="triangle-alert" size={28} tone="onMedia" />
-                  <Text class={isTouch() ? "text-[13px] text-on-media" : "text-xs text-on-media"}>图片显示失败</Text>
-                  <Button
-                    label="重试"
-                    variant="outline"
-                    size="sm"
-                    icon="rotate-ccw"
-                    onPress={() => {
-                      imageFailed.set(false);
-                      if (pluginId() && it) retryMedia(pluginId(), it.url);
-                    }}
-                  />
-                </View>
-              );
-            }
-            const path = localPath();
-            if (!path) {
-              const err = mediaErr();
-              if (err) {
-                return (
-                  <View class="items-center justify-center gap-3 p-6">
-                    <Icon name="circle-alert" size={28} tone="onMedia" />
-                    <Text class={isTouch() ? "text-[13px] text-on-media text-center" : "text-xs text-on-media text-center"} style={{ numberOfLines: 2 }}>
-                      {errorText(err)}
-                    </Text>
-                    <Button
-                      label="重试"
-                      variant="outline"
-                      size="sm"
-                      icon="rotate-ccw"
-                      onPress={() => retryMedia(pluginId(), it.url)}
-                    />
-                  </View>
-                );
-              }
-              return (
-                <View class="items-center justify-center gap-2">
-                  <Spinner size={24} tone="onMedia" />
-                  <Text class={isTouch() ? "text-[13px] text-on-media" : "text-xs text-on-media"}>正在缓存图片…</Text>
-                </View>
-              );
-            }
-            const nat = natural();
-            const z = zoomNow();
-            const hasDims = !!nat;
             return (
               <Each of={[it]} key={(m) => m.url}>
                 {(m) => (
-                  <View class="w-full h-full items-center justify-center">
-                    <View
-                      class="items-center justify-center"
-                      style={{
-                        transform: [
-                          { translateX: panX() + swipeX() },
-                          { translateY: panY() },
-                          { scale: pinchScale },
-                        ],
-                      }}
-                    >
-                      <Image
-                        src={path}
-                        fadeDuration={140}
-                        accessibilityLabel={m().caption ?? m().url}
-                        testID="viewer-image"
-                        style={{
-                          width: nat ? Math.max(1, nat.w * z) : 1,
-                          height: nat ? Math.max(1, nat.h * z) : 1,
-                          opacity: hasDims ? 1 : 0,
-                        }}
-                        onLoad={(e) => {
-                          const dims = { w: e.size.width, h: e.size.height };
-                          rememberDims(pluginId(), m().url, dims);
-                          // 仅当当前仍是这张图时采纳尺寸，避免快速切图时旧图的 onLoad 覆盖新图。
-                          const cur = current();
-                          if (cur && cur.url === m().url) natural.set(dims);
-                        }}
-                        onError={() => imageFailed.set(true)}
-                      />
-                      <If when={!hasDims}>
-                        <View class="absolute items-center justify-center gap-2">
-                          <Spinner size={24} tone="onMedia" />
-                          <Text class={isTouch() ? "text-[13px] text-on-media" : "text-xs text-on-media"}>载入图片…</Text>
-                        </View>
-                      </If>
-                    </View>
-                  </View>
+                  <ViewerImageStage
+                    pluginId={pluginId()}
+                    item={m()}
+                    natural={natural}
+                    setNatural={(dims) => natural.set(dims)}
+                    zoomNow={zoomNow}
+                    panX={panX}
+                    panY={panY}
+                    swipeX={swipeX}
+                    pinchScale={pinchScale}
+                    imageFailed={imageFailed}
+                    setImageFailed={(failed) => imageFailed.set(failed)}
+                  />
                 )}
               </Each>
             );

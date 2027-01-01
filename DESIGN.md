@@ -63,9 +63,9 @@
 ### 6.1 浏览页（BrowsePage）
 - **桌面 Bento（7/5）**：左侧 `FeatureCard`（列表第一篇：封面 + 暗色渐变遮罩文案 + 标签 +「查看图集」白胶囊，`feature-post-${id}`）；右侧 2×2：钴蓝 `StatBlue`（`stat-total`，优先 `page.total`，缺失显示已载入篇数并注明「来源未给出总数」）、橘红 `StatOrange`（`stat-categories`，分类数来自 `categories`，特性关闭 / 失败显示「—」并注明「来源未提供分类」）、白色 `ContinueCard`（最近打开图集 `recent-post-${id}`，无记录时为探索引导）。
 - **紧凑布局**：`CompactHeader` + 圆角 Hero + 蓝 / 橙统计小卡 + `ContinueCard`；网格 2 列（更宽平板 3–4 列）。
-- **筛选卡**：`browse-refresh`；`SitePills` 完全由已启用插件生成（`site-${id}`）；`CategoryPills` 中 section 只做分组标题、category/tag 为可点胶囊（`cat-${siteId}-${id}`，含 `category.count`）；标签默认桌面预览 8 个、触控 5 个，超出提供 `tags-toggle-${id}`（展开其余 N 个 / 收起标签），选中项超出预览也保持可见；激活筛选用「分类：…」「搜索：…」chip +「清除全部」。
+- **筛选工具条与弹层**：主视图不再内联来源 / 分类 / 标签胶囊，桌面只在作品网格上方保留一条 `BrowseToolbar`（`browse-toolbar`：来源切换按钮 `browse-source`、钴蓝筛选按钮 `browse-filter` 与已选数量、当前筛选胶囊或摘要、结果数、`browse-refresh`）；紧凑布局无筛选时不渲染筛选块，有筛选时仅显示一条可清除的 `CompactFilterBar`（`browse-active-filters`，胶囊 +「清除全部」）。来源切换打开居中的 `SourceOverlay`（`source-sheet`、`source-sheet-scrim`、`source-sheet-close`、`source-sheet-scroll`），列表由已启用插件生成（`site-${id}`），高度随来源数量收缩、超过上限才纵向滚动；筛选打开 `FilterOverlay`（`filter-sheet`）：桌面为 `max-w-[780px] rounded-[28px]` 居中弹层，底部「清除筛选」`filter-sheet-clear` +「查看结果」`filter-sheet-done`，点选不自动关闭以支持连续组合；紧凑为 28px 顶部圆角底部弹层，选中后自动收起。`SitePills` 与 `CategoryPills`（section 只做分组标题、category/tag 为可点胶囊 `cat-${siteId}-${id}`，含 `category.count`；标签桌面预览 8 个 / 触控 5 个，超出 `tags-toggle-${id}`，选中项超出预览也保持可见）都只在这些弹层内滚动。激活筛选用「分类：…」「搜索：…」chip +「清除全部」。
 - **网格与状态**：1–4 列圆角白卡（`post-${id}`），视频 / 图数 / 密码 Badge；320ms 搜索防抖；首屏加载 Skeleton；空态区分「空画廊」「这个站点还没有内容」「没有匹配的图集」；错误态含等待建议 / 重试；加载更多失败可重试，到底显示「已经到底了 · 共 N 篇」。
-- **紧凑筛选弹层**：`MobileFilterSheet`（`filter-sheet`、scrim、`filter-sheet-close`），28px 顶部圆角，来源 + 分类与标签 Scroll，选中自动收起；打开时 Dock 收起，避免遮挡弹层底部。
+- **紧凑筛选弹层**：`FilterOverlay`（`filter-sheet`、scrim、`filter-sheet-close`），28px 顶部圆角，来源 + 分类与标签 Scroll，选中自动收起；打开时 Dock 收起，避免遮挡弹层底部。
 
 ### 6.2 来源页（PluginsPage）
 - 标题「来源」，副标题「用 .wasm 插件添加画廊来源」；桌面右上与手机顶栏共用安装按钮（`install-plugin`），检查文件时显示 loading。
@@ -77,13 +77,14 @@
 ### 6.3 详情页（DetailPage）
 - 顶栏 56px：返回（桌面胶囊「返回列表」/ 手机圆形 IconButton）与打开原帖；正文上限约 1180，信息层级为：分类胶囊与日期 → 大标题 → 摘要 → 下载区 → 媒体 → 外链 / 复制链接 → 正文。
 - **下载区前置**：`downloads[]` 逐项白卡（蓝色图标块、文件名 / 大小 / 地址、解压密码橘红警告 chip 与复制、单个下载按钮 `download-option-${i}`）；整帖 ZIP 下载为钴蓝条带 + 白色 `plate` 按钮（`download-album`）；受 `features.downloads` 控制。
-- 媒体：图片 / 视频圆角卡，角标与「查看大图」白胶囊（`media-open-${i}`）、单张下载（`media-download-${i}` 受 `features.downloads` 控制）；密码帖且未解锁时显示钴蓝锁卡与 `detail-unlock`；加载中 Skeleton；失败 `ErrorState`。
+- 媒体：图片 / 视频圆角卡，角标与「查看大图」白胶囊（`media-open-${i}`）、单张下载（`media-download-${i}` 受 `features.downloads` 控制）；视频按内容卡宽度自适应 16:9 比例（桌面高度 `round(contentW × 9 / 16)`，限制在 200–480；紧凑布局同宽计算），不再固定 384 高导致宽卡片大片黑边；密码帖且未解锁时显示钴蓝锁卡与 `detail-unlock`；加载中 Skeleton；失败 `ErrorState`。
 - 保留 `detail-back`、`detail-open-source`、`detail-downloads`、`detail-cat-${id}`、`media-${i}`、`video-${i}`、`detail-link-${i}` 等标识。
 
 ### 6.4 查看器（ViewerOverlay / VideoPlayer）
 - 根 `bg-viewer` 全窗口暗房；顶部白色圆角信息卡 `bg-plate`（钴蓝序号胶囊 `1/4`、标题、说明）；桌面另带缩放 / 适应 / 1:1 / 下载 / 关闭胶囊圆钮；左右切图圆钮；底部快捷键提示。
 - 紧凑布局：信息卡弹性收缩（`min-w-0`）不遮挡下载 / 关闭；底部白色圆角缩放条（`viewer-zoom-bar`：缩小、百分比、放大、适应、1:1）；支持双指捏合 1–4×、双击放大、放大后拖动、左右滑动切图；`viewer-close` / `viewer-prev` / `viewer-next` 保留。
-- 视频内嵌 `VideoPlayer` 使用同一 `bg-viewer` 底。
+- **图片舞台 `ViewerImageStage`**：`<Image>` 只在 `path()` 有值分支中创建一次，加载尺寸写入与缩放 / 平移只更新样式绑定（`fadeDuration={0}`），避免 `onLoad → setNatural → 响应式重建 → 再次 onLoad` 的闪烁循环；`onLoad` 仅在仍是当前图片且尺寸变化时写入。
+- **视频 `VideoPlayer`**：深色 `bg-viewer` 舞台；本地缓存未就绪显示居中「正在准备视频…」或缓存错误 + 重试；就绪未播放显示居中钴蓝圆形播放提示；加载 / 缓冲显示居中胶囊「缓冲中…」；失败显示错误覆盖层（标题「无法播放这个视频」+ 可读原因 +「重试播放」）。控制条桌面 `h-12` / 触控 `h-14`，深色半透明底 + 顶部分隔线；主播放为钴蓝圆形按钮，时间等宽数字，进度与音量使用 `Slider tone="media"`（半透明轨道 + 白底蓝边滑块）。Android 本地缓存优先使用 FilesProvider `content://<包名>.files/<编码路径>`，播放失败自动回退一次 `file://`；`videoErrorText` 解析 `media error <what> (<extra>)`（-1004 读取 / 网络、-1007 损坏 / 封装、-1010 编码不支持、-110 超时等）；播放 15 秒无进度时超时兜底并允许重建重试。
 
 ### 6.5 下载中心（DownloadsPage）
 - 顶部三统计磁贴（进行中钴蓝、已完成白、全部橘红）；状态筛选 Segmented（`downloads-filter-*`）；任务白卡 `task-${id}`：进度条、状态、速度 / 文件信息、解压密码 warning chip 与复制、暂停 / 继续 / 取消 / 重试 / 打开文件夹 / 删除文件等动作；空态为圆角卡片。桌面可打开下载目录；手机以复制路径替代。
@@ -108,14 +109,16 @@
 | 浏览页 | 首屏 / 新结果作品卡出现 | 前 12 张按序号错峰淡入：opacity `360ms`，延迟 `40 + index×45ms`（封顶约 0.5s），之后的卡片直接呈现 | 直接呈现，`transition-none` |
 | 浏览页 | 焦点卡 / Hero 按压、卡片悬停 | 按压 `scale 0.995 / 0.99`，`fast`；悬停上移 2px + 阴影 | 无过渡 |
 | 浏览页 | 来源 / 分类 / 标签胶囊选中与展开收起 | 背景 / 文字颜色 `instant`；展开项即时出现，选中标签保持可见 | 无颜色过渡 |
-| 浏览页 | 筛选底部弹层打开 / 关闭 | 即时挂载 / 卸载（无位移入场）；关闭后 Dock 恢复 | 即时 |
+| 浏览页 | 来源 / 筛选弹层打开 / 关闭 | 即时挂载 / 卸载（无位移入场）；关闭后 Dock 恢复 | 即时 |
+| 浏览页 | 来源切换按钮 / 筛选徽标 | 颜色 `instant`、按压 `scale 0.97`；筛选数量徽标即时更新 | 无颜色过渡 |
 | 浏览页 | 搜索防抖、加载更多、Skeleton、不确定进度 | 搜索 320ms 防抖；Skeleton 与不确定进度条原生 glow 脉冲；确定进度宽度 `base` | 脉冲由原生层控制；进度宽度无过渡 |
 | 来源页 | 插件卡 / 渐变卡悬停按压、开关切换 | 颜色 `instant`、按压缩放；Switch 轨道与滑块颜色过渡 | 无过渡 |
 | 来源页 | 安装预览 / 进度 / 日志对话框 | 同全局 Dialog `fade`；安装进度条宽度 `base` + 不确定脉冲 | 同上 |
 | 详情页 | 返回 / 下载 / 媒体按钮、媒体卡片「查看大图」 | 颜色 `instant`、按压缩放 `0.97` / `0.94` | 无过渡 |
 | 详情页 | 下载项出现、加载 Skeleton | 即时渲染；Skeleton glow 脉冲 | 脉冲由原生层控制 |
-| 查看器 | 打开 / 关闭、切图 | 即时切换；图片加载 `fadeDuration=140`；缩放 / 平移由手势与动画值直接驱动 | 手势缩放保留；图片加载淡入由原生层控制 |
+| 查看器 | 打开 / 关闭、切图 | 即时切换；图片加载不淡入（`fadeDuration=0`）；缩放 / 平移由手势与动画值直接驱动，只更新样式绑定不重建图片节点 | 手势缩放保留；图片即时显示 |
 | 查看器 | 紧凑底部缩放条按钮 | 颜色 `instant`、按压缩放 | 无过渡 |
+| 视频播放器 | 准备 / 播放提示 / 缓冲 / 失败浮层、播放 / 重试 | 浮层即时显隐；主播放按钮颜色 `instant`、按压 `scale 0.97`；进度滑块即时跟手 | 无过渡 |
 | 解锁对话框 | 打开 / 校验失败 / 解锁成功 | 同全局 Dialog `fade`；错误文案即时更新 | 同上 |
 | 下载中心 | 筛选切换、任务进度、暂停 / 继续 | 颜色 `instant`；进度宽度 `base`；不确定进度脉冲 | 无过渡；脉冲由原生层控制 |
 | 设置页 | 主题 / 代理 / 缓存与按钮反馈 | 颜色 `instant`、按压缩放；主题切换立即应用整页令牌 | 无过渡 |
@@ -144,12 +147,13 @@
 
 ## 10. 验证记录与未决
 
-- **自动化**：`nsh check` 通过；`nsh test` 全量通过（70 项：37 项 Rust 单测 + 3 项 Rust e2e + 30 条 TSX 测试）；`nsh build` 通过。TSX 测试覆盖新导航（顶栏 / Dock / 筛选弹层收起 Dock）、Bento 首屏统计 / 焦点图集 / 继续浏览、长标签展开收起与保留选中、来源页安装流程与原有功能闭环。
-- **截图验收**：`screenshots/prism/` 共 15 张，均由真实应用后端 + 真实 `fixture-site` 插件渲染（非 mock）：
-  - 桌面 1360×900：`desktop-browse-{light,dark}`、`desktop-plugins-{light,dark}`、`desktop-detail-{light,dark}`、`desktop-settings-{light,dark}`、`desktop-downloads-light`、`desktop-viewer-light`。
-  - 紧凑布局 390×844：`mobile-browse-light`、`mobile-filter-light`、`mobile-plugins-light`、`mobile-detail-light`、`mobile-viewer-light`。其中前四张已裁掉仅桌面宿主出现的 40px 自绘标题栏；`mobile-viewer-light` 保留了桌面标题栏与窗口按钮的叠影（查看器全窗口覆盖时桌面标题栏按钮仍在上层，属于 Windows 宿主截屏工件，Android 无此层）。
-- **未决 / 限制**：本机无 Android 设备或模拟器，紧凑布局通过 Windows 宿主临时放宽窗口最小宽度到 390×844 渲染验收；未验证 Android 真机安全区、状态栏与系统字体缩放的实际观感，待 APK 安装后复核。
+- **自动化**：`nsh check` 通过；`nsh test` 全量通过（71 项：37 项 Rust 单测 + 3 项 Rust e2e + 31 条 TSX 测试）；`nsh build` 通过。TSX 测试覆盖新导航（顶栏 / Dock / 筛选弹层收起 Dock）、Bento 首屏统计 / 焦点图集 / 继续浏览、长标签展开收起与保留选中、来源页安装流程与原有功能闭环；v0.4.3 反馈修复新增/更新覆盖：来源与分类很多时主视图只保留一条筛选工具条、来源切换弹层按需展开、桌面/紧凑筛选弹层交互、视频 16:9 比例、Android `content://` URI 生成与 `file://` 回退、`media error <what> (<extra>)` 与超时错误映射。
+- **截图验收**：`screenshots/prism/` 共 15 张与 `screenshots/fixes/` 10 张，均由真实应用后端 + 真实 `fixture-site` 插件渲染（非 mock）：
+  - `screenshots/prism/`：桌面 1360×900 浅 / 深色与紧凑 390×844 浅色各页截图（v0.4.3 重设计验收）。
+  - `screenshots/fixes/`：桌面 1360×900 浅 / 深色浏览页、来源切换弹层、筛选弹层、视频详情、查看器；紧凑 390×844 浏览页、筛选弹层、视频详情。验证了主视图只保留一条工具条、来源弹层按来源数量收缩、筛选弹层可滚动、视频 16:9 展示与居中播放 / 控制条、查看器大图稳定显示。
+- **未决 / 限制**：本机无 Android 设备或模拟器，紧凑布局通过 Windows 宿主临时放宽窗口最小宽度到 390×844 渲染验收；Android 视频 `content:// → file://` 回退、错误文案与超时兜底仅经纯函数单测与构建验证，实际机型播放待安装 APK 后复核。桌面端用户反馈的长时间「缓冲中…」根因（源视频编码 / 封装 / 缓存文件）未能从截图复现确证，本次先补齐超时兜底、错误覆盖层与重试入口，并在 `screenshots/fixes/desktop-video-light.png` 验证了示例视频可正常显示首帧与控件。
 
 ## 11. 版本记录
 
+- **v0.4.3 反馈修复（Issue #18，待发布）**：浏览页移除常驻筛选胶囊，改为桌面 `BrowseToolbar` + `SourceOverlay` + 居中 `FilterOverlay`、紧凑 `CompactFilterBar` + 底部 `FilterOverlay`；`ViewerImageStage` 隔离图片节点并关闭加载淡入修复大图闪烁；`VideoPlayer` 重做舞台浮层、16:9 视频卡与深色媒体控制条，新增 15 秒无进度超时兜底与自动 `content:// → file://` 回退；`mediaFileUri` 支持 Android FilesProvider `content://`，`videoErrorText` 支持 `media error <what> (<extra>)` 映射。
 - **Prism（v0.4.3，Issue #16）**：全量替换旧版暖白画廊设计系统与侧栏 / 抽屉导航；新增 `AppNav`（TopNav / MobileDock / UpdateHint）与 `BrowseFilters`（SitePills / CategoryPills）；重写全部页面与 `src/ui/` 控件层。旧版设计文档（画廊主题、旧侧栏动效清单等）可通过 Git 历史查看，不再作为实现依据。
