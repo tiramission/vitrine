@@ -195,109 +195,42 @@ function AddSourceCard(props: { busy: boolean; onPress: () => void }) {
   );
 }
 
+/** 来源行：对齐 Luma 原型 —— 首字母方块、名称/版本、一句描述与一行等宽 meta，右侧状态与开关；详情与操作收进单一任务对话框。 */
 function PluginRow(props: {
   meta: PluginMeta;
   busy: boolean;
   onToggle: (enabled: boolean) => void;
-  onLogs: () => void;
-  onUninstall: () => void;
+  onDetails: () => void;
 }) {
   const m = () => props.meta;
-  const detailsOpen = signal(false);
-  const featureText = () => {
-    const labels = enabledFeatureLabels(m().features);
-    return labels.length > 0 ? labels.join(" · ") : "仅基础浏览能力";
-  };
   return (
-    <View class="w-full flex-row items-start gap-3 py-4 border-t border-border" testID={`plugin-${m().id}`}>
+    <View class="w-full flex-row items-center gap-3 py-4 border-b border-border" testID={`plugin-${m().id}`}>
       <View class="items-center justify-center bg-secondary shrink-0" style={{ width: 42, height: 42, borderRadius: 12 }}>
         <Text class="text-[13px] font-bold text-foreground" style={{ fontFamily: token("font-mono") }}>
           {m().name.slice(0, 1).toUpperCase()}
         </Text>
       </View>
 
-      <View class="flex-1 min-w-0" style={{ gap: 4 }}>
-        <View class="flex-row items-center gap-2 flex-wrap">
+      <View class="flex-1 min-w-0 gap-0.5">
+        <View class="flex-row items-center gap-2 min-w-0">
           <Text class="text-[13.5px] font-semibold text-foreground" style={{ numberOfLines: 1 }}>
             {m().name}
           </Text>
-          <Text class="text-[10.5px] text-muted-foreground" style={{ fontFamily: token("font-mono") }}>
+          <Text class="text-[10.5px] text-muted-foreground shrink-0" style={{ fontFamily: token("font-mono") }}>
             {`v${m().version}`}
           </Text>
         </View>
-        <Text class="text-[11px] text-muted-foreground" style={{ numberOfLines: 1, fontFamily: token("font-mono") }}>
-          {`${m().id}${m().author ? ` · ${m().author}` : ""} · wasm32-wasi`}
-        </Text>
-
         <If when={!!m().description}>
-          <Text class="text-[12.5px] text-muted-foreground" style={{ lineHeight: 19, numberOfLines: 2 }}>
+          <Text class="text-[12px] text-muted-foreground" style={{ lineHeight: 18, numberOfLines: 1 }}>
             {m().description}
           </Text>
         </If>
-
-        <Text class="text-[11px] text-muted-foreground" style={{ lineHeight: 17 }}>
-          {featureText()}
+        <Text class="text-[10.5px] text-muted-foreground" style={{ numberOfLines: 1, fontFamily: token("font-mono") }}>
+          {`${m().id}  /  wasm32-wasi`}
         </Text>
-
-        <View class="flex-row items-center justify-between gap-2">
-          <Text class="flex-1 text-[11px] text-muted-foreground" style={{ numberOfLines: 1 }}>
-            {permissionSummary(m())}
-          </Text>
-          <View
-            class={cx(
-              "flex-row items-center gap-1 h-7 px-1.5 -mr-1.5 shrink-0",
-              RADIUS.control,
-              FOCUS_RING,
-              motionClass("instant", "colors"),
-              "hover:bg-accent active:bg-accent",
-            )}
-            role="button"
-            focusable
-            accessibilityLabel={detailsOpen() ? `收起 ${m().name} 的权限详情` : `查看 ${m().name} 的权限详情`}
-            accessibilityState={{ expanded: detailsOpen() }}
-            testID={`plugin-permissions-toggle-${m().id}`}
-            onPress={() => detailsOpen.set(!detailsOpen())}
-          >
-            <Text class="text-[11px] font-medium text-foreground">{detailsOpen() ? "收起权限" : "权限详情"}</Text>
-            <Icon name={detailsOpen() ? "chevron-up" : "chevron-down"} size={12} tone="muted" />
-          </View>
-        </View>
-
-        <If when={detailsOpen()}>
-          <View
-            class="gap-2 pl-3 py-2 border-l border-border"
-            testID={`plugin-permissions-${m().id}`}
-          >
-            <PermissionDetails
-              fetchHosts={m().fetchHosts}
-              mediaHosts={m().mediaHosts}
-              mediaReferer={m().mediaReferer}
-              tickIntervalMs={m().tickIntervalMs}
-            />
-          </View>
-        </If>
-
-        <View class="flex-row items-center justify-between gap-2 flex-wrap pt-1">
-          <Text class="flex-1 min-w-[160px] text-[10.5px] text-muted-foreground" style={{ numberOfLines: 1, fontFamily: token("font-mono") }}>
-            {`安装于 ${formatTimestamp(m().installedAtMs)} · ${formatBytes(m().sizeBytes)} · sha256 ${m().sha256.slice(0, 12)}…`}
-          </Text>
-          <View class="flex-row items-center gap-1 ml-auto">
-            <Button label="日志" size="sm" variant="ghost" icon="file-text" class="h-7 px-2" onPress={() => props.onLogs()} testID={`plugin-logs-${m().id}`} />
-            <Button
-              label="卸载"
-              size="sm"
-              variant="ghost"
-              icon="trash-2"
-              class="h-7 px-2"
-              disabled={props.busy}
-              onPress={() => props.onUninstall()}
-              testID={`plugin-uninstall-${m().id}`}
-            />
-          </View>
-        </View>
       </View>
 
-      <View class="items-end shrink-0" style={{ gap: 4 }}>
+      <View class="items-end shrink-0" style={{ gap: 2 }}>
         <Switch
           checked={m().enabled}
           disabled={props.busy}
@@ -305,12 +238,26 @@ function PluginRow(props: {
           onChange={(v) => props.onToggle(v)}
           testID={`plugin-switch-${m().id}`}
         />
-        <View class="flex-row items-center gap-1">
-          <View class={cx("size-1.5 rounded-full", m().enabled ? "bg-success" : "bg-muted-foreground")} />
-          <Text class={cx("text-[10.5px]", m().enabled ? "text-foreground" : "text-muted-foreground")}>
-            {() => (m().enabled ? "已启用" : "已停用")}
-          </Text>
-        </View>
+        <Text class={cx("text-[10.5px]", m().enabled ? "text-foreground" : "text-muted-foreground")}>
+          {() => (m().enabled ? "已启用" : "已停用")}
+        </Text>
+      </View>
+
+      <View
+        class={cx(
+          "items-center justify-center size-8 shrink-0 text-muted-foreground",
+          FOCUS_RING,
+          motionClass("instant", "colors"),
+          "hover:bg-accent active:bg-accent",
+        )}
+        style={{ borderRadius: 8 }}
+        role="button"
+        focusable
+        accessibilityLabel={`查看 ${m().name} 的详情与操作`}
+        testID={`plugin-details-${m().id}`}
+        onPress={props.onDetails}
+      >
+        <Icon name="chevron-right" size={15} tone="muted" />
       </View>
     </View>
   );
@@ -325,6 +272,7 @@ function levelTone(level: string): "danger" | "warning" | "neutral" {
 
 export function PluginsPage() {
   const preview = signal<InstallPreview | null>(null);
+  const detailsFor = signal<PluginMeta | null>(null);
   const inspectBusy = signal(false);
   const inspectError = signal<string | null>(null);
   const installBusy = signal(false);
@@ -548,8 +496,7 @@ export function PluginsPage() {
                       meta={p()}
                       busy={!!busyPlugins()[p().id]}
                       onToggle={(v) => void onToggle(p(), v)}
-                      onLogs={() => void openLogs(p())}
-                      onUninstall={() => void askUninstall(p())}
+                      onDetails={() => detailsFor.set(p())}
                     />
                   )}
                 </Each>
@@ -769,6 +716,93 @@ export function PluginsPage() {
                     </View>
                   )}
                 </Each>
+              </View>
+            </Scroll>
+          );
+        }}
+      </Dialog>
+
+      {/* 来源详情：单一任务对话框，收纳权限、安装信息与日志/卸载操作 */}
+      <Dialog
+        open={!!detailsFor()}
+        onOpenChange={(open) => {
+          if (!open) detailsFor.set(null);
+        }}
+        title={detailsFor()?.name ?? "来源详情"}
+        description={detailsFor()?.description ?? undefined}
+        widthClass="w-[520px]"
+        testID="plugin-details-dialog"
+        footer={
+          <>
+            <Button
+              label="日志"
+              variant="outline"
+              size="sm"
+              icon="file-text"
+              onPress={() => {
+                const m = detailsFor();
+                detailsFor.set(null);
+                if (m) void openLogs(m);
+              }}
+              testID={detailsFor() ? `plugin-logs-${detailsFor()!.id}` : "plugin-logs"}
+            />
+            <Button
+              label="卸载"
+              variant="outline"
+              size="sm"
+              icon="trash-2"
+              onPress={() => {
+                const m = detailsFor();
+                detailsFor.set(null);
+                if (m) void askUninstall(m);
+              }}
+              testID={detailsFor() ? `plugin-uninstall-${detailsFor()!.id}` : "plugin-uninstall"}
+            />
+            <Button label="关闭" size="sm" onPress={() => detailsFor.set(null)} />
+          </>
+        }
+      >
+        {() => {
+          const m = detailsFor();
+          if (!m) return null;
+          return (
+            <Scroll style={{ maxHeight: 500 }}>
+              <View class="gap-4 pb-1" testID={`plugin-permissions-${m.id}`}>
+                <View class="gap-1.5">
+                  <View class="flex-row items-center gap-2 flex-wrap">
+                    <Text class="text-[13px] font-semibold text-foreground">{m.name}</Text>
+                    <Text class="text-[11px] text-muted-foreground font-mono">{`v${m.version} · API v${m.apiVersion}`}</Text>
+                    <Badge tone={m.enabled ? "success" : "neutral"} label={m.enabled ? "已启用" : "已停用"} />
+                  </View>
+                  <Text class="text-[11px] text-muted-foreground font-mono">
+                    {[m.id, m.author ? `作者 ${m.author}` : null, "wasm32-wasi"].filter(Boolean).join(" · ")}
+                  </Text>
+                </View>
+
+                <View class="gap-2">
+                  <Text class="text-[11px] font-medium text-muted-foreground">{`已请求功能：${enabledFeatureLabels(m.features).join(" · ") || "仅基础浏览"}`}</Text>
+                  <PermissionDetails
+                    fetchHosts={m.fetchHosts}
+                    mediaHosts={m.mediaHosts}
+                    mediaReferer={m.mediaReferer}
+                    tickIntervalMs={m.tickIntervalMs}
+                  />
+                </View>
+
+                <View class="gap-1 border-t border-border pt-3">
+                  <View class="flex-row items-center justify-between gap-3">
+                    <Text class="text-[11px] text-muted-foreground">安装时间</Text>
+                    <Text class="text-[11px] text-foreground">{formatTimestamp(m.installedAtMs)}</Text>
+                  </View>
+                  <View class="flex-row items-center justify-between gap-3">
+                    <Text class="text-[11px] text-muted-foreground">文件大小</Text>
+                    <Text class="text-[11px] text-foreground">{formatBytes(m.sizeBytes)}</Text>
+                  </View>
+                  <View class="flex-row items-center justify-between gap-3">
+                    <Text class="text-[11px] text-muted-foreground">SHA-256</Text>
+                    <Text class="text-[11px] text-foreground font-mono">{`${m.sha256.slice(0, 16)}…`}</Text>
+                  </View>
+                </View>
               </View>
             </Scroll>
           );

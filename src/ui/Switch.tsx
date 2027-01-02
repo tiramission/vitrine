@@ -28,9 +28,11 @@ export function Switch(props: {
           : "w-11 rounded-full p-0.5 bg-secondary transition-colors checked:bg-primary disabled:opacity-50"
       }
       thumbClass={
-        isTouch()
-          ? "size-7 rounded-full bg-plate transition-transform checked:translate-x-5"
-          : "size-5 rounded-full bg-plate transition-transform checked:translate-x-5"
+        (isTouch()
+          ? "size-7 rounded-full transition-transform checked:translate-x-5 "
+          : "size-5 rounded-full transition-transform checked:translate-x-5 ") +
+        // 开启时用 primary 轨道的反色做滑块（浅色深轨白钮 / 深色白轨深钮），关闭时保持高对比
+        (props.checked ? "bg-primary-foreground" : "bg-foreground")
       }
     >
       <If when={props.children}>{props.children}</If>

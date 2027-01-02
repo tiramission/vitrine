@@ -61,6 +61,9 @@ export function VideoPlayer(props: {
   fallbackDurationMs?: number | null;
   class?: string;
   testID?: string;
+  /** 当前是否处于查看器全屏模式（由外层控制布局，播放器只切换按钮状态与圆角）。 */
+  fullscreen?: () => boolean;
+  onToggleFullscreen?: () => void;
 }) {
   let videoRef: VideoRef | null = null;
   let lastResetKey = "";
@@ -239,7 +242,11 @@ export function VideoPlayer(props: {
 
   return (
     <View
-      class={cx("relative overflow-hidden bg-viewer flex flex-col", RADIUS.card, props.class)}
+      class={cx(
+        "relative overflow-hidden bg-viewer flex flex-col",
+        props.fullscreen?.() ? "rounded-none" : RADIUS.card,
+        props.class,
+      )}
       testID={props.testID ?? "video-player"}
     >
       <View class="relative flex-1 min-h-0 w-full">
@@ -464,6 +471,14 @@ export function VideoPlayer(props: {
           }}
           testID={`${tid()}-mute`}
         />
+        <If when={!!props.onToggleFullscreen}>
+          <CtrlButton
+            icon={props.fullscreen?.() ? "minimize" : "maximize"}
+            label={props.fullscreen?.() ? "退出全屏" : "全屏"}
+            onPress={() => props.onToggleFullscreen?.()}
+            testID={`${tid()}-fullscreen`}
+          />
+        </If>
         <If when={!isTouch()}>
           <Slider
             tone="media"
