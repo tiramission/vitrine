@@ -2,7 +2,9 @@
 
 本项目的所有重要变更都记录在此文件。格式参照 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
-## [未发布]
+## [v0.8.0] - 2027-01-02
+
+**桌面自绘窗口控制与视频播放回退、移动端设置密度修正、自绘确认框 / Toast，以及按安装方式分流的应用内自更新**（Issue #38 / #43 / #45 / #46 / #47）。v0.7.0 发布后集中修复用户实机反馈的窗口控制重叠、桌面视频缓存报错、Android 设置页状态栏遮挡与控件过大、卸载插件原生确认弹窗与通知噪音，并完成按安装方式自更新闭环。
 
 ### 新增
 
@@ -14,6 +16,11 @@
 - **桌面窗口控制按钮全局自绘（Issue #43）**：`nsh.json` 开启 `window.titleBar.controls = "app"`，新增 `src/components/WindowControls.tsx`（Lucide `minus` / `square` / `x` + `desktop={{ windowControl }}`，含 hover、关闭悬停红色反馈与 `accessibilityLabel`），挂载到桌面宽窗 / 窄窗 `TopNav` 与查看器顶栏（`viewer-window-*`，暗房 `tone="media"`，紧凑 30×30）；移除查看器 `headerPadRight = 100` 原生 caption 避让 hack，查看器顶栏增加 `windowDrag` 可拖动 / 双击最大化。修复暗色查看器右上自绘图标与系统最小化 / 最大化 / 关闭重叠、窄窗缺少窗口按钮的问题。`App.test.tsx` 新增桌面顶栏、查看器、窄窗控件断言与 Android 不渲染断言。
 - **桌面视频播放与回退策略（Issue #45）**：`src/media-path.ts` 新增 `initialPlaybackMode` / `nextPlaybackFallback` 纯函数，播放器记录 `attemptedModes` 防止循环。HLS / DASH（`.m3u8` / `.mpd`）在所有平台都直接远端播放，不再把流媒体清单交给宿主缓存而必现「不支持该操作」错误；桌面普通 HTTP(S) 视频优先本地缓存，缓存失败或本地文件播放失败时自动回退远端直连一次；Android 普通 HTTP(S) 保持 `remote → content → file`，本地路径保持 `content → file`；流媒体远端失败直接进入错误层并提供重试 / 浏览器打开。`VideoPlayer` 新增缓存错误自动回退 effect，更新 HLS / DASH 错误说明。`App.test.tsx` 新增播放源策略纯函数断言与流媒体不缓存、桌面缓存失败自动回退远端的界面测试。
 - **自绘确认框替换原生 AlertDialog 与 Toast 通知重做（Issue #47）**：`src/ui/Dialog.tsx` 移除系统原生 `AlertDialog`，新增全局 `ConfirmHost` 与 `confirmAction` 自绘 `alertdialog`（`bg-scrim/45` 遮罩、语义图标徽标 + 说明正文、取消 outline / 危险操作 danger 主按钮、Esc 与遮罩取消、请求队列、Promise<boolean> 语义不变），并在 `App.tsx` 挂载；来源页卸载插件、下载中心删除文件 / 清理已结束记录 / 移除暂停任务全部改为自绘确认框。`src/ui/Toast.tsx` 重做通知卡：28px 语义色图标徽标、13px 正文与独立操作行、关闭按钮、桌面 380px 宽卡片、紧凑端让位 Dock（`bottom 76 + safeBottom`）、进入 / 离场 `fast` 过渡、错误通知 `role="alert"`。`App.test.tsx` 移除对原生 `app.onDialog` 的依赖，新增自绘卸载确认（Esc / 取消按钮）、下载删除 / 清理 / 移除确认与 Toast 手动关闭断言。
+
+### 质量门禁
+
+- `cargo fmt --manifest-path ext/vitrine-native/Cargo.toml --all -- --check`、`cargo clippy --manifest-path ext/vitrine-native/Cargo.toml --all-targets -- -D warnings`、`nsh check`、`nsh build` 全部通过；全量 `nsh test` **94/94** 通过（54 项 Rust 测试含 e2e + 40 条 TSX）；两份 WIT 契约副本哈希一致；`scripts/build-update-manifest.mjs` 已用临时 probe 密钥生成清单并由 Rust `parse_signed_manifest` 验证。
+- 版本升至 **v0.8.0** / **build 16**（`nsh.json`、`ext/vitrine-native/Cargo.toml` / `Cargo.lock`、`nsh.lock`、`src/store.ts`、`tests/mock-host.ts` 与 `App.test.tsx` 版本断言）；正式截图更新受本版影响的桌面浏览 / 查看器窗口控制、移动设置顶部 / 中部（含深色顶部）、自绘卸载确认框与 Toast 截图，其余沿用 v0.7.0 真实宿主截图；Android 真机、真实安装程序静默升级与真实 MSIX 部署仍待实机复验。
 
 ## [v0.7.0] - 2027-01-02
 
