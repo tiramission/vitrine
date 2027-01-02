@@ -2,9 +2,9 @@
 
 本项目的所有重要变更都记录在此文件。格式参照 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
-## [Unreleased]
+## [v0.7.0] - 2027-01-02
 
-**全界面按流光 Luma 原型重做（Issue #39，未合并 / 未发布，待实机截图确认）**。v0.6.2 仍存在工具条 / 筛选 chip 噪音、来源行堆叠低频信息、查看器常驻文章式面板与全宽白按钮、设置藏进高级设置弹窗等问题；本分支彻底重做页面结构，不改协议与数据层。
+**全界面按流光 Luma 原型与插件协议重做，移除 WIT 页并完善查看器手势与视频全屏**（Issue #39）。v0.6.2 仍存在工具条 / 筛选 chip 噪音、来源行堆叠低频信息、查看器常驻文章式面板与全宽白按钮、设置藏进高级设置弹窗等问题；本版在用户确认实机截图后彻底重做页面结构，不改插件协议与数据层。
 
 ### 变更
 
@@ -15,11 +15,12 @@
 - **移除 WIT 页面**：删除 `WitPage`、路由 `wit`、桌面导轨 / 移动 Dock 的 WIT 入口与设置页 WIT 协议链接；删除 `src/wit-source.ts`、`scripts/sync-wit.mjs` 与 CI 同步检查，桌面与移动导航均收敛为 4 项（浏览 / 来源 / 下载 / 设置）；`wit/site-plugin.wit` 与 `ext/vitrine-native/wit/site-plugin.wit` 契约副本继续保留，CI 改为校验两份契约文件哈希一致。
 - **Switch**：滑块开启态改用 `bg-primary-foreground`、关闭态 `bg-foreground`，修复深色主题开启态白钮叠白轨不可见。
 - **查看器手势与视频全屏（Issue #39 追加）**：`ViewerOverlay` 舞台改为三页滑动轨道，左右相邻媒体（图片本体 / 视频海报）随手指露出，滑动偏移改用原生 `AnimatedValue` 逐帧跟手，松手按 170ms 缓动滑出整页后再切换并复位，避免原先无邻图预览、瞬时跳变与 8px 起始死区；图片与视频共用横向手势（放大图片仍为平移），视频画面横滑切媒体而不抢进度条。`VideoPlayer` 控制条新增全屏按钮（`viewer-video-fullscreen`，图标 `maximize` / `minimize`），全屏时隐藏查看器顶栏、缩略图与移动信息条并让播放器铺满窗口，桌面 Esc / Android 系统返回键先退出全屏再关闭查看器（`viewerFullscreen` 状态收口到 `store.ts` 与 `App.tsx` BackHandler）；切换媒体或关闭查看器自动退出全屏。
-- **文档与测试**：`CONTRIBUTING.md` 移除 Node.js / `sync-wit.mjs` 流程，补充双 WIT 契约副本维护、CI 校验、4 栏导航与设置 / 查看器设计约束；`App.test.tsx` 更新为 34 条新界面断言（新增 WIT 页面移除、查看器邻图滑动动画等待与移动端视频全屏 / 视频横滑切换用例，更新设置页、查看器详情与代理交互断言）；`DESIGN.md` 与 `README.md` 同步当前页面规范、验证记录与命令；本分支不升版本号、不改 `nsh.json`、不发布。
+- **文档、截图与版本**：`CONTRIBUTING.md` 移除 Node.js / `sync-wit.mjs` 流程，补充双 WIT 契约副本维护、CI 校验、4 栏导航与设置 / 查看器设计约束；`App.test.tsx` 更新为 34 条新界面断言（新增 WIT 页面移除、查看器邻图滑动动画等待与移动端视频全屏 / 视频横滑切换用例，更新设置页、查看器详情与代理交互断言）；`DESIGN.md`、`README.md` 与 `website/index.html` 同步 v0.7.0 页面规范与真实状态；版本号升至 **v0.7.0** / **build 15**（`nsh.json`、`ext/vitrine-native/Cargo.toml`、`src/store.ts`、`tests/mock-host.ts` 与 `App.test.tsx` 版本断言）；`screenshots/luma/` 与 `website/assets/screenshots/luma/` 同步 30 张已确认的真实宿主截图（桌面 1280×840 浅 / 深色 17 张、紧凑 390×844 11 张、窄窗 700×820 2 张），移除 WIT 页、高级设置与旧设置 / 旧查看器截图。
 
 ### 质量门禁
 
-- `nsh check`、`nsh build` 通过；全量 `nsh test` **76/76** 通过（39 Rust 单测 + 3 Rust e2e + 34 TSX）；两份 WIT 契约副本哈希一致；临时截图脚本、fixture HTTP 服务与 `nsh.json` 窗口最小尺寸临时改动均已清理 / 还原。
+- `cargo fmt --manifest-path ext/vitrine-native/Cargo.toml --all -- --check`、`cargo clippy --manifest-path ext/vitrine-native/Cargo.toml --all-targets -- -D warnings`、`nsh check`、`nsh build` 全部通过；全量 `nsh test` **76/76** 通过（39 Rust 单测 + 3 Rust e2e + 34 TSX）；两份 WIT 契约副本哈希一致（`75B59E6A…`）；临时截图脚本、fixture HTTP 服务与 `nsh.json` 窗口最小尺寸临时改动均已清理 / 还原。
+- 实机截图由真实 Windows 宿主 + 真实 `vitrine-native` 后端 + 示例插件 `fixture-site` 渲染；移动端截图为 Windows 宿主 390×844 紧凑窗口渲染，**Android 真机触控布局、全屏系统栏与视频解码行为尚未验证**。
 
 ## [v0.6.2] - 2027-01-02
 
