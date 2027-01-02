@@ -1,4 +1,4 @@
-// 滑块与进度条（纸墨 Atelier）：墨色进度，包装 nsh/base Slider、Progress。
+// 滑块与进度条（流光 Luma）：电光蓝进度，包装 nsh/base Slider、Progress。
 import { Progress as BaseProgress, Slider as BaseSlider } from "nsh/base";
 import { cx } from "./tokens";
 

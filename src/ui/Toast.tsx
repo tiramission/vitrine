@@ -1,4 +1,4 @@
-// 应用内 toast（纸墨 Atelier）：全局队列 + 圆角通知卡。包装 nsh/base Toast。
+// 应用内 toast（流光 Luma）：全局队列 + 圆角通知卡。包装 nsh/base Toast。
 import { signal, Text, View } from "nsh";
 import { Toast as BaseToast } from "nsh/base";
 import { Icon, type IconName } from "./Icon";

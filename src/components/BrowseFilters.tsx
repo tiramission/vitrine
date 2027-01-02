@@ -1,4 +1,4 @@
-// 浏览筛选（纸墨 Atelier）：来源与分类 / 标签选择项。只出现在筛选弹层中，不铺在画廊主视图。
+// 浏览筛选（流光 Luma）：来源与分类 / 标签选择项，只出现在筛选弹层中；选中态用电光蓝标记。
 import { signal, Text, View } from "nsh";
 import {
   activeSiteId,
@@ -36,7 +36,7 @@ function FilterPill(props: {
         FOCUS_RING,
         motionClass("instant", "colors"),
         props.selected
-          ? "bg-primary border-primary"
+          ? "bg-highlight border-highlight"
           : "bg-card border-border hover:bg-accent active:bg-accent",
       )}
       role="button"
@@ -47,13 +47,13 @@ function FilterPill(props: {
       onPress={() => props.onPress()}
     >
       <If when={props.icon}>
-        <Icon name={props.icon as "images"} size={isTouch() ? 15 : 13} tone={props.selected ? "primaryFg" : "muted"} />
+        <Icon name={props.icon as "images"} size={isTouch() ? 15 : 13} tone={props.selected ? "highlightFg" : "muted"} />
       </If>
       <Text
         class={cx(
           "font-semibold",
           pick("text-xs", "text-[13px]"),
-          props.selected ? "text-primary-foreground" : "text-foreground",
+          props.selected ? "text-highlight-foreground" : "text-foreground",
         )}
         style={{ numberOfLines: 1 }}
       >
@@ -64,7 +64,7 @@ function FilterPill(props: {
           class={cx(
             "font-medium",
             pick("text-[11px]", "text-xs"),
-            props.selected ? "text-primary-foreground/80" : "text-muted-foreground",
+            props.selected ? "text-highlight-foreground/80" : "text-muted-foreground",
           )}
         >
           {props.count ?? 0}

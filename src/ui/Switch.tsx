@@ -1,4 +1,4 @@
-// 开关（纸墨 Atelier）：墨色轨道，包装 nsh/base Switch。
+// 开关（流光 Luma）：高对比轨道，包装 nsh/base Switch。
 import type { JSX } from "nsh";
 import { Switch as BaseSwitch } from "nsh/base";
 import { cx } from "./tokens";

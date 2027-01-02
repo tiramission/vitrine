@@ -2,6 +2,7 @@
 // 布局按窗口宽度判定（isCompact），交互尺寸按平台判定（isTouch）：
 // 桌面窄窗只收紧布局，Android / iOS 额外放大可点击区域并启用安全区。
 import { platform, safeArea, windowSize } from "nsh";
+import { RAIL_WIDTH } from "./tokens";
 
 /** 低于此宽度进入紧凑布局：侧栏收进抽屉，顶栏出现菜单按钮，页面边距收窄。 */
 export const COMPACT_BREAKPOINT = 760;
@@ -29,6 +30,16 @@ export function isPhone(): boolean {
 /** 当前窗口宽度（点）。 */
 export function screenWidth(): number {
   return windowSize().width;
+}
+
+/** 桌面宽窗（左侧 rail + 顶部工具条）；窄窗与触控平台为 false。 */
+export function isWideDesktop(): boolean {
+  return isDesktop() && !isCompact();
+}
+
+/** 内容区可用宽度：桌面宽窗扣除左侧图标 rail，其余等于窗口宽度。 */
+export function viewportWidth(): number {
+  return Math.max(240, windowSize().width - (isWideDesktop() ? RAIL_WIDTH : 0));
 }
 
 /** 当前窗口高度（点）。 */

@@ -1,4 +1,4 @@
-// 按钮控件（纸墨 Atelier）：克制的小圆角按钮，包装 nsh/base Button，提供变体、尺寸、加载与图标。
+// 按钮控件（流光 Luma）：10px 圆角按钮，包装 nsh/base Button，提供变体、尺寸、加载与图标。
 import type { JSX } from "nsh";
 import { Text, View } from "nsh";
 import { Button as BaseButton, Tooltip } from "nsh/base";

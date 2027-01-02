@@ -8,42 +8,45 @@
 
 - 仓库：<https://github.com/tiramission/vitrine>
 - 产品官网：<https://tiramission.github.io/vitrine/>
-- 最新版本：v0.5.1（见 [Releases](https://github.com/tiramission/vitrine/releases/tag/v0.5.1)）
-- 本版亮点：**去胶囊化与桌面顶栏 / 标题栏融合**（Issue #30）：移动端设置页改为扁平分组、状态改纯文本 + 图标、版本合并为单行、次要操作与外链统一 ghost；全端 Badge / 计数 / 浮条去胶囊化；桌面删除独立标题栏，与顶栏融合为单个 48px TitleBar；详见 [CHANGELOG](CHANGELOG.md) 与 [DESIGN.md](DESIGN.md)
-- 文档：[插件规范](docs/plugin-spec.md) · [插件契约 WIT](wit/site-plugin.wit) · [设计系统](DESIGN.md) · [隐私政策](PRIVACY.md) · [更新日志](CHANGELOG.md)
+- 最新版本：v0.6.0（见 [Releases](https://github.com/tiramission/vitrine/releases/tag/v0.6.0)）
+- 本版亮点：**方案 A · 流光 Luma：彻底重做视觉与交互**（Issue #32）：冷白 / 石墨 / 电光蓝主题；桌面 68px 图标导轨 + 48px 顶栏、移动端 5 栏 Dock；浏览页全出血瀑布流；查看器暗房 + 缩略图条 + 暗色信息抽屉；新增完整 **WIT 协议页**（桌面索引 + 近黑代码窗、移动统计 + 横向滚动代码，两端均有复制完整协议入口）；补齐 [CONTRIBUTING.md](CONTRIBUTING.md)；详见 [CHANGELOG](CHANGELOG.md) 与 [DESIGN.md](DESIGN.md)
+- 文档：[插件规范](docs/plugin-spec.md) · [插件契约 WIT](wit/site-plugin.wit) · [设计系统](DESIGN.md) · [参与贡献](CONTRIBUTING.md) · [隐私政策](PRIVACY.md) · [更新日志](CHANGELOG.md)
 
 ## 特性
 
 - **空壳画廊**：首次启动只有一扇干净的空橱窗，没有任何内置站点、爬虫规则或内容源。
 - **插件即站点**：从本地选择 `.wasm`，先看清单（名称、版本、作者、权限：可访问主机、媒体主机、后台频率、16 MiB 存储配额、特性）再确认安装；同 id 更新走更新流程（权限扩大/降级需确认），停用即时生效，卸载清理插件目录、KV、缓存与未完成任务。**v0.4.2** 安装确认后直接复用检查阶段缓存的字节与清单（一次性 token 写入），取消确认即释放缓存，安装完成立即收起对话框并提示；**v0.5.0** 来源页收敛为单列安静列表与虚线「添加来源」入口，插件卡图标中性化，权限摘要默认折叠、启停 / 日志 / 卸载保持可用。
-- **浏览（v0.5.0 去 Dashboard 化，v0.5.1 顶栏融合）**：桌面单个 48px 融合 TitleBar（应用图标 + 品牌与路由上下文 + 文字 Tab「浏览 / 来源」带下划线激活 + 居中搜索 + 更新提示 + 下载 / 设置图标与计数 + 墨色「添加来源」），窄窗只保留品牌与上下文以便拖拽；紧凑布局为品牌头 + 搜索 + 工具条 + 贴底全宽四项导航（浏览 / 来源 / 下载 / 设置）。浏览页首屏直接是工具栏 + 作品网格，无 Bento / 统计磁贴 / 焦点图集 / 继续浏览卡；`browse-toolbar` 只保留来源切换、筛选（有筛选时墨色填充带数量）、当前筛选摘要、结果数与刷新；来源与筛选都在弹层内滚动（来源再多也不淹没画廊，桌面筛选弹层高度随内容收缩），筛选保留来源 / 分类 / 标签组合、清除与「查看结果」，紧凑底部弹层选中自动收起；section 仅作分组标题，category/tag 可筛选，标签默认折叠为前若干项（桌面 8 / 触控 5）并支持「展开其余 N 个 / 收起标签」；作品卡为无阴影细边框白卡（封面 1.4 比例），桌面 5 列、紧凑 2–4 列，游标分页自动加载并去重（仅滚动后接近底部才加载更多），320ms 防抖搜索与竞态保护；从详情返回保留滚动位置、已加载页与筛选。
-- **详情与媒体（v0.5.0 文章式阅读）**：顶部 48px 返回栏，正文层级为分类 / 标签 → 标题 → 摘要 → **下载区（直链 / 非直链解析与解压密码）** → 文本操作 → 正文 → 媒体区（内嵌「下载图集 (ZIP)」按钮）→ 相关链接；图片灯箱（适应窗口 / 1:1 / 放大缩小 / 上一张下一张 / Esc / Ctrl+滚轮，图片节点只更新样式绑定不重建，浏览大图不再闪烁）改为暗色透明头部 + 半透明缩放浮条；内嵌视频播放器按 16:9 适配卡片宽度，播放条暗色克制、方形圆角次按钮与墨色 / 米白主播放圆钮，保留 15 秒无进度超时兜底；**v0.5.0** Android 的 HTTP(S) 视频默认远端直连优先（原生 `<Video>` 处理重定向 / HLS，不再先下载整段），失败自动回退 `content://` 缓存再回退 `file://`；错误层提供「重试播放」与「在浏览器中打开」，HLS / DASH 额外提示桌面播放器可能不支持；密码帖（密文输入、错误保留输入、回车提交）。
+- **浏览（v0.6.0 流光 Luma）**：桌面宽窗为 68px 左侧极窄图标导轨（浏览 / 来源 / 下载（计数）/ WIT / 设置） + 48px 单行顶栏（品牌与路由上下文、搜索、更新提示、添加来源），桌面窄窗仅保留单顶栏；紧凑布局为 22px 文字品牌头 + 搜索 + 全出血瀑布流 + 底部 5 栏 Dock（浏览 / 来源 / 下载 / WIT / 设置）。浏览页首屏为大标题 + 极简透明工具条 + 作品瀑布流，无 Bento / 统计磁贴 / 焦点图集 / 继续浏览卡；`browse-toolbar` 只保留来源切换、筛选（有筛选时电光蓝填充带数量）、当前筛选摘要、结果数与刷新；来源与筛选都在弹层内滚动，筛选保留来源 / 分类 / 标签组合、清除与「查看结果」，紧凑底部弹层选中自动收起；作品卡去掉白卡边框，改为圆角 12px 错落图片块 + 图片下方标题 / 日期 / 数量元信息，桌面 5 列、紧凑 2–4 列，游标分页自动加载并去重，320ms 防抖搜索与竞态保护；从详情返回保留滚动位置、已加载页与筛选。
+- **详情与媒体（v0.6.0 暗房 + 抽屉）**：顶部 48px 返回栏，正文层级为分类 / 标签 → 标题 → 摘要 → **下载区（直链 / 非直链解析与解压密码）** → 文本操作 → 正文 → 媒体区（内嵌「下载图集 (ZIP)」按钮）→ 相关链接；图片灯箱（适应窗口 / 1:1 / 放大缩小 / 上一张下一张 / Esc / Ctrl+滚轮，图片节点只更新样式绑定不重建）为近黑暗房：桌面默认展开右侧 300px 暗色信息抽屉与底部缩略图条（当前项电光蓝边框、可点击跳转），顶部信息按钮可收起 / 展开；移动端默认收起，点信息按钮在底部展开圆角暗色抽屉；内嵌视频播放器按 16:9 适配卡片宽度，保留 15 秒无进度超时兜底；Android 的 HTTP(S) 视频默认远端直连优先（原生 `<Video>` 处理重定向 / HLS），失败自动回退 `content://` 缓存再回退 `file://`；错误层提供重试与浏览器打开；密码帖（密文输入、错误保留输入、回车提交）。
+- **WIT 协议页（v0.6.0 新增）**：展示完整 `wit/site-plugin.wit`（340 行 / 14 records / 6 enums / 17 函数）。桌面为左侧接口索引 + 近黑代码窗（行号 `001`–`340`、语法高亮、目录点击滚动跳转、包信息与统计）；移动端为 4 个统计块 + 换行目录 + 自适应高度代码窗（固定宽度内容 + 横向滚动查看长行，首屏同时可见顶部「复制协议」与代码窗底部电光蓝「复制完整协议」）；桌面与移动端均有顶部与代码窗底部两个「复制完整协议」入口；`scripts/sync-wit.mjs` 负责把 WIT 原文同步为 `src/wit-source.ts`，CI 校验同步。
 - **下载**：单张媒体（`<标题>_<序号>.<扩展名>`）、整帖图集（ZIP，失败项自动重试 2 次）、附加下载项（直链或 `resolve-download` 解析的非直链）；**图集帖的解压密码**在下载项旁、下载中心任务行与完成 toast 中展示并可一键复制；下载中心支持按状态筛选（全部/进行中/已完成/未完成）、暂停/继续、取消、重试、删除已完成文件、移除记录、批量清理已结束记录（保留本地文件）、复制路径与解压密码，桌面端可打开所在文件夹（v0.4.0）；**v0.5.0 移除彩色统计磁贴**，改为固定宽筛选分段 + 汇总文本「进行中 X · 已完成 Y · 共 Z」与中性任务卡；任务滚动位置在 500ms 轮询刷新后保持稳定（v0.4.4）；目录 `<下载目录>/<插件名>/<帖子标题>/`，重名自动追加 ` (2)`；并发 1–4 可调。
 - **隔离与诊断**：插件调用串行队列 + 墙钟超时 + 内存上限，trap/死循环销毁重建，不影响主程序与其他插件；每个插件保留最近 500 条日志，可复制/清空。
-- **设置**：下载目录、并发数、代理（跟随系统/直连/自定义 HTTP·SOCKS5，对插件请求、媒体与下载全部生效）、媒体缓存上限（默认 2 GiB）与清理、主题（跟随系统/浅色/深色）、诊断、**关于与更新**：更新说明使用 Markdown 渲染（标题、列表、强调、引用、代码与链接）；**v0.5.0** 去除彩色图标磁贴，改为无底图标 + 半粗标题 + 分隔线的安静分组；**v0.5.1** 紧凑布局改为扁平分组 + 底部分隔线，运行诊断改为纯文本 + 图标，版本 / build / NSH 合并单行，次要操作与外链统一 ghost，更新面板去嵌套卡片与状态胶囊。
-- **桌面自绘标题栏（v0.5.1 融合）**：隐藏系统原生标题栏，由 `nsh/base TitleBar` 作为唯一 48px 顶行，同时承担窗口拖拽 / 双击最大化 / 系统按钮留白与页面导航，显示应用图标、两行品牌块（`Vitrine` + 当前路由上下文：浏览/站点名/图集详情/下载中心/插件管理/设置/组件总览）、Tab、搜索与操作按钮；不再有独立第二层顶栏（v0.5.0 原为 32pt 标题栏 + 52px 顶栏）。
+- **设置**：下载目录、并发数、代理（跟随系统/直连/自定义 HTTP·SOCKS5，对插件请求、媒体与下载全部生效）、媒体缓存上限（默认 2 GiB）与清理、主题（跟随系统/浅色/深色）、诊断、**关于与更新**：更新说明使用 Markdown 渲染（标题、列表、强调、引用、代码与链接）；**v0.6.0** 设置页统一为单列干净分组（最大宽度 820，并扣除桌面导轨宽度），保留单行版本 `v0.6.0 · build 12 · NSH 0.12.0` 与更新面板，新增「WIT 协议」直达入口。
+- **桌面标题栏（v0.6.0 导轨 + 顶栏）**：隐藏系统原生标题栏；桌面宽窗为左侧 68px 图标导轨 + 右侧单个 48px `nsh/base TitleBar` 顶栏（品牌与路由上下文、搜索、更新提示、添加来源），由 TitleBar 承担窗口拖拽 / 双击最大化 / 系统按钮留白；桌面窄窗隐藏导轨与 `top-nav` 标识，仅保留单顶栏承担拖拽。
 - **应用内自更新（v0.3.0）**：`nsh.json` 配置 GitHub 更新源与 Ed25519 公钥；启动后静默检查一次新版本，设置页「关于与更新」支持手动检查、查看更新说明、带进度下载、桌面「立即安装并重启」/「退出时安装」、Android 拉起系统安装器、失败重试与中文错误提示；发现新版本时顶栏 / 紧凑头部出现更新提示。更新清单 `latest.json` 由发布流水线私钥签名，客户端校验公钥。
-- **移动端（Android，v0.2.0 起）**：同一套 TSX 代码在手机上使用紧凑布局——品牌头 + 搜索框 + 来源 / 筛选 / 结果数工具条 + **贴底全宽四项导航**（浏览 / 来源 / 下载 / 设置，v0.5.0 取代 Prism 浮动胶囊 Dock 与抽屉），筛选为 18px 顶部圆角底部弹层；安全区避让，触控控件 ≥ 44–52dp；系统返回键依次关闭查看器 / 解锁框 / 筛选弹层、退回详情 / 其他页面 / 浏览页；灯箱支持原生连续双指缩放（1–4×，由 `pinch` 属性驱动逐帧跟手）、双击放大、放大后拖动、左右滑动切换，缩放控件移到底部半透明缩放条，切图沿用尺寸缓存与邻图预热避免白屏。**v0.5.0 视频播放链路**：Android HTTP(S) 视频默认远端直连（`sourceMode="remote"`，交给 NSH 原生 MediaPlayer 处理重定向 / HLS，不先下载整段），失败自动切 `content://` 缓存、再回退 `file://`；宿主 Rust 侧拒绝把 HLS/DASH 清单当普通文件缓存，下载文件扩展名为 `bin` 时按文件头 16 字节魔数嗅探真实类型，并扩展常见音视频扩展名映射，降低 ContentProvider MIME 判错概率；错误层提供重试与浏览器打开。插件安装走系统文档选择器（`Picker.pickFiles`，32 MiB 上限），检查阶段将字节暂存在宿主，确认安装凭一次性 token 写入，移动端只传一次字节；设置与下载中心以“复制目录路径”替代桌面文件夹动作。**v0.3.0 修复 Android 上请求线程 TLS 初始化 panic（改用内置 webpki-roots + 预配置 rustls），分类加载恢复正常。**
-- **设计（纸墨 Atelier，v0.5.0 起；v0.5.1 去胶囊化）**：暖中性纸面 / 深夜墨色两套语义主题令牌，单一墨色前景作主色 + 低饱和铜色仅作警告 / 小强调；去除 Prism 的钴蓝 / 橘红、Bento、渐变与装饰阴影；控件 10px / 卡片 14px / 弹层 18px / 标签徽章 4px 圆角，信息标签、状态、版本与计数不再使用胶囊（仅开关 / 滑块 / 进度条 / 主播放圆钮保留圆形），Lucide SVG 图标，浅/深色跟随系统，统一动效 tokens 并尊重“减少动态效果”；响应式判定集中在 `src/ui/responsive.ts`（断点 760），完整设计规范见 [DESIGN.md](DESIGN.md)。
+- **移动端（Android，v0.2.0 起；v0.6.0 五栏 Dock）**：同一套 TSX 代码在手机上使用紧凑布局——22px 文字品牌头 + 搜索框 + 全出血瀑布流 + **底部 5 栏 Dock**（浏览 / 来源 / 下载 / WIT / 设置），筛选为 16px 顶部圆角底部弹层；安全区避让，触控控件 ≥ 44–52dp；系统返回键依次关闭查看器 / 解锁框 / 筛选弹层、退回详情 / 其他页面（含 WIT） / 浏览页；灯箱支持原生连续双指缩放（1–4×，由 `pinch` 属性驱动逐帧跟手）、双击放大、放大后拖动、左右滑动切换，缩放控件在底部半透明缩放条，顶部信息按钮可展开底部暗色信息抽屉；**v0.5.0 视频播放链路**：Android HTTP(S) 视频默认远端直连（`sourceMode="remote"`，交给 NSH 原生 MediaPlayer 处理重定向 / HLS，不先下载整段），失败自动切 `content://` 缓存、再回退 `file://`；宿主 Rust 侧拒绝把 HLS/DASH 清单当普通文件缓存，下载文件扩展名为 `bin` 时按文件头 16 字节魔数嗅探真实类型，并扩展常见音视频扩展名映射，降低 ContentProvider MIME 判错概率；错误层提供重试与浏览器打开。插件安装走系统文档选择器（`Picker.pickFiles`，32 MiB 上限），检查阶段将字节暂存在宿主，确认安装凭一次性 token 写入；设置与下载中心以“复制目录路径”替代桌面文件夹动作。
+- **设计（流光 Luma，v0.6.0 起）**：冷白 / 石墨 / 电光蓝两套语义主题令牌；界面退到边缘、作品为主角；控件 10px / 卡片 14px / 弹层 16px / 标签徽章 4px 圆角，无胶囊标签、无 Bento、无渐变与装饰阴影；新增 WIT 代码窗与查看器暗色抽屉令牌；Lucide SVG 图标，浅/深色跟随系统，统一动效 tokens 并尊重“减少动态效果”；响应式判定集中在 `src/ui/responsive.ts`（断点 760，`isWideDesktop()` 与 `viewportWidth()` 扣除 68px 导轨宽度），完整设计规范见 [DESIGN.md](DESIGN.md)。
 
-## 截图（纸墨 Atelier，`screenshots/atelier/`）
+## 截图（流光 Luma，`screenshots/luma/`）
 
-> 以下截图均由真实 Windows 宿主 + 真实 `vitrine-native` 后端 + 真实示例插件 `fixture-site` 渲染：桌面 1360×900（物理 2040×1350 @1.5× Windows DPI，含 32pt 自绘标题栏）；紧凑布局为 390×844（物理 585×1266）的 Windows 宿主渲染（临时放宽 `nsh.json` 最小窗口宽度后采集，已还原），包含仅桌面宿主出现的自绘标题栏，**Android 真机尚未验证**。旧版（Prism、compact 与更早）截图仍保留在 `screenshots/` 目录。
+> 以下截图均由真实 Windows 宿主渲染 + 真实 `vitrine-native` 后端 + 真实示例插件 `fixture-site` 加载本地 HTTP 站点：桌面 1360×900 逻辑窗口（物理 2040×1350 @1.5× DPI，浅 / 深色），紧凑布局 390×844 逻辑窗口（物理 585×1266 @1.5× DPI，浅色，Windows 宿主渲染，含仅桌面宿主出现的自绘标题栏，**Android 真机尚未验证**）。截图由 `nsh test shoot-luma.test.tsx --target windows --headless` 真实窗口渲染采集（紧凑布局采集时临时放宽 `nsh.json` 窗口尺寸，已完成还原；临时截图脚本已删除）。旧版（Atelier、Prism、compact 与更早）截图仍保留在 `screenshots/` 目录。
 
 | 场景 | 桌面浅色 | 桌面深色 | 紧凑布局（浅色） |
 | --- | --- | --- | --- |
-| 浏览（首屏即画廊 + 单条工具条） | ![浏览-浅色](screenshots/atelier/desktop-browse-light.png) | ![浏览-深色](screenshots/atelier/desktop-browse-dark.png) | ![紧凑浏览](screenshots/atelier/mobile-browse-light.png) |
-| 来源（单列安静列表 + 虚线添加入口） | ![来源-浅色](screenshots/atelier/desktop-plugins-light.png) | — | ![紧凑来源](screenshots/atelier/mobile-plugins-light.png) |
-| 图集详情（文章式阅读 + 下载区前置） | ![详情-浅色](screenshots/atelier/desktop-detail-light.png) | — | ![紧凑详情](screenshots/atelier/mobile-detail-light.png) |
-| 查看器 / 视频 / 筛选与来源弹层 | ![查看器](screenshots/atelier/desktop-viewer-light.png) · ![视频](screenshots/atelier/desktop-video-light.png) · ![筛选](screenshots/atelier/desktop-filter-light.png) · ![来源弹层](screenshots/atelier/desktop-source-light.png) | — | ![紧凑筛选](screenshots/atelier/mobile-filter-light.png) |
-| 下载中心 / 设置 | ![下载中心](screenshots/atelier/desktop-downloads-light.png) · ![设置](screenshots/atelier/desktop-settings-light.png) | ![设置-深色](screenshots/atelier/desktop-settings-dark.png) | ![紧凑下载](screenshots/atelier/mobile-downloads-light.png) · ![紧凑设置](screenshots/atelier/mobile-settings-light.png) |
+| 浏览（图标导轨 + 单行顶栏 + 全出血瀑布流） | ![浏览-浅色](screenshots/luma/desktop-browse-light.png) | ![浏览-深色](screenshots/luma/desktop-browse-dark.png) | ![紧凑浏览](screenshots/luma/mobile-browse-light.png) |
+| WIT 协议（桌面索引 + 代码窗 / 紧凑统计 + 横向滚动 + 顶部底部双复制入口首屏可见） | ![WIT-桌面](screenshots/luma/desktop-wit-light.png) | ![WIT-深色](screenshots/luma/desktop-wit-dark.png) | ![紧凑WIT](screenshots/luma/mobile-wit-light.png) |
+| 来源（插件列表 + 添加入口） | ![来源-浅色](screenshots/luma/desktop-plugins-light.png) | — | ![紧凑来源](screenshots/luma/mobile-plugins-light.png) |
+| 图集详情（文章式阅读 + 下载区前置） | ![详情-浅色](screenshots/luma/desktop-detail-light.png) | — | ![紧凑详情](screenshots/luma/mobile-detail-light.png) |
+| 查看器（暗房 + 信息抽屉 + 缩略图条 / 紧凑底部抽屉） | ![查看器](screenshots/luma/desktop-viewer-light.png) | — | ![紧凑查看器](screenshots/luma/mobile-viewer-light.png) · ![紧凑信息抽屉](screenshots/luma/mobile-viewer-info-light.png) |
+| 筛选与来源弹层 | ![筛选](screenshots/luma/desktop-filter-light.png) · ![来源弹层](screenshots/luma/desktop-source-light.png) | — | ![紧凑筛选](screenshots/luma/mobile-filter-light.png) |
+| 下载中心 / 设置 | ![下载中心](screenshots/luma/desktop-downloads-light.png) · ![设置](screenshots/luma/desktop-settings-light.png) · ![设置下半](screenshots/luma/desktop-settings-lower-light.png) | ![设置-深色](screenshots/luma/desktop-settings-dark.png) | ![紧凑下载](screenshots/luma/mobile-downloads-light.png) · ![紧凑设置](screenshots/luma/mobile-settings-light.png) · ![紧凑设置下半](screenshots/luma/mobile-settings-lower-light.png) |
 
 ## 快速开始（Windows x64）
 
-1. 从 [Releases v0.5.1](https://github.com/tiramission/vitrine/releases/tag/v0.5.1) 下载。发布资产统一命名为 `Vitrine-<版本>-<平台>-<架构>[-角色].<扩展名>`：
-   - `Vitrine-0.5.1-windows-x86_64-setup.exe` 安装包，或 `Vitrine-0.5.1-windows-x86_64.zip` 便携包解压后运行 `Vitrine/Vitrine.exe`（该 zip 同时是应用内更新归档，不另发重复的便携包）；
-   - `Vitrine-0.5.1-windows-x86_64.msix`：自签名 MSIX 包，适合 Windows 侧载安装或企业内分发。首次安装前需信任随 Release 提供的公开证书 `Vitrine-msix-sign.cer`（管理员 PowerShell 运行 `scripts/install-msix-cert.ps1`，或双击证书安装到“本地计算机 → 受信任人”），再双击 MSIX 安装；
-   - `Vitrine-0.5.1-bundle.map` 是 JS source map；`latest.json` / `latest.json.sig` 是带签名的应用内更新清单；公开证书固定叫 `Vitrine-msix-sign.cer`（跨版本通用）。
+1. 从 [Releases v0.6.0](https://github.com/tiramission/vitrine/releases/tag/v0.6.0) 下载。发布资产统一命名为 `Vitrine-<版本>-<平台>-<架构>[-角色].<扩展名>`：
+   - `Vitrine-0.6.0-windows-x86_64-setup.exe` 安装包，或 `Vitrine-0.6.0-windows-x86_64.zip` 便携包解压后运行 `Vitrine/Vitrine.exe`（该 zip 同时是应用内更新归档，不另发重复的便携包）；
+   - `Vitrine-0.6.0-windows-x86_64.msix`：自签名 MSIX 包，适合 Windows 侧载安装或企业内分发。首次安装前需信任随 Release 提供的公开证书 `Vitrine-msix-sign.cer`（管理员 PowerShell 运行 `scripts/install-msix-cert.ps1`，或双击证书安装到“本地计算机 → 受信任人”），再双击 MSIX 安装；
+   - `Vitrine-0.6.0-bundle.map` 是 JS source map；`latest.json` / `latest.json.sig` 是带签名的应用内更新清单；公开证书固定叫 `Vitrine-msix-sign.cer`（跨版本通用）。
    - 安装包与便携版未做商业代码签名，首次运行若出现 SmartScreen 提示，选择“更多信息 → 仍要运行”；MSIX 使用项目自签名证书签名，签名主体为 `CN=Vitrine`。
    - 运行需要 Windows 10 1809+ x64。安装版与便携版均支持应用内自更新（设置 → 关于与更新）。
 2. 首次启动是空画廊。在 **来源 → 安装插件**（或空画廊引导按钮）选择 `.wasm` 文件，核对清单与权限后确认安装（检查阶段缓存待安装内容，确认后直接写入并显示真实安装进度，完成即关闭并提示）。
@@ -55,11 +58,11 @@
 
    安装 `fixture.wasm` 后来源页出现“示例画廊（Fixture）”卡片，浏览页工具栏下方随即加载作品网格（点击工具栏来源 / 筛选按钮可切换来源与筛选）：14 篇帖子、6 个分类、搜索、密码帖（`p-003` 密码 `vitrine`、`p-014` 密码 `winter-pass`）、视频帖、直链/网盘解析下载与解压密码（`vitrine`）。
 
-### Android（v0.5.1）
+### Android（v0.6.0）
 
-1. 从 [Releases v0.5.1](https://github.com/tiramission/vitrine/releases/tag/v0.5.1) 下载 `Vitrine-0.5.1-android-aarch64.apk`（arm64-v8a，minSdk 26 / Android 8.0+，targetSdk 36；同一文件也是应用内更新归档）。CI 使用项目固定的 Android 发布密钥（Secrets `ANDROID_KEYSTORE_*`）签名，可覆盖升级并通过应用内自更新下载新 APK；首次安装需允许“安装未知来源应用”。
+1. 从 [Releases v0.6.0](https://github.com/tiramission/vitrine/releases/tag/v0.6.0) 下载 `Vitrine-0.6.0-android-aarch64.apk`（arm64-v8a，minSdk 26 / Android 8.0+，targetSdk 36；同一文件也是应用内更新归档）。CI 使用项目固定的 Android 发布密钥（Secrets `ANDROID_KEYSTORE_*`）签名，可覆盖升级并通过应用内自更新下载新 APK；首次安装需允许“安装未知来源应用”。
 2. 首次启动同样是空画廊：点底部 Dock 的 **来源**（或空画廊引导按钮）→ 安装，由系统文档选择器选择 `.wasm` 文件，核对清单与权限后安装；检查阶段暂存的字节在确认后凭一次性 token 直接写入，不再重复传输、读取、校验与计算哈希。v0.3.0 修复了 Android 请求线程的 TLS 初始化 panic，插件网络请求改用内置根证书，分类与列表可正常加载。
-3. 手机端交互：贴底全宽四项导航提供浏览 / 来源 / 下载 / 设置入口，浏览页工具条提供来源与筛选（底部圆角弹层）；左右滑动切换灯箱图片，双指捏合或双击放大，底部半透明缩放条提供缩小 / 百分比 / 放大 / 适应 / 1:1；系统返回键依次关闭查看器、解锁框、筛选弹层，再退回详情或其他页面；设置页可复制下载目录路径（默认在应用数据目录的 `downloads/` 下，可用系统文件管理器查看）；下载中心可筛选、暂停/继续、删除已完成文件与清理记录；「关于与更新」中下载 APK 后按系统提示完成安装。**v0.5.0 修复 Android 视频播放链路：HTTP(S) 视频默认远端直连（原生 MediaPlayer 处理重定向 / HLS），失败自动回退宿主 `content://` 缓存再回退 `file://`，不支持的流媒体会给出浏览器打开入口；v0.4.0 曾修复 `media error -2147483648`（本地路径转 `file://` URI）与灯箱原生连续缩放。**
+3. 手机端交互：底部 5 栏 Dock 提供浏览 / 来源 / 下载 / WIT / 设置入口，浏览页工具条提供来源与筛选（底部圆角弹层），WIT 页顶部与代码窗底部均可复制完整协议；左右滑动切换灯箱图片，双指捏合或双击放大，底部半透明缩放条提供缩小 / 百分比 / 放大 / 适应 / 1:1，顶部信息按钮可展开底部暗色信息抽屉；系统返回键依次关闭查看器、解锁框、筛选弹层，再退回详情或其他页面（含 WIT） / 浏览页；设置页可复制下载目录路径（默认在应用数据目录的 `downloads/` 下，可用系统文件管理器查看）；下载中心可筛选、暂停/继续、删除已完成文件与清理记录；「关于与更新」中下载 APK 后按系统提示完成安装。**v0.6.0 流光 Luma 重做全部界面；v0.5.0 修复 Android 视频播放链路：HTTP(S) 视频默认远端直连（原生 MediaPlayer 处理重定向 / HLS），失败自动回退宿主 `content://` 缓存再回退 `file://`，不支持的流媒体会给出浏览器打开入口；v0.4.0 曾修复 `media error -2147483648`（本地路径转 `file://` URI）与灯箱原生连续缩放。**
 
 ## 插件规范（v1）
 
@@ -91,7 +94,7 @@
 - **目录结构**：
 
   ```text
-  App.tsx / App.test.tsx      TSX 入口与 32 条无头界面测试（含桌面标题栏、更新流程、移动端/窄窗）
+  App.tsx / App.test.tsx      TSX 入口与 33 条无头界面测试（含桌面导轨 / 顶栏、更新流程、WIT 页、移动端/窄窗）
   src/                        TSX 界面层（api / store / types / update / format / ui / components / pages）；src/ui/responsive.ts 负责响应式与安全区判定
   theme/vitrine.json          主题令牌（浅/深两套）
   assets/                     应用图标与 Lucide SVG 图标（assets/icons/lucide）
@@ -115,7 +118,8 @@
 ```sh
 nsh check       # Rust cargo check + TSX 类型检查
 nsh build       # 打包 TSX 与资源到 .nsh/out
-nsh test        # cargo test（39 单测 + 3 e2e）+ 32 条 TSX 无头测试（共 74 项）（含移动端与更新流程）
+nsh test        # cargo test（39 单测 + 3 e2e）+ 33 条 TSX 无头测试（共 75 项）（含 WIT 页、移动端与更新流程）
+node scripts/sync-wit.mjs --check   # 校验 src/wit-source.ts 与 wit/site-plugin.wit 同步
 nsh test --filter 移动端      # 只跑移动端用例（Android 390×844 + 安全区）
 nsh run         # 在 Windows 原生宿主中运行
 nsh test App.tsx --target windows --headless   # 真机宿主无头脚本模式（见下）
@@ -129,7 +133,7 @@ nsh package --target windows --format msix --sign cert.pfx   # 产出并签名 .
 nsh package --target android --abi arm64-v8a   # 产出 .nsh/out/Vitrine.apk（需 Android SDK/NDK/JDK 与 Rust aarch64-linux-android 目标）
 nsh update-manifest .nsh/out/Vitrine-*-windows-*.zip .nsh/out/Vitrine-*-android-*.apk \
   --notes CHANGELOG.md --key keys/update.secret \
-  --base-url https://github.com/tiramission/vitrine/releases/download/v0.5.1 -o dist   # 生成 latest.json 与 latest.json.sig
+  --base-url https://github.com/tiramission/vitrine/releases/download/v0.6.0 -o dist   # 生成 latest.json 与 latest.json.sig
 ```
 
 Android 打包前置（本机或 CI）：NSH `nsh component add android android-link-kit`、JDK 17、Android SDK（`platform-tools`、`platforms;android-36`、`build-tools;36.0.0`、`ndk;27.2.12479018`，`ANDROID_NDK_HOME` 指向 NDK）、`rustup target add aarch64-linux-android`。
@@ -207,6 +211,16 @@ python scripts/gen_fixture_site.py  # 生成 examples/fixture-site/posts.json �
 | 4 | Android 视频播放失败 | `src/media-path.ts` 提供 `content://` URI、`file://` 回退与 v0.5.0 的 Android HTTP(S) 远端直连优先 / 流媒体识别；`videoErrorText` 映射 `media error <what> (<extra>)` / 超时；`VideoPlayer` 自动回退链路、15 秒无进度超时、错误层重试与浏览器打开；Rust 侧拒绝缓存 HLS/DASH 并嗅探文件头魔数；纯函数单测覆盖路径 / 策略 / 错误码与魔数；真机播放待安装 APK 复验（v0.5.0，Issue #23） |
 | 5 | 灯箱切图与缩放顺滑 | `ViewerOverlay` 原生 `pinch` 绑定 `createAnimatedValue` 连续驱动 transform、释放提交；锚点缩放、双击、`dimsCache`、邻图预热；TSX 灯箱测试；真机触控跟手度待安装 APK 复验 |
 | 6 | 流程与版本 | Issue #5–#9 跟踪、PR #10 合并 MSIX、v0.4.0 集成分支 PR、tag `v0.4.0` 发布；`nsh test` 66 项全通过（v0.4.1）；v0.4.2 由 Issue #14 / PR #15 完成（69 项）；v0.4.3 方案 C · 棱镜 Prism 由 Issue #16 / PR #17 完成（70 项）；v0.4.4 由 Issue #18 / PR #19 与 Issue #20 / PR #21 完成（72 项）；v0.5.0 由 Issue #22–#28 跟踪，`nsh test` 74 项全通过；v0.5.1 由 Issue #30 跟踪，`nsh test` 74 项全通过 |
+
+## 验收对照（v0.6.0 流光 Luma 与 WIT 协议页）
+
+| # | 验收项 | 证据 |
+| --- | --- | --- |
+| 1 | 流光 Luma 设计系统 | `theme/vitrine.json` 冷白 / 石墨 / 电光蓝令牌 + `code-*` / `viewer-panel-*`；`DESIGN.md` §1–§4；`nsh check` / `nsh build` 通过 |
+| 2 | 新导航与浏览 / 查看器 | 桌面 68px 导轨 + 48px 顶栏、桌面窄窗单顶栏、移动端 5 栏 Dock；浏览页全出血瀑布流；查看器暗房 + 桌面暗色信息抽屉与缩略图条 + 移动底部抽屉；TSX 测试覆盖查看器抽屉 / 缩略图 / 开关与既有灯箱交互 |
+| 3 | WIT 协议页（两端复制） | `WitPage` + `src/wit-source.ts` + `scripts/sync-wit.mjs`；桌面索引 + 近黑代码窗（340 行高亮），移动统计 + 换行目录 + 自适应高度（180–360px）横向滚动代码窗；顶部 `wit-copy-top` 与底部 `wit-copy` 双入口，移动端 390×844 首屏两者同时可见；TSX 测试「WIT 协议：桌面与移动端均可查看完整协议并复制」断言剪贴板等于 `WIT_SOURCE` 且返回键退回浏览页；CI `check` job 校验同步 |
+| 4 | 文档与流程 | `CONTRIBUTING.md`、`DESIGN.md`、`CHANGELOG.md`、`README.md` 与官网（v0.6.0 Luma 文案 / WIT 特性卡 / `assets/screenshots/luma/`）同步；版本 `v0.6.0` / `build 12`（`nsh.json` / `Cargo.toml` / `nsh.lock` / 测试断言） |
+| 5 | 质量门禁与截图 | `nsh check` / `nsh build` / `node scripts/sync-wit.mjs --check` / `nsh test` 75 项全通过；`screenshots/luma/` 与 `website/assets/screenshots/luma/` 23 张真实后端截图（桌面浅 / 深色 13 张 + 紧凑浅色 10 张，含 WIT 桌面浅 / 深与移动双复制入口）；`nsh package --target windows` 重新打包成功；Android 真机待安装 APK 复验 |
 
 ## 验收对照（v0.5.1 去胶囊化与顶栏融合）
 

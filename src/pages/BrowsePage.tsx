@@ -1,6 +1,6 @@
-// 浏览页（纸墨 Atelier）：内容优先的干净画廊。
-// 首屏直接进入工具栏 + 作品网格；来源切换与筛选收进弹层，不再堆叠 Bento 首屏、统计磁贴与装饰卡。
-// 紧凑布局：品牌行 + 搜索 + 一行来源/筛选工具条 + 两列网格 + 贴底导航。
+// 浏览页（流光 Luma）：全出血瀑布流图片墙。
+// 首屏大标题 + 极简工具条 + 无白卡边框的错落作品墙；来源切换与筛选收进弹层。
+// 紧凑布局：品牌行 + 搜索 + 一行来源/筛选工具条 + 双列瀑布流 + 贴底 5 栏导航。
 import { cleanup, effect, reduceMotion, Scroll, signal, Text, View, windowSize } from "nsh";
 import type { ScrollRef } from "nsh";
 import { errorText, formatDuration } from "../format";
@@ -32,24 +32,24 @@ import type { PluginMeta, PostSummary } from "../types";
 import { RemoteImage } from "../components/RemoteImage";
 import { CategoryPills, SitePills } from "../components/BrowseFilters";
 import { UpdateHint } from "../components/AppNav";
-import { Badge, EmptyState, ErrorState, Skeleton, Spinner } from "../ui/Feedback";
+import { EmptyState, ErrorState, Skeleton, Spinner } from "../ui/Feedback";
 import { Button, IconButton } from "../ui/Button";
 import { SearchInput } from "../ui/Input";
-import { AppIcon, Icon } from "../ui/Icon";
-import { COVER_ASPECT, cx, FOCUS_RING, RADIUS } from "../ui/tokens";
+import { Icon } from "../ui/Icon";
+import { cx, FOCUS_RING, RADIUS } from "../ui/tokens";
 import { motionClass } from "../ui/motion";
-import { isCompact, isPhone, isTouch, pick, safeBottom, safeTop } from "../ui/responsive";
+import { isCompact, isPhone, isTouch, pick, safeBottom, safeTop, viewportWidth } from "../ui/responsive";
 
 const SPEC_URL = "https://github.com/tiramission/vitrine/blob/main/docs/plugin-spec.md";
 const CONTENT_MAX = 1280;
 
 function gutter(): number {
-  if (!isCompact()) return 24;
+  if (!isCompact()) return 28;
   return isPhone() ? 14 : 18;
 }
 
 function contentWidth(): number {
-  return Math.max(260, Math.min(CONTENT_MAX, windowSize().width - gutter() * 2));
+  return Math.max(260, Math.min(CONTENT_MAX, viewportWidth() - gutter() * 2));
 }
 
 function gridGap(): number {
@@ -76,30 +76,60 @@ function cardWidth(): number {
   return Math.floor((contentWidth() - gap * (cols - 1)) / cols);
 }
 
-/** 作品格封面高度：统一的横向画幅，网格保持安静整齐的节奏。 */
-function coverHeight(width: number): number {
-  return Math.max(92, Math.round(width / COVER_ASPECT));
+/** 瀑布流每张图的画幅比例（高 / 宽），按位置稳定轮换，形成错落节奏。 */
+const MASONRY_RATIOS = [1.3, 0.7, 1.45, 0.82, 1.08, 0.66, 1.38, 0.76, 1.18, 0.86];
+
+function coverHeight(width: number, index = 0): number {
+  const ratio = MASONRY_RATIOS[Math.abs(index) % MASONRY_RATIOS.length];
+  return Math.max(96, Math.round(width * ratio));
+}
+
+interface MasonryNode {
+  post: PostSummary;
+  index: number;
+}
+
+interface MasonryColumn {
+  key: number;
+  nodes: MasonryNode[];
+}
+
+/** 按列号轮流分配作品，列内纵向排列形成瀑布流（保持首行从左到右的阅读顺序）。 */
+function masonryColumns(items: PostSummary[], columns: number): MasonryColumn[] {
+  const result: MasonryColumn[] = Array.from({ length: columns }, (_, key) => ({ key, nodes: [] }));
+  items.forEach((post, index) => {
+    result[index % columns].nodes.push({ post, index });
+  });
+  return result;
 }
 
 function PostCard(props: { pluginId: string; post: PostSummary; width: number; index?: number }) {
   // 列表前 12 张轻微错峰淡入（每张 35ms）；减少动态效果时直接呈现。
   const instant = reduceMotion() || (props.index ?? 0) > 11;
   const appeared = signal(instant);
+  const index = () => props.index ?? 0;
   effect(() => {
     if (appeared()) return;
     const idx = props.index ?? 0;
     const timer = setTimeout(() => appeared.set(true), 30 + idx * 35);
     cleanup(() => clearTimeout(timer));
   });
+  const meta = () => {
+    const p = props.post;
+    const parts: string[] = [];
+    if (p.date) parts.push(p.date);
+    if (p.mediaKind === "video") parts.push(p.durationMs ? formatDuration(p.durationMs) : "视频");
+    else if (p.mediaCount != null) parts.push(`${p.mediaCount} 张`);
+    return parts.join(" · ");
+  };
   return (
     <View
       style={{ width: props.width, opacity: appeared() ? 1 : 0 }}
       class={cx(
-        "bg-card overflow-hidden border border-border",
-        RADIUS.card,
+        "gap-2 bg-transparent",
         FOCUS_RING,
         motionClass("fast", "all"),
-        "hover:border-foreground/25 active:scale-[0.995]",
+        "active:opacity-85",
       )}
       role="button"
       focusable
@@ -107,54 +137,63 @@ function PostCard(props: { pluginId: string; post: PostSummary; width: number; i
       testID={`post-${props.post.id}`}
       onPress={() => void openPost(props.pluginId, props.post.id, props.post.title)}
     >
-      <RemoteImage
-        pluginId={props.pluginId}
-        src={props.post.thumb}
-        class="w-full"
-        style={{ height: coverHeight(props.width) }}
-        placeholderIcon={props.post.mediaKind === "video" ? "film" : "image"}
-        testID={`post-cover-${props.post.id}`}
-      />
-      <View class={isPhone() ? "px-2.5 pt-2 pb-2.5 gap-1.5" : "px-3 pt-2.5 pb-3 gap-1.5"}>
+      <View class="relative w-full overflow-hidden bg-muted" style={{ height: coverHeight(props.width, index()), borderRadius: 12 }}>
+        <RemoteImage
+          pluginId={props.pluginId}
+          src={props.post.thumb}
+          class="w-full h-full"
+          placeholderIcon={props.post.mediaKind === "video" ? "film" : "image"}
+          testID={`post-cover-${props.post.id}`}
+        />
+        <If when={props.post.mediaKind === "video"}>
+          <View class="absolute left-2 top-2 size-7 items-center justify-center bg-scrim/70" style={{ borderRadius: 7 }}>
+            <Icon name="play" size={13} tone="onMedia" />
+          </View>
+        </If>
+        <If when={props.post.locked}>
+          <View class="absolute right-2 top-2 size-7 items-center justify-center bg-scrim/70" style={{ borderRadius: 7 }}>
+            <Icon name="lock" size={12} tone="onMedia" />
+          </View>
+        </If>
+      </View>
+      <View class={isPhone() ? "px-0.5 gap-0.5" : "px-0.5 gap-1"}>
         <Text
           class={cx("font-medium text-foreground", pick("text-[13px]", "text-sm"))}
           style={{ numberOfLines: 2, lineHeight: isTouch() ? 19 : 20 }}
         >
           {props.post.title}
         </Text>
-        <View class="flex-row items-center justify-between gap-2">
-          <Text class="flex-1 text-[11px] text-muted-foreground" style={{ numberOfLines: 1 }}>
-            {props.post.date ?? ""}
-          </Text>
-          <View class="flex-row items-center gap-1 shrink-0">
-            <If when={props.post.mediaKind === "video"}>
-              <Badge tone="neutral" icon="film" label={props.post.durationMs ? formatDuration(props.post.durationMs) : "视频"} />
-            </If>
-            <If when={props.post.mediaKind !== "video" && props.post.mediaCount != null}>
-              <Badge tone="neutral" icon="images" label={`${props.post.mediaCount ?? 0}`} />
-            </If>
-            <If when={props.post.locked}>
-              <Badge tone="warning" icon="lock" label="密码" />
-            </If>
-          </View>
-        </View>
+        <Text class="text-[11px] text-muted-foreground" style={{ numberOfLines: 1 }}>
+          {meta()}
+        </Text>
       </View>
     </View>
   );
 }
 
 function SkeletonGrid() {
-  const count = () => gridColumns() * 2;
+  const cols = () => gridColumns();
+  const build = () => {
+    const colWidth = cardWidth();
+    return Array.from({ length: cols() }, (_, key) => ({
+      key,
+      nodes: Array.from({ length: key % 2 === 0 ? 3 : 2 }, (_, row) => ({ key: row, index: key + row * cols() })),
+    }));
+  };
   return (
-    <View class="flex-row flex-wrap" style={{ gap: gridGap() }}>
-      <Each of={Array.from({ length: count() }, (_, i) => i)} key={(n) => n}>
-        {(n) => (
-          <View style={{ width: cardWidth() }} class={cx("border border-border bg-card overflow-hidden", RADIUS.card)}>
-            <Skeleton class="w-full rounded-none" style={{ height: coverHeight(cardWidth()) }} />
-            <View class="px-3 pt-2.5 pb-3 gap-2">
-              <Skeleton class="h-3.5 w-[80%]" />
-              <Skeleton class="h-2.5 w-[46%]" />
-            </View>
+    <View class="flex-row items-start" style={{ gap: gridGap() }}>
+      <Each of={build()} key={(c) => c.key}>
+        {(col) => (
+          <View class="flex-1" style={{ gap: gridGap(), width: cardWidth() }}>
+            <Each of={col().nodes} key={(n) => n.key}>
+              {(node) => (
+                <View class="gap-2">
+                  <Skeleton class="w-full" style={{ height: coverHeight(cardWidth(), node().index), borderRadius: 12 }} />
+                  <Skeleton class="h-3.5 w-[80%]" />
+                  <Skeleton class="h-2.5 w-[46%]" />
+                </View>
+              )}
+            </Each>
           </View>
         )}
       </Each>
@@ -164,7 +203,7 @@ function SkeletonGrid() {
 
 function FilterChip(props: { icon: "tag" | "search"; label: string; clearLabel: string; onClear: () => void }) {
   return (
-    <View class={cx("flex-row items-center gap-1 pl-2.5 pr-1 border border-border bg-card", RADIUS.control, pick("h-8", "h-9"))}>
+    <View class={cx("flex-row items-center gap-1 pl-2 pr-0.5 bg-transparent border border-border", RADIUS.control, pick("h-8", "h-9"))}>
       <Icon name={props.icon} size={isTouch() ? 14 : 12} tone="muted" />
       <Text class={cx("font-medium text-foreground", pick("text-xs", "text-[13px]"))} style={{ numberOfLines: 1 }}>
         {props.label}
@@ -232,7 +271,40 @@ function ActiveFilterChips(props: { id: string; clearAll?: boolean }) {
   );
 }
 
-/** 桌面端一条干净的工具条：来源切换 + 筛选入口 + 当前条件摘要 + 结果数 + 刷新。 */
+/** 桌面端大标题：让页面像一面作品墙的入口，标题跟随当前分类 / 搜索词变化。 */
+function BrowseHead(props: { id: string }) {
+  const cur = () => browseSessions()[props.id] ?? sessionFor(props.id);
+  const title = () => {
+    const c = cur();
+    if (c.category) return c.category.name;
+    const q = c.query.trim();
+    if (q.length > 0) return `搜索「${q}」`;
+    return "全部作品";
+  };
+  const sub = () => {
+    const site = activeSite()?.name ?? "";
+    const c = cur();
+    if (c.category) return `${site} · 分类 ${c.category.name}`;
+    if (c.query.trim()) return `${site} · 搜索匹配`;
+    return `${site} · 精选图集与视频`;
+  };
+  return (
+    <If when={!isCompact()}>
+      <View class="flex-row items-end justify-between gap-4 pt-1 pb-0.5">
+        <View class="gap-1">
+          <Text class="text-[30px] font-bold text-foreground tracking-tight" style={{ letterSpacing: -0.9, lineHeight: 36 }}>
+            {title()}
+          </Text>
+          <Text class="text-xs text-muted-foreground" style={{ numberOfLines: 1 }}>
+            {sub()}
+          </Text>
+        </View>
+      </View>
+    </If>
+  );
+}
+
+/** 桌面端极简工具条：来源切换 + 筛选入口 + 当前条件摘要 + 结果数 + 刷新。 */
 function BrowseToolbar(props: { id: string; onOpenSource: () => void }) {
   const cur = () => browseSessions()[props.id] ?? sessionFor(props.id);
   const siteName = () => activeSite()?.name ?? "";
@@ -241,12 +313,13 @@ function BrowseToolbar(props: { id: string; onOpenSource: () => void }) {
   return (
     <If when={!isCompact()}>
       <View
-        class="flex-row items-center gap-2 pb-3 border-b border-border shrink-0"
+        class="flex-row items-center gap-1.5 pb-2 shrink-0"
+        style={{ height: 42 }}
         testID="browse-toolbar"
       >
         <View
           class={cx(
-            "flex-row items-center gap-1.5 h-8 px-2.5 border border-border bg-card shrink-0",
+            "flex-row items-center gap-1.5 h-8 px-2.5 border border-transparent bg-transparent shrink-0",
             RADIUS.control,
             FOCUS_RING,
             motionClass("instant", "colors"),
@@ -258,20 +331,21 @@ function BrowseToolbar(props: { id: string; onOpenSource: () => void }) {
           testID="browse-source"
           onPress={() => props.onOpenSource()}
         >
-          <Text class="text-[13px] font-medium text-foreground" style={{ numberOfLines: 1, maxWidth: 160 }}>
+          <View class="size-1.5 rounded-full bg-success shrink-0" />
+          <Text class="text-[13px] font-medium text-foreground" style={{ numberOfLines: 1, maxWidth: 180 }}>
             {siteName()}
           </Text>
           <Icon name="chevron-down" size={13} tone="muted" />
         </View>
         <View
           class={cx(
-            "flex-row items-center gap-1.5 h-8 px-3 border shrink-0",
+            "flex-row items-center gap-1.5 h-8 px-2.5 border border-transparent shrink-0",
             RADIUS.control,
             FOCUS_RING,
             motionClass("instant", "colors"),
             activeCount() > 0
-              ? "bg-primary border-primary hover:bg-primary/90"
-              : "bg-card border-border hover:bg-accent",
+              ? "bg-highlight hover:bg-highlight/90"
+              : "bg-transparent hover:bg-accent",
             "active:scale-[0.98]",
           )}
           role="button"
@@ -280,11 +354,11 @@ function BrowseToolbar(props: { id: string; onOpenSource: () => void }) {
           testID="browse-filter"
           onPress={() => openFilterSheet()}
         >
-          <Icon name="sliders-horizontal" size={14} tone={activeCount() > 0 ? "primaryFg" : "muted"} />
-          <Text class={cx("text-[13px] font-medium", activeCount() > 0 ? "text-primary-foreground" : "text-foreground")}>筛选</Text>
+          <Icon name="sliders-horizontal" size={14} tone={activeCount() > 0 ? "highlightFg" : "muted"} />
+          <Text class={cx("text-[13px] font-medium", activeCount() > 0 ? "text-highlight-foreground" : "text-foreground")}>筛选</Text>
           {() =>
             activeCount() > 0 ? (
-              <Text class="text-[11px] font-medium text-primary-foreground/75">{activeCount()}</Text>
+              <Text class="text-[11px] font-medium text-highlight-foreground/80">{activeCount()}</Text>
             ) : null
           }
         </View>
@@ -323,11 +397,10 @@ function CompactToolbar(props: { id: string; site: PluginMeta; onOpenSource: () 
   const resultText = () => (cur().total != null ? `共 ${cur().total} 篇` : `${cur().items.length} 篇`);
   return (
     <If when={isCompact()}>
-      <View class="flex-row items-center gap-2" testID="browse-compact-toolbar">
+      <View class="flex-row items-center gap-1.5" testID="browse-compact-toolbar">
         <View
           class={cx(
-            "flex-row items-center gap-1 h-8 px-2.5 border border-border bg-card shrink-0 min-w-0",
-            RADIUS.control,
+            "flex-row items-center gap-1 h-9 px-1.5 rounded-[8px] shrink-0 min-w-0",
             FOCUS_RING,
             "active:bg-accent",
           )}
@@ -337,19 +410,20 @@ function CompactToolbar(props: { id: string; site: PluginMeta; onOpenSource: () 
           testID="browse-source"
           onPress={() => props.onOpenSource()}
         >
-          <Text class="text-xs font-medium text-foreground" style={{ numberOfLines: 1, maxWidth: 128 }}>
+          <View class="size-1.5 rounded-full bg-success shrink-0" />
+          <Text class="text-xs font-semibold text-foreground" style={{ numberOfLines: 1, maxWidth: 128 }}>
             {props.site.name}
           </Text>
           <Icon name="chevron-down" size={12} tone="muted" />
         </View>
         <View
           class={cx(
-            "flex-row items-center gap-1.5 h-8 px-2.5 border shrink-0",
+            "flex-row items-center gap-1.5 h-9 px-2 border shrink-0",
             RADIUS.control,
             FOCUS_RING,
             activeCount() > 0
-              ? "bg-primary border-primary"
-              : "bg-card border-border active:bg-accent",
+              ? "bg-highlight border-highlight"
+              : "bg-transparent border-transparent active:bg-accent",
           )}
           role="button"
           focusable
@@ -357,8 +431,8 @@ function CompactToolbar(props: { id: string; site: PluginMeta; onOpenSource: () 
           testID="browse-filter"
           onPress={() => openFilterSheet()}
         >
-          <Icon name="sliders-horizontal" size={isTouch() ? 15 : 13} tone={activeCount() > 0 ? "primaryFg" : "muted"} />
-          <Text class={cx("text-xs font-medium", activeCount() > 0 ? "text-primary-foreground" : "text-foreground")}>
+          <Icon name="sliders-horizontal" size={isTouch() ? 15 : 13} tone={activeCount() > 0 ? "highlightFg" : "muted"} />
+          <Text class={cx("text-xs font-medium", activeCount() > 0 ? "text-highlight-foreground" : "text-foreground")}>
             {activeCount() > 0 ? `筛选 · ${activeCount()}` : "筛选"}
           </Text>
         </View>
@@ -407,9 +481,8 @@ function CompactHeader(props: { site: PluginMeta; onOpenSource: () => void }) {
         }}
       >
         <View class="flex-row items-center gap-2">
-          <AppIcon size={24} />
           <View class="flex-1">
-            <Text class="text-[17px] font-semibold text-foreground tracking-tight" style={{ letterSpacing: -0.2 }}>Vitrine</Text>
+            <Text class="text-[22px] font-bold text-foreground tracking-tight" style={{ letterSpacing: -0.5, lineHeight: 26 }}>Vitrine</Text>
           </View>
           <UpdateHint compact />
           <IconButton
@@ -625,7 +698,8 @@ export function BrowsePage() {
                   paddingBottom: isCompact() ? 76 + safeBottom() : 28,
                 }}
               >
-                <View style={{ gap: isCompact() ? 14 : 16 }}>
+                <View style={{ gap: isCompact() ? 12 : 14 }}>
+                  <BrowseHead id={id} />
                   <BrowseToolbar id={id} onOpenSource={() => sourceMenuOpen.set(true)} />
 
                   {() => {
@@ -672,9 +746,17 @@ export function BrowsePage() {
                             {s().total != null ? `筛选结果 · 共 ${s().total} 篇` : `筛选结果 · 已载入 ${s().items.length} 篇`}
                           </Text>
                         </If>
-                        <View class="flex-row flex-wrap" style={{ gap: gridGap() }}>
-                          <Each of={cur.items} key={(p) => p.id}>
-                            {(post) => <PostCard pluginId={id} post={post()} width={cardWidth()} index={cur.items.findIndex((x) => x.id === post().id)} />}
+                        <View class="flex-row items-start" style={{ gap: gridGap() }}>
+                          <Each of={masonryColumns(cur.items, gridColumns())} key={(c) => c.key}>
+                            {(column) => (
+                              <View class="flex-1" style={{ gap: gridGap() + 10 }}>
+                                <Each of={column().nodes} key={(n) => n.post.id}>
+                                  {(node) => (
+                                    <PostCard pluginId={id} post={node().post} width={cardWidth()} index={node().index} />
+                                  )}
+                                </Each>
+                              </View>
+                            )}
                           </Each>
                         </View>
                         <View class="items-center pt-1 pb-2">

@@ -2,6 +2,28 @@
 
 本项目的所有重要变更都记录在此文件。格式参照 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [v0.6.0] - 2027-01-02
+
+**方案 A · 流光 Luma：彻底重做视觉与交互**（Issue #32），以冷白 / 石墨 / 电光蓝替代 v0.5.1「纸墨 Atelier」，新增完整 WIT 协议页并确保桌面 / 移动端都有复制入口，同时补齐 `CONTRIBUTING.md`。
+
+### 变更
+
+- **流光 Luma 主题令牌**：`theme/vitrine.json` 全量重写浅 / 深色语义色板——浅色冷白 `background #f4f4f6` / 石墨 `foreground #111113` / 电光蓝 `highlight` 与 `brass #2f6bff`，深色 `background #0e0e10` / `foreground #f4f4f6` / `highlight #6b93ff`；字体改为 `Manrope` 优先；圆角统一为控件 10px / 卡片 14px / 弹层 16px；新增 WIT 代码窗令牌（`code-bg #111113` / `code-bar` / `code-border` / `code-fg` / `code-line` / `code-comment` / `code-keyword` / `code-string` / `code-number`）与查看器暗色信息抽屉令牌（`viewer-panel*`）。
+- **新导航壳层**：桌面宽窗为 68px 左侧极窄图标导轨 `DesktopRail`（浏览 / 来源 / 下载（带计数）/ WIT / 设置，底部状态与安装入口）+ 48px 单行 `TopNav`（单个 `nsh/base TitleBar`，品牌与路由上下文、搜索、更新提示、添加来源）；桌面窄窗仍只保留单顶栏且不出现 `top-nav`；移动端 `MobileDock` 改为 5 栏（浏览 / 来源 / 下载 / WIT / 设置，高 62，`bg-card/95`），保留原有 testID 与返回键顺序。
+- **浏览页全出血瀑布流**：新增桌面大标题 `BrowseHead`（全部作品 / 当前分类 / 搜索）；工具条改为透明极简按钮，筛选激活态改用电光蓝 `bg-highlight`；`PostCard` 去掉白卡边框，改为圆角 12px 图片块 + 图片下方标题 / 日期 / 数量元信息，按 `MASONRY_RATIOS` 形成错落列高（桌面 5 列、紧凑 2–4 列）；`SkeletonGrid` 改为瀑布流骨架；`BrowseFilters` 选中态统一为电光蓝；`CompactHeader` 改为 22px 文字品牌。
+- **查看器暗房升级**：桌面右侧新增 300px 暗色信息抽屉 `viewer-info`（默认展开，顶部信息按钮 `viewer-info-toggle` 可收起 / 展开，展示标题、序号 / 类型 / 尺寸、说明与电光蓝下载按钮），舞台下方新增 72px 暗色缩略图条 `viewer-thumbs`（`viewer-thumb-${i}`，当前项电光蓝边框，点击 `viewerJump` 跳转）；移动端默认收起，点信息按钮在底部展开圆角暗色抽屉；原有图片缩放、左右滑动、切图、视频与返回键行为保持不变。
+- **WIT 协议页（新增）**：新增 `Route { name: "wit" }`、`WitPage` 与导航 / 设置入口 `settings-wit`；展示完整 `wit/site-plugin.wit`（340 行 / 14 records / 6 enums / 17 函数）：桌面为左侧接口索引 + 近黑代码窗（行号 `001`–`340`、语法高亮、目录 `scrollTo` 跳转、底部统计与包信息），移动端为 4 个统计块 + 换行目录 + **自适应高度代码窗（180–360px；390×844 下约 276px）**，固定宽度内容 + 横向滚动查看长行；**桌面与移动端均有两个复制入口**——PageTop 右上角 `wit-copy-top`（手机「复制协议」/ 桌面「复制完整协议」）与代码窗底部 `wit-copy`（电光蓝「复制完整协议」），均复制完整 WIT 原文并提示「完整 WIT 协议已复制」。移动端两个入口在首屏同时可见，修复此前移动端 WIT 页看不到复制入口的问题。新增 `scripts/sync-wit.mjs` 将 WIT 原文同步为 `src/wit-source.ts`（`WIT_SOURCE` / `WIT_LINE_COUNT`），CI `check` job 增加 `node scripts/sync-wit.mjs --check`。
+- **其余页面同步 Luma**：设置页改为单列干净分组（最大宽度 820，`viewportWidth()` 扣除桌面导轨宽度），来源页 / 下载中心 / 详情页 / 组件总览 / `src/ui/` 控件与文案同步去 Atelier 化；`PageTop` 升级为 28px 大标题 + 更宽松留白；`src/ui/tokens.ts` 新增 `RAIL_WIDTH = 68`、`DOCK_HEIGHT = 62`，`src/ui/responsive.ts` 新增 `isWideDesktop()` 与 `viewportWidth()`。
+- **贡献指南**：新增 `CONTRIBUTING.md`，覆盖环境准备、常用命令、仓库结构、WIT 协议变更流程与同步脚本、Luma 设计系统与验收要求、代码风格、Issue / 分支 / PR 流程、版本标签与发布密钥约束，并更新 `DESIGN.md` 为流光 Luma 设计规范。
+
+### 质量门禁
+
+- `nsh check`、`nsh build`、`node scripts/sync-wit.mjs --check` 全部通过；`nsh test` **75 项**全通过（39 项 Rust 单测 + 3 项 Rust e2e + 33 条 TSX 测试）。
+- 新增覆盖：WIT 页桌面与移动端展示完整协议并复制（移动端首屏同时可见顶部与代码窗底部复制入口，断言底部按钮位于 Dock 上方、剪贴板等于 `WIT_SOURCE` 且返回键退回浏览页）；桌面查看器暗色信息抽屉、缩略图条与信息开关；原有 74 项测试（浏览瀑布流、查看器、下载、插件、设置、更新、移动端与窄窗）全部通过。
+- 版本号升至 `v0.6.0` / `build 12`，`App.test.tsx` 与 `tests/mock-host.ts` 版本断言同步更新。
+- 真实截图与文档：`screenshots/luma/` 与 `website/assets/screenshots/luma/` 共 23 张（真实 Windows 宿主渲染 + 真实 `vitrine-native` 后端 + 示例插件 `fixture-site`：桌面 1360×900 逻辑 / 2040×1350 物理 13 张浅深色，紧凑 390×844 逻辑 / 585×1266 物理 10 张浅色，含桌面 WIT 浅 / 深与移动 WIT 首屏双复制入口）；README、`DESIGN.md`、`CONTRIBUTING.md`、官网 `website/index.html` 与 `CHANGELOG.md` 同步至 v0.6.0 流光 Luma。
+- 限制说明：本机无 Android 真机或模拟器，移动端仍由 Windows 宿主紧凑布局（390×844）与无头测试验证，真实机型待安装 APK 后复验。
+
 ## [v0.5.1] - 2027-01-02
 
 **去胶囊化与桌面顶栏 / 标题栏融合**：按 v0.5.0 移动端真机反馈继续收敛界面噪音，让设置页与信息密集区更清爽，并把桌面两层顶栏合并为一行（Issue #30）。

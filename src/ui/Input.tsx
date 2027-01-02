@@ -1,4 +1,4 @@
-// 输入控件（纸墨 Atelier）：包装 nsh/base Input，提供统一外观、Field 组合与搜索框。
+// 输入控件（流光 Luma）：包装 nsh/base Input，提供统一外观、Field 组合与搜索框。
 import type { InputRef, JSX } from "nsh";
 import { Text, View } from "nsh";
 import { Input as BaseInput } from "nsh/base";

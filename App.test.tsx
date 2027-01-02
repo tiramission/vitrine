@@ -13,6 +13,7 @@ import {
   type MockHost,
 } from "./tests/mock-host";
 import { isRemoteHttpUrl, isStreamingVideoUrl, mediaFileUri, prefersRemotePlayback, videoErrorText } from "./src/media-path";
+import { WIT_SOURCE } from "./src/wit-source";
 
 async function openApp(host: MockHost, options?: Partial<OpenOptions>): Promise<App> {
   return await open("./App.tsx", {
@@ -403,6 +404,15 @@ test("详情与灯箱：媒体展示、缩放切换、键盘导航与 Esc 关闭
   expect(app.shows("id:viewer-image")).toBe(true);
   expect(joined(app)).toContain("1 / 4");
   expect(app.texts("id:viewer-zoom-label")).toEqual(["100%"]);
+  // 流光 Luma 查看器：桌面默认展示暗色信息抽屉与底部缩略图条，信息抽屉可收起/展开
+  expect(app.shows("id:viewer-info")).toBe(true);
+  expect(app.shows("id:viewer-thumbs")).toBe(true);
+  expect(app.shows("id:viewer-thumb-3")).toBe(true);
+  expect(joined(app, "id:viewer-info")).toContain("城市夜景");
+  await app.press("id:viewer-info-toggle");
+  expect(app.shows("id:viewer-info")).toBe(false);
+  await app.press("id:viewer-info-toggle");
+  expect(app.shows("id:viewer-info")).toBe(true);
 
   // 缩放
   await app.press("id:viewer-zoom-in");
@@ -929,10 +939,10 @@ test("设置：下载目录、并发数、代理校验、主题切换、缓存�
   expect(page).toContain("宿主状态正常");
 
   // 关于：版本、更新面板与外链
-  expect(page).toContain("v0.5.1");
+  expect(page).toContain("v0.6.0");
   expect(page).toContain("NSH 0.12.0");
-  expect(page).toContain("build 11");
-  expect(joined(app, "id:settings-version")).toContain("v0.5.1 · build 11 · NSH 0.12.0");
+  expect(page).toContain("build 12");
+  expect(joined(app, "id:settings-version")).toContain("v0.6.0 · build 12 · NSH 0.12.0");
   await app.press("id:settings-repo");
   await app.wait(50);
   expect(app.openedUrls()).toContain("https://github.com/tiramission/vitrine");
@@ -1079,9 +1089,9 @@ test("应用内更新：已是最新、手动检查、前往发布页与失败�
 
   // 无应用内安装能力（例如商店版本）：提供前往发布页
   host.state.updateResult = {
-    version: "0.5.1",
+    version: "0.6.0",
     notes: null,
-    url: "https://example.test/vitrine-0.5.1.apk",
+    url: "https://example.test/vitrine-0.6.0.apk",
     canInstall: false,
     shell: false,
   };
@@ -1090,7 +1100,7 @@ test("应用内更新：已是最新、手动检查、前往发布页与失败�
   expect(app.shows("id:update-download")).toBe(false);
   await app.press("id:update-open-url");
   await app.wait(40);
-  expect(app.openedUrls()).toContain("https://example.test/vitrine-0.5.1.apk");
+  expect(app.openedUrls()).toContain("https://example.test/vitrine-0.6.0.apk");
   await app.press("id:update-dismiss");
   await app.wait(40);
   expect(app.shows("id:update-available")).toBe(false);
@@ -1178,6 +1188,57 @@ test("移动端：底部浮动 Dock 导航与筛选弹层，系统返回键依�
   expect(app.shows("id:detail-page")).toBe(false);
   expect(app.shows("id:browse-page")).toBe(true);
   expect(app.shows("id:mobile-dock")).toBe(true);
+});
+
+test("WIT 协议：桌面与移动端均可查看完整协议并复制", async () => {
+  const host = makeHost();
+  const app = await openApp(host);
+  await app.waitFor("id:browse-page");
+  expect(app.shows("id:nav-wit")).toBe(true);
+  await app.press("id:nav-wit");
+  await app.waitFor("id:wit-page");
+  expect(joined(app, "id:wit-page")).toContain("WIT 协议");
+  expect(joined(app, "id:wit-code-panel")).toContain("vitrine:site@1.0.0");
+  expect(app.shows("id:wit-toc-types")).toBe(true);
+  expect(app.shows("id:wit-copy-top")).toBe(true);
+  expect(app.shows("id:wit-copy")).toBe(true);
+  await app.press("id:wit-copy");
+  await app.waitFor("text:完整 WIT 协议已复制");
+  expect(app.clipboard()).toBe(WIT_SOURCE);
+
+  // 移动端：Dock 进入 WIT 页，顶部与代码窗底部都有复制入口
+  const phoneHost = makeHost();
+  const mobile = await openApp(phoneHost, PHONE);
+  await mobile.waitFor("id:mobile-dock");
+  await mobile.press("id:nav-wit");
+  await mobile.waitFor("id:wit-page");
+  expect(mobile.shows("id:mobile-dock")).toBe(true);
+  expect(mobile.shows("id:wit-copy-top")).toBe(true);
+  expect(mobile.shows("id:wit-copy")).toBe(true);
+
+  // 首屏即同时可见：顶部「复制协议」与代码窗底部「复制完整协议」都在 Dock 上方，无需滚动
+  const mobileDock = mobile.layout("id:mobile-dock");
+  const topCopy = mobile.layout("id:wit-copy-top");
+  const bottomCopy = mobile.layout("id:wit-copy");
+  expect(mobileDock).toBeTruthy();
+  expect(topCopy).toBeTruthy();
+  expect(bottomCopy).toBeTruthy();
+  expect(topCopy!.y).toBeGreaterThanOrEqual(0);
+  expect(bottomCopy!.y + bottomCopy!.height).toBeLessThanOrEqual(mobileDock!.y);
+
+  // 点底部按钮复制完整协议
+  await mobile.press("id:wit-copy");
+  await mobile.waitFor("text:完整 WIT 协议已复制");
+  expect(mobile.clipboard()).toBe(WIT_SOURCE);
+
+  // 再点顶部「复制协议」入口（顶部永远可达，不被 Toast 遮挡）
+  await mobile.press("id:wit-copy-top");
+  await mobile.waitFor("text:完整 WIT 协议已复制");
+  expect(mobile.clipboard()).toBe(WIT_SOURCE);
+  await mobile.back();
+  await mobile.wait(80);
+  expect(mobile.shows("id:wit-page")).toBe(false);
+  expect(mobile.shows("id:browse-page")).toBe(true);
 });
 
 test("移动端：灯箱底部缩放条与左右滑动切换，返回键关闭灯箱", async () => {

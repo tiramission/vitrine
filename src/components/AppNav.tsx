@@ -1,5 +1,6 @@
-// 全局导航（纸墨 Atelier）：桌面把自绘标题栏与导航融合为单个 TitleBar（品牌、路由上下文、文字 Tab、搜索、动作），
-// 移动端为贴底的标准底部导航（浏览 / 来源 / 下载 / 设置）；筛选入口收进浏览页工具栏。
+// 全局导航（流光 Luma）：
+// 桌面宽窗：极窄左侧图标 rail + 右侧自绘 TitleBar 顶部工具条（拖拽 / 双击 / 系统窗口按钮避让由 TitleBar 负责）；
+// 紧凑布局（手机 / 窄窗）：保留 TitleBar 品牌上下文，底部为半透明感 5 栏导航（浏览 / 来源 / 下载 / WIT / 设置）。
 import { Text, View } from "nsh";
 import { TitleBar } from "nsh/base";
 import {
@@ -17,7 +18,7 @@ import { hasPendingUpdate, updateState } from "../update";
 import { AppIcon, Icon, type IconName } from "../ui/Icon";
 import { Button } from "../ui/Button";
 import { SearchInput } from "../ui/Input";
-import { cx, DOCK_HEIGHT, FOCUS_RING, RADIUS, TOP_NAV_HEIGHT } from "../ui/tokens";
+import { cx, DOCK_HEIGHT, FOCUS_RING, RADIUS, RAIL_WIDTH, TOP_NAV_HEIGHT } from "../ui/tokens";
 import { motionClass } from "../ui/motion";
 import { isCompact, isTouch, safeBottom } from "../ui/responsive";
 
@@ -32,6 +33,8 @@ function routeLabel(): string {
       return "来源";
     case "settings":
       return "设置";
+    case "wit":
+      return "WIT 协议";
     case "gallery":
       return "组件总览";
     default: {
@@ -69,62 +72,92 @@ export function UpdateHint(props?: { compact?: boolean }) {
   );
 }
 
-function TopTab(props: { label: string; active: boolean; onPress: () => void; testID: string }) {
+function RailItem(props: {
+  icon: IconName;
+  label: string;
+  active?: boolean;
+  count?: number;
+  onPress: () => void;
+  testID: string;
+}) {
   return (
     <View
       class={cx(
-        "h-full px-2 items-center justify-center border-b-2",
+        "w-full items-center justify-center gap-1 border",
+        RADIUS.control,
         FOCUS_RING,
         motionClass("instant", "colors"),
-        props.active ? "border-foreground" : "border-transparent hover:border-border",
+        props.active
+          ? "bg-card border-border text-foreground"
+          : "bg-transparent border-transparent text-muted-foreground hover:bg-accent active:scale-[0.97]",
       )}
+      style={{ height: 50 }}
       role="button"
       focusable
       accessibilityLabel={props.label}
-      accessibilityState={{ selected: props.active }}
+      accessibilityState={{ selected: !!props.active }}
       testID={props.testID}
       onPress={() => props.onPress()}
     >
-      <Text class={cx("text-[13px]", props.active ? "font-semibold text-foreground" : "font-medium text-muted-foreground")}>
+      <View class="relative items-center justify-center">
+        <Icon name={props.icon} size={19} tone={props.active ? "foreground" : "muted"} />
+        <If when={(props.count ?? 0) > 0}>
+          <View class="absolute -top-1.5 -right-2.5 min-w-3.5 h-3.5 px-1 items-center justify-center rounded-[4px] bg-primary">
+            <Text class="text-[9px] font-semibold text-primary-foreground">{props.count ?? 0}</Text>
+          </View>
+        </If>
+      </View>
+      <Text class={cx("text-[10px] leading-none", props.active ? "font-semibold text-foreground" : "font-medium text-muted-foreground")}>
         {props.label}
       </Text>
     </View>
   );
 }
 
-function NavAction(props: { icon: IconName; label: string; count?: number; selected?: boolean; onPress: () => void; testID: string }) {
+/** 桌面宽窗左侧极窄图标 rail：浏览 / 来源 / 下载 / WIT / 设置 + 底部添加来源。 */
+export function DesktopRail() {
+  const r = () => route().name;
   return (
     <View
-      class={cx(
-        "relative size-8 items-center justify-center",
-        RADIUS.control,
-        FOCUS_RING,
-        motionClass("instant", "colors"),
-        props.selected ? "bg-secondary" : "hover:bg-accent active:scale-[0.96]",
-      )}
-      role="button"
-      focusable
-      accessibilityLabel={props.label}
-      accessibilityState={{ selected: !!props.selected }}
-      testID={props.testID}
-      onPress={() => props.onPress()}
+      class="shrink-0 h-full flex-col items-center bg-sidebar border-r border-sidebar-border"
+      style={{ width: RAIL_WIDTH }}
+      testID="desktop-rail"
     >
-      <Icon name={props.icon} size={17} tone="foreground" />
-      <If when={(props.count ?? 0) > 0}>
-        <View class="absolute -top-0.5 -right-0.5 min-w-3.5 h-3.5 px-1 items-center justify-center rounded-[4px] bg-primary border border-background">
-          <Text class="text-[9px] font-semibold text-primary-foreground">{props.count ?? 0}</Text>
-        </View>
-      </If>
+      <View class="items-center justify-center" style={{ height: TOP_NAV_HEIGHT }}>
+        <AppIcon size={26} />
+      </View>
+      <View class="flex-1 w-full items-center gap-1.5 px-2 pt-3">
+        <RailItem icon="images" label="浏览" active={r() === "browse" || r() === "detail"} onPress={() => navigate({ name: "browse" })} testID="nav-browse" />
+        <RailItem icon="puzzle" label="来源" active={r() === "plugins"} onPress={() => navigate({ name: "plugins" })} testID="nav-plugins" />
+        <RailItem
+          icon="download"
+          label="下载"
+          active={r() === "downloads"}
+          count={activeDownloadCountSig()}
+          onPress={() => navigate({ name: "downloads" })}
+          testID="nav-downloads"
+        />
+        <RailItem icon="code" label="WIT" active={r() === "wit"} onPress={() => navigate({ name: "wit" })} testID="nav-wit" />
+        <RailItem
+          icon="settings"
+          label="设置"
+          active={r() === "settings" || r() === "gallery"}
+          onPress={() => navigate({ name: "settings" })}
+          testID="nav-settings"
+        />
+      </View>
+      <View class="w-full items-center px-2 pb-1">
+        <RailItem icon="plus" label="添加" onPress={() => requestInstallFlow()} testID="rail-install" />
+      </View>
     </View>
   );
 }
 
 /**
- * 桌面合并顶栏：直接以 nsh/base TitleBar 为唯一行，融合自绘标题栏与导航（拖拽、双击最大化、
- * 系统窗口按钮避让均由 TitleBar 负责）。窄窗（紧凑布局）只保留品牌与路由上下文，导航收进页面内。
+ * 桌面顶部工具条：以 nsh/base TitleBar 为唯一行（拖拽、双击最大化、系统窗口按钮避让均由 TitleBar 负责）。
+ * 宽窗与左侧 rail 协作；窄窗（紧凑布局）只保留品牌与路由上下文，导航交给底部 Dock。
  */
 export function TopNav() {
-  const r = () => route().name;
   const site = () => activeSite();
   const siteId = () => activeSiteId();
   const showSearch = () => !!site() && !!site()?.features.search;
@@ -155,11 +188,7 @@ export function TopNav() {
         </View>
 
         <If when={!isCompact()}>
-          <View class="flex-row items-center gap-1 h-full shrink-0">
-            <TopTab label="浏览" active={r() === "browse" || r() === "detail"} onPress={() => navigate({ name: "browse" })} testID="nav-browse" />
-            <TopTab label="来源" active={r() === "plugins"} onPress={() => navigate({ name: "plugins" })} testID="nav-plugins" />
-          </View>
-
+          <View class="w-px h-5 bg-border shrink-0" />
           <View class="flex-1 items-center px-1">
             <If when={showSearch()}>
               <SearchInput
@@ -177,7 +206,7 @@ export function TopNav() {
                 }}
                 placeholder="搜索标题、标签…"
                 accessibilityLabel="搜索图集"
-                class="w-full max-w-[380px]"
+                class="w-full max-w-[420px]"
                 testID="browse-search"
               />
             </If>
@@ -185,22 +214,6 @@ export function TopNav() {
 
           <View class="flex-row items-center gap-1.5 shrink-0">
             <UpdateHint compact />
-            <NavAction
-              icon="download"
-              label="下载中心"
-              count={activeDownloadCountSig()}
-              selected={r() === "downloads"}
-              onPress={() => navigate({ name: "downloads" })}
-              testID="nav-downloads"
-            />
-            <NavAction
-              icon="settings"
-              label="设置"
-              selected={r() === "settings" || r() === "gallery"}
-              onPress={() => navigate({ name: "settings" })}
-              testID="nav-settings"
-            />
-            <View class="w-px h-5 bg-border mx-1" />
             <Button label="添加来源" icon="plus" size="sm" class="h-8 px-3" onPress={() => requestInstallFlow()} testID="nav-install" />
           </View>
         </If>
@@ -237,7 +250,7 @@ function DockItem(props: {
         {props.label}
       </Text>
       <If when={(props.count ?? 0) > 0}>
-        <View class="absolute top-1 right-[26%] min-w-3.5 h-3.5 px-1 items-center justify-center rounded-[4px] bg-primary">
+        <View class="absolute top-1 right-[24%] min-w-3.5 h-3.5 px-1 items-center justify-center rounded-[4px] bg-primary">
           <Text class="text-[9px] font-semibold text-primary-foreground">{props.count ?? 0}</Text>
         </View>
       </If>
@@ -245,12 +258,12 @@ function DockItem(props: {
   );
 }
 
-/** 紧凑布局（手机 / 窄窗）的标准底部导航：浏览 / 来源 / 下载 / 设置。 */
+/** 紧凑布局（手机 / 窄窗）底部半透明感导航：浏览 / 来源 / 下载 / WIT / 设置。 */
 export function MobileDock() {
   const r = () => route().name;
   return (
     <View
-      class="absolute left-0 right-0 bottom-0 z-30 border-t border-border bg-background"
+      class="absolute left-0 right-0 bottom-0 z-30 border-t border-border bg-card/95"
       style={{ paddingBottom: safeBottom() }}
       testID="mobile-dock"
     >
@@ -265,6 +278,7 @@ export function MobileDock() {
           onPress={() => navigate({ name: "downloads" })}
           testID="nav-downloads"
         />
+        <DockItem icon="code" label="WIT" active={r() === "wit"} onPress={() => navigate({ name: "wit" })} testID="nav-wit" />
         <DockItem
           icon="settings"
           label="设置"
