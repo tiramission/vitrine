@@ -1018,7 +1018,7 @@ test("设置：单页安静行式，全部设置直接可见并可即时生效",
 
   // 关于：极简版本行
   page = joined(app, "id:settings-page");
-  expect(joined(app, "id:settings-version")).toContain("v0.6.2 · NSH 0.12.0");
+  expect(joined(app, "id:settings-version")).toContain("v0.7.0 · NSH 0.12.0");
   expect(page).not.toContain("build 13");
 
   // 设置已逐次写入宿主

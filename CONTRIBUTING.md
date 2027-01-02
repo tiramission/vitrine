@@ -119,7 +119,7 @@ screenshots/                真机浅 / 深色验收截图
 
 1. 在 `App.test.tsx` 增加覆盖桌面与移动端（390×844 + 安全区）的行为断言，并复用 `tests/mock-host.ts`；
 2. 保持既有 `testID` 与测试约定，如确需重命名请同步修改测试与文档；
-3. 若有新截图，放到 `screenshots/` 对应验收目录（如当前未发布的 Issue #39 重建截图在 `screenshots/rebuild/`；正式发布前再同步到 `screenshots/luma/` 与官网）并在 `DESIGN.md` 验证记录中列出。
+3. 若有新截图，放到 `screenshots/` 对应验收目录（当前正式版本为 `screenshots/luma/`，同时同步到官网 `website/assets/screenshots/luma/`），删除已移除页面 / 旧界面的截图，并在 `DESIGN.md` 验证记录中列出。
 
 ---
 
