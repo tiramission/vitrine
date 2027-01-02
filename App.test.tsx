@@ -1568,6 +1568,52 @@ test("移动端：单页内联设置，复制路径与下载中心动作一致",
   expect(downloads).not.toContain("打开下载目录");
 });
 
+test("移动端：设置页避让系统状态栏，行式控件保持紧凑协调", async () => {
+  const host = makeHost();
+  const app = await openApp(host, PHONE);
+  await app.waitFor("id:browse-page");
+  await app.press("id:nav-settings");
+  await app.waitFor("id:settings-page");
+  await app.waitFor("id:settings-title");
+
+  // 顶部标题在 32dp 状态栏安全区之下，左右同样避让安全区
+  const title = app.layout("id:settings-title")!;
+  expect(title.y).toBeGreaterThanOrEqual(40);
+
+  // 主题 / 并发 / 代理分段不再全宽铺开，高度与 13px 设置行协调
+  const themeRow = app.layout("id:settings-theme-row")!;
+  expect(themeRow.height).toBeLessThanOrEqual(76);
+  const themeDark = app.layout("id:settings-theme-dark")!;
+  expect(themeDark.height).toBeLessThanOrEqual(42);
+  expect(themeDark.width).toBeLessThanOrEqual(90);
+  const concurrencyRow = app.layout("id:settings-concurrency-row")!;
+  expect(concurrencyRow.height).toBeLessThanOrEqual(100);
+  const concurrency1 = app.layout("id:settings-concurrency-1")!;
+  expect(concurrency1.height).toBeLessThanOrEqual(42);
+  expect(concurrency1.width).toBeLessThanOrEqual(60);
+  const proxyCustom = app.layout("id:settings-proxy-mode-custom")!;
+  expect(proxyCustom.height).toBeLessThanOrEqual(42);
+  expect(proxyCustom.x + proxyCustom.width).toBeLessThanOrEqual(390 - 18 + 1);
+
+  // 缓存上限下拉与清理按钮紧凑，不占满整行
+  const select = app.layout("id:settings-cache-limit")!;
+  expect(select.height).toBeLessThanOrEqual(44);
+  expect(select.width).toBeLessThanOrEqual(110);
+  expect(app.shows("id:settings-clear-cache")).toBe(true);
+
+  // 设置交互与滚动保持正常
+  await app.press("id:settings-theme-dark");
+  await app.waitFor("text:主题已切换为「深色」");
+  expect(host.state.settings.theme).toBe("dark");
+  await clearToasts(app);
+  await app.press("id:settings-cache-limit");
+  await app.waitFor("text:8 GB");
+  await app.press("text:8 GB");
+  await app.waitFor("text:缓存上限已更新");
+  expect(host.state.settings.cacheLimitBytes).toBe(8 * 1024 * 1024 * 1024);
+  await clearToasts(app);
+});
+
 test("移动端：更新面板下载后显示「安装更新」，不提供退出时安装", async () => {
   const host = makeHost({
     updateResult: {

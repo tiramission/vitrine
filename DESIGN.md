@@ -43,9 +43,9 @@
 
 所有页面只能组合 `src/ui/` 控件与布局原语；图标只用 `src/ui/Icon`（Lucide SVG）；颜色只用语义类名或 `token()`。
 
-- **Button / IconButton / ButtonRow**：10px 圆角，无阴影；变体 `primary`（石墨 / 深色米白）、`plate`（暗房中白底黑字主按钮）、`secondary`、`outline`、`ghost`、`brass`、`danger`；尺寸 `sm`（h-8）/ `md` / `lg`，触控自动放大到 44–52dp；IconButton 圆角方钮 + tooltip。
-- **Input / SearchInput / Field**：10px 圆角、无阴影；`SearchInput` 支持 `filled`（浅灰填充、无描边，用于顶栏 252×34 搜索）；聚焦为 `ring` 电光蓝环；Field 提供标签、说明与错误文案。
-- **Segmented / Select / Switch / Slider**：分段选择小圆角分段，选中态清晰；Select 弹层 10px 圆角；Switch 轨道 `bg-primary` / `bg-secondary`，滑块开启用 `bg-primary-foreground`、关闭用 `bg-foreground`，保证浅色与深色主题下开启 / 关闭两态都清晰可辨；`Progress` 支持 `thin`（3px 细进度条）；Slider 支持 `media` 模式。
+- **Button / IconButton / ButtonRow**：10px 圆角，无阴影；变体 `primary`（石墨 / 深色米白）、`plate`（暗房中白底黑字主按钮）、`secondary`、`outline`、`ghost`、`brass`、`danger`；尺寸 `sm`（h-8）/ `md` / `lg`，触控平台使用紧凑高度（sm 36 / md 40 / lg 44dp，IconButton 36–44dp），避免工具栏与设置行被过大的按钮撑开。
+- **Input / SearchInput / Field**：10px 圆角、无阴影；`SearchInput` 支持 `filled`（浅灰填充、无描边，用于顶栏 252×34 搜索）；触控端输入框高度 40dp、字号 15px；聚焦为 `ring` 电光蓝环；Field 提供标签、说明与错误文案。
+- **Segmented / Select / Switch / Slider**：分段选择小圆角分段，触控端分段高 36dp、字号 13px；Select 弹层 10px 圆角，触控端触发器高 40dp、选项 `py-2.5 text-[14px]`，调用方应显式给出宽度（默认 `min-w-36` 仅在不传 `class` 时保留）；Switch 轨道 `bg-primary` / `bg-secondary`，滑块开启用 `bg-primary-foreground`、关闭用 `bg-foreground`，保证浅色与深色主题下开启 / 关闭两态都清晰可辨；`Progress` 支持 `thin`（3px 细进度条）；Slider 支持 `media` 模式。
 - **Feedback**：`ProgressBar`（确定 / 不确定脉冲，支持 `brass | success | undefined`）、`Spinner`、`Skeleton`（glow 脉冲）、`Badge`（4px 扁平标签、弱底色）、`Surface`（14px 卡片、无阴影；二级页不再使用卡片外壳）、`EmptyState` / `ErrorState`（支持 `plain` 无白底无圆角空态）、`Banner`。
 - **Dialog**：包装 sh/base Dialog`，16px 圆角、`bg-popover`、紧凑自适配、内部可滚动；`confirmAction` 走系统 `AlertDialog`。
 - **Toast**：底部紧凑圆角卡片，`bg-popover`，支持动作按钮；紧凑布局让位 Dock（`bottom 68 + safe`）。
@@ -101,14 +101,14 @@
 - 空态 / 筛选空态使用 `EmptyState plain`（无白底白卡外壳）；**滚动稳定性**：`downloads-scroll` 只在空态 / 列表态切换时挂载，内容在 `Scroll` 内响应式更新，500ms 轮询不重建 `Scroll`；紧凑底部预留 76 + 安全区。
 
 ### 6.6 设置页（SettingsPage，Issue #39 重做：680px 单列安静行式，全部直接可见）
-- **结构**：`settings-page` / `settings-scroll`，内容列 `maxWidth 680`，`PageTop` 标题「设置」+ 副标题「所有更改立即生效，并保存到本地数据目录。」；**删除 `advancedOpen` / `themeOpen` / `limitOpen` 与对应弹窗**，原「高级设置」全部直接呈现为分组行，无卡片外壳与胶囊。分组顺序：**外观 / 下载与存储 / 网络 / 数据与诊断 / 关于 / 开源与协议**。
+- **结构**：`settings-page` / `settings-scroll`，内容列 `maxWidth 680`，标题「设置」（`settings-title`，桌面 23/24px、紧凑 21px）+ 副标题「所有更改立即生效，并保存到本地数据目录。」；顶部与左右内边距显式叠加 `safeInsets()`（Android 状态栏不压标题）；**删除 `advancedOpen` / `themeOpen` / `limitOpen` 与对应弹窗**，原「高级设置」全部直接呈现为分组行，无卡片外壳与胶囊。分组顺序：**外观 / 下载与存储 / 网络 / 数据与诊断 / 关于 / 开源与协议**。紧凑端简单设置行保持左标题说明 + 右控件的水平排布（控件不再 `w-full` 铺满整行）；关于行内容较宽，紧凑端纵向堆叠。
 - **外观**：主题内联 `Segmented`（`settings-theme-light/dark/system`，无冗余描述）；**不保留只读伪设置行（已删除图片圆角 14 px）**。
 - **下载与存储**：保存位置改为自定义块（标题 + 更改 / 复制 + 说明 + 等宽路径单行截断），修复长路径与说明重叠；并发内联 `Segmented`（`settings-concurrency-1..4`，移动端 `w-full`）；缓存上限与媒体缓存合并为一行 `settings-cache-row`（标题 + 描述 `已用 X / 上限 · 超出后自动清理最早查看的图集`，右侧 `Select`（`settings-cache-limit`，512 MB–8 GB）+ ghost「清理」`settings-clear-cache`）。
 - **网络**：代理模式内联 `Segmented`（`settings-proxy-mode-system/direct/custom`）；代理地址 `Input`（`settings-proxy-url`）+ `settings-proxy-save` 仅在自定义模式显示——切到自定义即先展开输入，有效地址自动保存并 toast，无效地址暂存草稿并内联报错、禁用保存，切回系统 / 直连隐藏并清草稿；无「当前生效」冗余文案。
 - **数据与诊断**：数据目录复制 / 桌面打开（`settings-copy-data` / `settings-open-data`）、下载目录更改 / 复制 / 桌面打开（`settings-choose-dir` / `settings-copy-dir` / `settings-open-dir`，触控端隐藏打开目录动作只留复制路径），动作为 ghost 按钮；运行诊断单行「插件实例：N · 宿主状态正常」+ ghost 刷新。
 - **关于**：Vitrine 版本行（`settings-version`）、检查更新 `settings-check-update`（单个应用更新对话框 `update-dialog` 保留，`UpdatePanel` Markdown 渲染与下载 / 安装 / 退出时安装 / 重试行为不变）。
 - **开源与协议**：产品官网 / GitHub 仓库 / 插件规范 / 隐私说明压成一行可换行的 `LinkItem`（文字 + 外链图标，`settings-website/repo/spec/privacy`）；**删除 WIT 协议链接**。
-- 代理校验、并发、缓存上限与清理、诊断刷新、外链复制与 toast 行为保持；更新对话框仍支持进入设置页时若 `hasPendingUpdate()` 为真则初始打开。移动端主题 / 并发分段全宽，页面收敛到约两屏。
+- 代理校验、并发、缓存上限与清理、诊断刷新、外链复制与 toast 行为保持；更新对话框仍支持进入设置页时若 `hasPendingUpdate()` 为真则初始打开。移动端主题 / 并发 / 代理分段与缓存上限下拉保持内容宽度，不再全宽铺满。
 
 ### 6.7 已移除：WIT 协议页（Issue #39）
 - 应用不再提供独立 WIT 页面：`WitPage`、路由 `wit`、桌面导轨 / 移动 Dock 的 WIT 入口、设置页 WIT 协议链接、`src/wit-source.ts` 与 `scripts/sync-wit.mjs` 均已删除；CI 不再运行同步脚本，改为校验 `wit/site-plugin.wit` 与 `ext/vitrine-native/wit/site-plugin.wit` 两份契约副本哈希一致。
@@ -135,7 +135,7 @@
 
 - 所有可点 `View` 具备 `role="button"`、`focusable` 与 `accessibilityLabel`；开关、筛选 chip、缩略图提供 `accessibilityState`（`selected` / `expanded` 等）；IconButton 必有 `label` 并生成桌面 tooltip。
 - 键盘焦点环统一 `FOCUS_RING`（2px `ring` 电光蓝 + 偏移）；桌面保留 Esc / ←→ / Ctrl+滚轮 / 0 / 1 等快捷键。
-- 触控目标：按钮最小 44dp，IconButton 44–48dp，筛选 chip 44dp，Dock 单项 48px 高；输入框 16px 防系统缩放。
+- 触控目标：按钮最小 36dp（sm）/ 40dp（md）/ 44dp（lg），IconButton 36–44dp，输入框 / Select / 搜索框 40dp，分段选项 36dp，设置行最小高 48dp；筛选 chip 44dp，Dock 单项 48px 高。移动端控件高度与 13px 设置标题、11.5px 说明保持协调。
 - 对比度：浅色石墨主按钮 / 深色米白主按钮使用对应 `primary-foreground`；电光蓝强调使用 `highlight-foreground` 配对；暗房文字使用 `on-media` / `viewer-panel-foreground`；代码高亮色在 `code-bg` 上保持可读。
 - 状态不依赖颜色单独表达：密码帖有锁图标 + 文案，下载状态有文字标签，错误有标题 + 说明 + 重试，选中导航带文字 / 图标与高亮双重提示。
 
