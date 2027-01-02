@@ -2,6 +2,12 @@
 
 本项目的所有重要变更都记录在此文件。格式参照 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [未发布]
+
+### 修复
+
+- **桌面窗口控制按钮全局自绘（Issue #43）**：`nsh.json` 开启 `window.titleBar.controls = "app"`，新增 `src/components/WindowControls.tsx`（Lucide `minus` / `square` / `x` + `desktop={{ windowControl }}`，含 hover、关闭悬停红色反馈与 `accessibilityLabel`），挂载到桌面宽窗 / 窄窗 `TopNav` 与查看器顶栏（`viewer-window-*`，暗房 `tone="media"`，紧凑 30×30）；移除查看器 `headerPadRight = 100` 原生 caption 避让 hack，查看器顶栏增加 `windowDrag` 可拖动 / 双击最大化。修复暗色查看器右上自绘图标与系统最小化 / 最大化 / 关闭重叠、窄窗缺少窗口按钮的问题。`App.test.tsx` 新增桌面顶栏、查看器、窄窗控件断言与 Android 不渲染断言。
+
 ## [v0.7.0] - 2027-01-02
 
 **全界面按流光 Luma 原型与插件协议重做，移除 WIT 页并完善查看器手势与视频全屏**（Issue #39）。v0.6.2 仍存在工具条 / 筛选 chip 噪音、来源行堆叠低频信息、查看器常驻文章式面板与全宽白按钮、设置藏进高级设置弹窗等问题；本版在用户确认实机截图后彻底重做页面结构，不改插件协议与数据层。

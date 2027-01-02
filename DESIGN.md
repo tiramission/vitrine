@@ -35,7 +35,7 @@
 - **圆角**：控件与输入框 `10px`（`--radius`）；弹层 / 对话框 `16px`（`--radius-sheet`）；标签与徽章 `4px`（`RADIUS.tag`，无 `RADIUS.pill`）；图标/导航盒 11–13px；查看器缩略图 6px，移动端缩放条 10px。
 - **字体**：无衬线栈 `Manrope → Noto Sans SC → Source Han Sans SC → Microsoft YaHei UI → Microsoft YaHei → PingFang SC → Segoe UI Variable → system-ui`；等宽 `JetBrains Mono → Cascadia Mono → Consolas`。标题粗体并收紧字距（tracking-tight），数字 `tabular-nums`。
 - **字号**：桌面二级页标题 23px / 750；紧凑 21px；正文 13–14px；元信息 11–12px；查看器抽屉标题 21px、kicker 10px 等宽。
-- **尺寸令牌（`src/ui/tokens.ts`）**：`RAIL_WIDTH = 68`、`TOP_NAV_HEIGHT = 58`、`DOCK_HEIGHT = 64`、`COVER_ASPECT = 1.4`；查看器桌面信息抽屉 `INFO_PANEL_WIDTH = 328`（默认收起）、舞台底部缩略图行 `THUMB_STRIP_HEIGHT = 58`（44×34 缩略图）；紧凑查看器底部极简信息条高度约 64（仅标题、来源 / 页码与下载 / 外链小图标）。桌面宿主窗口（含窄窗）查看器右侧额外预留 100 逻辑像素避让原生最小化 / 最大化 / 关闭按钮。
+- **尺寸令牌（`src/ui/tokens.ts`）**：`RAIL_WIDTH = 68`、`TOP_NAV_HEIGHT = 58`、`DOCK_HEIGHT = 64`、`COVER_ASPECT = 1.4`；查看器桌面信息抽屉 `INFO_PANEL_WIDTH = 328`（默认收起）、舞台底部缩略图行 `THUMB_STRIP_HEIGHT = 58`（44×34 缩略图）；紧凑查看器底部极简信息条高度约 64（仅标题、来源 / 页码与下载 / 外链小图标）。桌面窗口控制按钮（最小化 / 最大化 / 关闭）全局由应用自绘（`titleBar.controls = "app"`，`WindowControls` 36×30、紧凑 30×30，关闭悬停使用 `bg-destructive/15` 或暗房 `bg-destructive/45`），不再为原生 caption 预留 100px。
 - **间距**：二级页（来源 / 下载 / 设置）统一 680px 居中单列（`maxWidth 728` 含 24px 内边距，`PageTop` 同宽）；浏览页桌面 gutter 28；移动端页面左右 24px（浏览 gutter 另有约定）。
 - **断点**：`COMPACT_BREAKPOINT = 760`；`< 480` 为手机收紧（`isPhone`）；`isWideDesktop()` 仅在非紧凑且宽 ≥ 960 时启用桌面导轨；`viewportWidth()` 返回主内容可用宽度（宽桌面扣除 `RAIL_WIDTH`）；触控与安全区按 `isTouch()` / `safeInsets()` 区分。
 
@@ -53,8 +53,8 @@
 ## 5. 导航与信息架构
 
 - **桌面宽窗（`isWideDesktop`）**：左侧 68px `DesktopRail`（`bg-card/75` 半透明 + 细右边框，padding 16/0/14）：顶部 36px 应用 logo（圆角 11、下边距 28），五个 46×46 圆角 13 图标导航（av-browse` / av-plugins` / av-downloads` 计数 / av-wit` / av-settings`，图标下 9px/600 文字，间距 8）；选中项为白底 `bg-background` + 轻阴影；底部 40×40 深色圆角 12 加号 `rail-install`。
-- **桌面顶栏 `TopNav`**：单个 58px sh/base TitleBar`（`app-title-bar`，半透明 `bg-card/80` + 底边框）：左侧来源切换 `top-source`（状态圆点 + 来源名 + chevron；点击若不在浏览页先回浏览再打开筛选/来源弹层），右侧 252×34 `SearchInput filled`（placeholder「搜索作品、艺术家…」，`browse-search`）、更新提示 `sidebar-update`、34px 下载 `top-download` 与设置 `top-settings` 图标；**不再放 Vitrine 品牌、路由上下文或黑色添加来源按钮**，品牌只在 rail 出现一次。
-- **桌面窄窗（非紧凑但 width < 960）**：隐藏左侧导轨与 `top-nav`，仅保留 40px 空白 `app-title-bar` 承担拖拽与系统窗口按钮避让，不出现两层顶栏或顶栏文案。
+- **桌面顶栏 `TopNav`**：单个 58px `nsh/base TitleBar`（`app-title-bar`，半透明 `bg-card/80` + 底边框）：左侧来源切换 `top-source`（状态圆点 + 来源名 + chevron；点击若不在浏览页先回浏览再打开筛选/来源弹层），右侧 252×34 `SearchInput filled`（placeholder「搜索作品、艺术家…」，`browse-search`）、更新提示 `sidebar-update`、34px 下载 `top-download` 与设置 `top-settings` 图标，最右侧为自绘 `WindowControls`（`window-minimize` / `window-maximize` / `window-close`）；**不再放 Vitrine 品牌、路由上下文或黑色添加来源按钮**，品牌只在 rail 出现一次。
+- **桌面窄窗（非紧凑但 width < 960）**：隐藏左侧导轨与 `top-nav`，仅保留 `app-title-bar` 拖拽条与最右侧紧凑自绘 `WindowControls`，不出现两层顶栏或顶栏文案。
 - **移动端（`isCompact`）**：桌面宿主仅保留 40px 空白拖拽条；`CompactHeader` 为「Vitrine」品牌 + 来源名 + 搜索切换 / 筛选 / 设置图标（搜索默认收起，点 `browse-search-toggle` 展开 `browse-search`），其下为横向分类 tabs；底部 `MobileDock`（高 64 + 安全区，`bg-card/86` 半透明 + blur、顶部细边框）为 4 栏导航：浏览 / 来源 / 下载 / 设置，保留计数与既有 testID（WIT 入口已随页面移除）。
 - **路由**：`browse / downloads / plugins / settings / gallery`（**Issue #39 移除 `wit`**；v0.6.2 已移除 `detail`）；浏览页常驻底层，其余页面为全屏覆盖层。打开筛选弹层、查看器时隐藏紧凑 Dock。系统返回键顺序：`视频全屏 → 查看器 → 解锁框 → 打开图集提示（post-open）→ 筛选弹层 → 组件总览 → 其他页面 → 浏览页`。
 - **空画廊**：无已启用来源时，浏览页显示中性空态（安装插件 / 查看插件规范）；停用最后一个来源立即回到该状态。
@@ -82,7 +82,7 @@
 - **正文与下载项归属**：查看器桌面信息抽屉与 `viewer-more-dialog`（作品详情对话框）共用 `ViewerDetails` 信息层级：快捷操作（下载原图 / 本地打包 / 原帖，暗色区域用 `MediaButton` 细描边按钮避免亮白块）、摘要、默认折叠 4 行且可「展开全文」的正文、合并规格 / 分类单行、附加下载项（直链 / 网盘解析 `download-option-${i}` 与解压密码复制 `download-option-password-${i}`）、去重后的相关链接；整帖 ZIP 汇总 `download-album` 与复制来源链接归入作品详情。
 
 ### 6.4 查看器（ViewerOverlay / VideoPlayer，Issue #39 重做：媒体全屏 + 可开合信息抽屉）
-- **暗房根**：`bg-viewer` 全窗口，顶栏 desktop 54px / compact 48px（避让状态栏）：左侧 `viewer-close` + `viewer-counter`；桌面右侧 `viewer-info-toggle`（开合信息抽屉）、`viewer-download`（下载当前）、`viewer-more`（作品详情）；紧凑右侧仅 `viewer-info-toggle`（打开同一个作品详情对话框，**不再重复放 ellipsis 按钮**）。`MediaButton` 为透明隐形式图标按钮，无边框。桌面宿主（含窄窗）右侧额外预留 `headerPadRight = 100` 逻辑像素，避免图标被窗口原生最小化 / 最大化 / 关闭按钮压住。
+- **暗房根**：`bg-viewer` 全窗口，顶栏 desktop 54px / compact 48px（避让状态栏；桌面头部 `desktop={{ windowDrag: true }}` 可拖动 / 双击最大化）：左侧 `viewer-close` + `viewer-counter`；桌面右侧 `viewer-info-toggle`（开合信息抽屉）、`viewer-download`（下载当前）、`viewer-more`（作品详情），以及最右侧自绘 `WindowControls`（`viewer-window-minimize` / `viewer-window-maximize` / `viewer-window-close`，暗房 `tone="media"`，紧凑为 30×30）；紧凑右侧仅 `viewer-info-toggle`（打开同一个作品详情对话框，**不再重复放 ellipsis 按钮**）。`MediaButton` 为透明隐形式图标按钮，无边框。原生 caption 已隐藏，顶栏不再预留 `headerPadRight = 100`。
 - **桌面信息抽屉（默认收起）**：宽 **328px**（`INFO_PANEL_WIDTH = 328`）、`bg-viewer-panel` + 左细边框，padding 22，`Scroll` 可滚，`viewer-info-close` 关闭；内部 `ViewerDetails`：标题 + 来源 · 日期 · 页码元信息、暗色细描边快捷操作（「下载原图 / 本地打包 / 原帖」）、摘要最多 2 行、正文默认折叠 4 行（`viewer-body-toggle` 展开全文，切媒体复位）、合并规格与分类 `viewer-spec`、「附加下载」列表（含解压密码复制）、去重后的相关链接（过滤与 `sourceUrl` 重复项）。**删除底部全宽白色 `plate` 大按钮与文章式常驻栏**，暗色面板不再使用 `Button variant="outline"`；`chrome().side` 随抽屉开合（`104` 或 `104 + 328`），图片 `fitZoom()` 同步。
 - **作品详情对话框 `viewer-more-dialog`**：标题为帖子标题、description 为摘要，`viewer-more-close` 关闭；与抽屉共用 `ViewerDetails`，提供快捷操作行（`viewer-more-download-current`、`download-album`、`viewer-more-open-source`、`viewer-copy-source`）、完整正文、`附加下载（n）`（`viewer-downloads`，每项 `download-option-${i}` 与 `download-option-password-${i}`）与 `相关链接（n）`（`viewer-link-${i}`）；正文与下载项保持 `selectable` / 分隔线行。
 - **桌面舞台内缩略图与缩放**：舞台下方 58px 行（`viewer-thumbs`），44×34 圆角 6 缩略图居中排布（`viewer-thumb-${i}`，非当前项 opacity 0.45，当前项 2px 白边），点击 `viewerJump(index)` 跳转并预热邻图；右侧为无量底缩放控件（`viewer-zoom-out` / `viewer-zoom-label` / `viewer-zoom-in` / `viewer-fit` / `viewer-actual`，仅图片显示）。
@@ -148,7 +148,7 @@
 - [x] 桌面宽窗有 68px 导轨 + 58px 顶栏（来源 + 搜索 + 下载 / 设置图标，品牌仅 rail 一次）；桌面窄窗进入紧凑布局，不出现 `top-nav`；移动端 64px 4 栏 Dock（浏览 / 来源 / 下载 / 设置）且筛选 / 查看器隐藏 Dock；移动端搜索默认收起可切换。
 - [x] 来源极简行 + 虚线添加来源；权限 / 安装信息 / 日志 / 卸载全部收进单一 `plugin-details-dialog`；无行内小字堆叠。
 - [x] 设置页 680px 单列安静行式，外观 / 下载与存储 / 网络 / 数据与诊断 / 关于 / 开源与协议全部直接可见，无高级设置弹窗、无主题 / 缓存上限弹窗、无只读伪设置行；缓存上限与用量合并单行；代理地址仅自定义模式显示并可草稿内联报错；外链一行可换行且不含 WIT；深色 Switch 开启 / 关闭滑块均清晰。
-- [x] 查看器桌面信息抽屉默认收起（`viewer-info-toggle` 开合，宽 328px），无名亮底大按钮 / 常驻文章栏；抽屉与作品详情对话框共用信息层级，暗色面板快捷操作使用细描边暗色按钮；紧凑布局只留信息按钮打开作品详情；移动端底部 64px 极简信息条只留标题、来源 / 页码与小图标；桌面 / 窄窗查看器图标避开原生 caption 按钮；原有缩放 / 切图 / 视频 / 返回键交互不回归；舞台邻图预览跟手滑出、视频控制条全屏按钮与全屏返回键退出已核验。
+- [x] 查看器桌面信息抽屉默认收起（`viewer-info-toggle` 开合，宽 328px），无名亮底大按钮 / 常驻文章栏；抽屉与作品详情对话框共用信息层级，暗色面板快捷操作使用细描边暗色按钮；紧凑布局只留信息按钮打开作品详情；移动端底部 64px 极简信息条只留标题、来源 / 页码与小图标；桌面窗口按钮全局自绘，查看器顶栏以 `viewer-window-*` 收尾且不再与系统 caption 重叠；原有缩放 / 切图 / 视频 / 返回键交互不回归；舞台邻图预览跟手滑出、视频控制条全屏按钮与全屏返回键退出已核验。
 - [x] WIT 页面、`wit` 路由、导航项、`wit-source.ts`、`sync-wit.mjs` 与设置入口全部移除；两份 WIT 契约副本哈希一致。
 - [x] 空 / 加载 / 错误 / 空结果 / 加载更多失败 / 加载到底状态齐备；`features.*` 控制对应 UI 显隐。
 - [x] 紧凑布局筛选弹层不被 Dock 遮挡；图集点击直达查看器；设置页全部分组可滚且不溢出；下载中心滚动位置稳定。

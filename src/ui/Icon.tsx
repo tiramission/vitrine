@@ -63,6 +63,7 @@ import iSettings from "../../assets/icons/lucide/settings.svg";
 import iShield from "../../assets/icons/lucide/shield.svg";
 import iShieldCheck from "../../assets/icons/lucide/shield-check.svg";
 import iSlidersHorizontal from "../../assets/icons/lucide/sliders-horizontal.svg";
+import iSquare from "../../assets/icons/lucide/square.svg";
 import iSun from "../../assets/icons/lucide/sun.svg";
 import iTag from "../../assets/icons/lucide/tag.svg";
 import iTrash2 from "../../assets/icons/lucide/trash-2.svg";
@@ -135,6 +136,7 @@ export const ICONS = {
   shield: iShield,
   "shield-check": iShieldCheck,
   "sliders-horizontal": iSlidersHorizontal,
+  square: iSquare,
   sun: iSun,
   tag: iTag,
   "trash-2": iTrash2,

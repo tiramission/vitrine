@@ -27,6 +27,7 @@ import {
 import type { DownloadOption, MediaItem, PostDetail } from "../types";
 import { VideoPlayer } from "../components/VideoPlayer";
 import { RemoteImage } from "../components/RemoteImage";
+import { WindowControls } from "../components/WindowControls";
 import { Icon, type IconName } from "../ui/Icon";
 import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
@@ -519,8 +520,8 @@ export function ViewerOverlay() {
 
   const ins = () => safeInsets();
   const headerPadX = () => (isCompact() ? 12 : 16) + Math.max(0, ins().left);
-  // 桌面宿主（含窄窗）窗口右上角有系统最小化/最大化/关闭按钮；查看器覆盖全窗时必须为其留出位置，避免压住信息/更多图标。
-  const headerPadRight = () => (isCompact() ? 12 : 16) + Math.max(0, ins().right) + (isDesktop() ? 100 : 0);
+  // 系统 caption 已关闭（titleBar.controls = "app"），查看器顶栏右侧直接由自绘 WindowControls 收尾，不再额外预留 100px。
+  const headerPadRight = () => (isCompact() ? 12 : 16) + Math.max(0, ins().right);
 
   const categoryNames = () => {
     const d = viewerState()?.meta?.detail;
@@ -549,6 +550,8 @@ export function ViewerOverlay() {
       <If when={!fullscreenNow()}>
         <View
           class="flex-row items-center shrink-0"
+          desktop={{ windowDrag: true }}
+          testID="viewer-header"
           style={{
             height: (isCompact() ? COMPACT_HEADER : 54) + ins().top,
             paddingTop: ins().top,
@@ -601,6 +604,11 @@ export function ViewerOverlay() {
             testID="viewer-more"
             class="size-9"
           />
+        </If>
+        <If when={isDesktop()}>
+          <View class="shrink-0 flex-row items-center" style={{ marginLeft: isCompact() ? 2 : 6 }}>
+            <WindowControls tone="media" compact={isCompact()} testIDPrefix="viewer-window" />
+          </View>
         </If>
       </View>
       </If>

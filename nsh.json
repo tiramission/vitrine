@@ -25,7 +25,8 @@
     "title": "Vitrine",
     "titleBar": {
       "style": "hidden",
-      "height": 58
+      "height": 58,
+      "controls": "app"
     },
     "defaultSize": {
       "width": 1240,

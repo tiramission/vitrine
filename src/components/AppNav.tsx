@@ -1,5 +1,5 @@
 // 全局导航（流光 Luma）：
-// 桌面宽窗：极窄左侧图标 rail + 右侧自绘 TitleBar 顶部工具条（拖拽 / 双击 / 系统窗口按钮避让由 TitleBar 负责）；
+// 桌面宽窗：极窄左侧图标 rail + 右侧自绘 TitleBar 顶部工具条（拖拽 / 双击由 TitleBar 负责，最小化 / 最大化 / 关闭由应用自绘）；
 // 紧凑布局（手机 / 窄窗）：保留 TitleBar 品牌上下文，底部为半透明感 4 栏导航（浏览 / 来源 / 下载 / 设置）。
 import { Text, View } from "nsh";
 import { TitleBar } from "nsh/base";
@@ -19,6 +19,7 @@ import { hasPendingUpdate, updateState } from "../update";
 import { AppIcon, Icon, type IconName } from "../ui/Icon";
 import { IconButton } from "../ui/Button";
 import { SearchInput } from "../ui/Input";
+import { WindowControls } from "./WindowControls";
 import { cx, DOCK_HEIGHT, FOCUS_RING, RADIUS, RAIL_WIDTH, TOP_NAV_HEIGHT } from "../ui/tokens";
 import { motionClass } from "../ui/motion";
 import { isCompact, isTouch, safeBottom } from "../ui/responsive";
@@ -145,8 +146,9 @@ export function DesktopRail() {
 }
 
 /**
- * 桌面顶部工具条：以 nsh/base TitleBar 为唯一行（拖拽、双击最大化、系统窗口按钮避让均由 TitleBar 负责）。
+ * 桌面顶部工具条：以 nsh/base TitleBar 为唯一行（拖拽、双击最大化由 TitleBar 负责）。
  * Luma 原型：左侧来源切换，右侧浅灰搜索与下载 / 设置图标；品牌只在 rail 出现一次。
+ * 窗口按钮全局自绘（titleBar.controls = "app"），宽窗与窄窗都在最右侧挂 WindowControls。
  */
 export function TopNav() {
   const site = () => activeSite();
@@ -168,6 +170,9 @@ export function TopNav() {
     >
       <If when={isCompact()}>
         <View class="flex-1 h-full" />
+        <View class="shrink-0 h-full flex-row items-center" style={{ paddingRight: 6 }}>
+          <WindowControls compact />
+        </View>
       </If>
       <If when={!isCompact()}>
         <View
@@ -233,6 +238,7 @@ export function TopNav() {
               testID="top-settings"
             />
           </View>
+          <WindowControls />
         </View>
       </If>
     </TitleBar>
