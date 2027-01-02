@@ -6,6 +6,7 @@
 import { effect, mount, Text, View } from "nsh";
 import { BackHandler } from "nsh/mobile";
 import { ToastHost } from "./src/ui/Toast";
+import { ConfirmHost } from "./src/ui/Dialog";
 import { ErrorState, Spinner } from "./src/ui/Feedback";
 import { DesktopRail, MobileDock, TopNav } from "./src/components/AppNav";
 import { BrowsePage } from "./src/pages/BrowsePage";
@@ -142,6 +143,7 @@ function App() {
       </If>
       <UnlockDialog />
       <PostOpenNotice />
+      <ConfirmHost />
       <ToastHost />
     </View>
   );

@@ -894,15 +894,18 @@ test("插件管理：极简来源行、详情对话框承载权限/安装信息�
   await app.wait(30);
   expect(app.shows("id:logs-dialog")).toBe(false);
 
-  // 卸载：从详情对话框触发，需要二次确认
-  app.onDialog((d) => {
-    expect(d.title).toContain("卸载「示例站点」");
-    expect(d.buttons).toContain("取消");
-    return "卸载";
-  });
+  // 卸载：从详情对话框触发，需要二次确认（自绘确认框，不是系统原生弹窗）
   await app.press(`id:plugin-details-${SITE_ID}`);
   await app.waitFor("id:plugin-details-dialog");
+  await app.waitFor(`id:plugin-uninstall-${SITE_ID}`);
   await app.press(`id:plugin-uninstall-${SITE_ID}`);
+  await app.waitFor("id:confirm-dialog");
+  const uninstallConfirm = joined(app, "id:confirm-dialog");
+  expect(uninstallConfirm).toContain("卸载「示例站点」？");
+  expect(uninstallConfirm).toContain("此操作不可撤销");
+  expect(app.shows("id:confirm-cancel")).toBe(true);
+  expect(app.shows("id:confirm-accept")).toBe(true);
+  await app.press("id:confirm-accept");
   await app.waitFor("text:已卸载「示例站点」");
   expect(host.state.uninstallCalls).toEqual([SITE_ID]);
   expect(host.state.plugins.map((p) => p.id)).toEqual(["second.site"]);
@@ -914,7 +917,7 @@ test("插件管理：极简来源行、详情对话框承载权限/安装信息�
   expect(joined(app, "id:top-source")).toContain("第二站点");
 });
 
-test("插件管理：取消卸载不会删除插件", async () => {
+test("插件管理：取消卸载（Esc / 取消按钮）不会删除插件", async () => {
   const host = makeHost();
   const app = await openApp(host);
   await app.waitFor("id:browse-page");
@@ -922,9 +925,26 @@ test("插件管理：取消卸载不会删除插件", async () => {
   await app.waitFor(`id:plugin-${SITE_ID}`);
   await app.press(`id:plugin-details-${SITE_ID}`);
   await app.waitFor("id:plugin-details-dialog");
-  app.onDialog(() => "取消");
+  await app.waitFor(`id:plugin-uninstall-${SITE_ID}`);
+
+  // Esc 取消
   await app.press(`id:plugin-uninstall-${SITE_ID}`);
-  await app.wait(60);
+  await app.waitFor("id:confirm-dialog");
+  expect(joined(app, "id:confirm-dialog")).toContain("卸载「示例站点」？");
+  await app.keyboard.press("escape");
+  await app.wait(80);
+  expect(app.shows("id:confirm-dialog")).toBe(false);
+  expect(host.state.uninstallCalls).toEqual([]);
+
+  // 取消按钮（再次打开详情）
+  await app.press(`id:plugin-details-${SITE_ID}`);
+  await app.waitFor("id:plugin-details-dialog");
+  await app.waitFor(`id:plugin-uninstall-${SITE_ID}`);
+  await app.press(`id:plugin-uninstall-${SITE_ID}`);
+  await app.waitFor("id:confirm-dialog");
+  await app.press("id:confirm-cancel");
+  await app.wait(80);
+  expect(app.shows("id:confirm-dialog")).toBe(false);
   expect(host.state.uninstallCalls).toEqual([]);
   expect(host.state.plugins).toHaveLength(1);
   expect(app.shows(`id:plugin-${SITE_ID}`)).toBe(true);
@@ -1733,6 +1753,22 @@ test("Android 媒体地址与播放入口：优先 FilesProvider content://，�
   expect(videoErrorText("其他错误")).toContain("其他错误");
 });
 
+test("消息通知：自绘 Toast 带语义图标 / 操作按钮并可手动关闭", async () => {
+  const host = makeHost();
+  const app = await openApp(host);
+  await app.waitFor("id:browse-page");
+  await app.press("id:nav-settings");
+  await app.waitFor("id:settings-page");
+  await app.press("id:settings-theme-dark");
+  await app.waitFor("id:toast-stack");
+  expect(joined(app, "id:toast-stack")).toContain("主题已切换为「深色」");
+  expect(app.shows("label:关闭提示")).toBe(true);
+  await app.wait(40);
+  await app.press("label:关闭提示");
+  await app.wait(260);
+  expect(app.shows("id:toast-stack")).toBe(false);
+});
+
 test("下载中心：按状态筛选、暂停/继续、删除文件、清理记录与移除暂停任务", async () => {
   const host = makeHost();
   addTask(host.state, "r1", { title: "进行中.zip", kind: "album", status: "running", progress: 40 });
@@ -1797,13 +1833,13 @@ test("下载中心：按状态筛选、暂停/继续、删除文件、清理记�
   expect(host.state.tasks.find((t) => t.id === "r1")?.status).toBe("queued");
   expect(joined(app, "id:task-r1")).toContain("排队中");
 
-  // 删除已完成任务的文件（二次确认）
-  app.onDialog((d) => {
-    expect(d.title).toContain("删除文件");
-    expect(d.buttons).toContain("删除文件");
-    return "删除文件";
-  });
+  // 删除已完成任务的文件（自绘二次确认）
   await app.press("id:task-remove-d1");
+  await app.waitFor("id:confirm-dialog");
+  const deleteConfirm = joined(app, "id:confirm-dialog");
+  expect(deleteConfirm).toContain("删除文件「已完成.zip」？");
+  expect(deleteConfirm).toContain("此操作不可撤销");
+  await app.press("id:confirm-accept");
   await app.waitFor("text:已删除文件并移除任务");
   expect(host.state.removedTasks).toContainEqual({ id: "d1", deleteFile: true });
   await app.wait(40);
@@ -1811,11 +1847,12 @@ test("下载中心：按状态筛选、暂停/继续、删除文件、清理记�
 
   // 清理已结束记录（保留文件）
   await clearToasts(app);
-  app.onDialog((d) => {
-    expect(d.title).toContain("清理已结束记录");
-    return "清理记录";
-  });
   await app.press("id:downloads-clear-finished");
+  await app.waitFor("id:confirm-dialog");
+  const clearConfirm = joined(app, "id:confirm-dialog");
+  expect(clearConfirm).toContain("清理已结束记录？");
+  expect(clearConfirm).toContain("已经下载到本地的文件会保留");
+  await app.press("id:confirm-accept");
   await app.waitFor("text:已清理 1 条记录（本地文件保留）");
   expect(host.state.clearedFinishedCalls).toBe(1);
   await app.wait(40);
@@ -1825,12 +1862,12 @@ test("下载中心：按状态筛选、暂停/继续、删除文件、清理记�
   // 暂停后移除任务记录（不删文件）
   await app.press("id:task-pause-r1");
   await app.wait(60);
-  app.onDialog((d) => {
-    expect(d.title).toContain("移除任务记录");
-    expect(d.buttons).toContain("移除记录");
-    return "移除记录";
-  });
   await app.press("id:task-remove-r1");
+  await app.waitFor("id:confirm-dialog");
+  const removeConfirm = joined(app, "id:confirm-dialog");
+  expect(removeConfirm).toContain("移除任务记录？");
+  expect(removeConfirm).toContain("不会删除已下载的文件");
+  await app.press("id:confirm-accept");
   await app.waitFor("text:任务记录已删除");
   expect(host.state.removedTasks).toContainEqual({ id: "r1", deleteFile: false });
   await app.wait(40);
