@@ -142,6 +142,10 @@ export interface MockState {
   detailCalls: string[];
   categoryCalls: string[];
   cacheMediaCalls: string[];
+  /** 这些 URL 片段的缓存请求会抛出宿主错误，用于验证播放源回退。 */
+  failCacheMedia: string | null;
+  /** p-004 视频地址覆盖（用于流媒体 / 远端 URL 场景）。 */
+  videoUrlOverride: string | null;
   enqueueExternalOptions: string[];
   pickFile: string | null;
   pickFolder: string | null;
@@ -229,6 +233,8 @@ export function makeState(options?: HostOptions): MockState {
     detailCalls: [],
     categoryCalls: [],
     cacheMediaCalls: [],
+    failCacheMedia: null,
+    videoUrlOverride: null,
     enqueueExternalOptions: [],
     pickFile: options?.pickFile ?? null,
     pickFolder: options?.pickFolder ?? null,
@@ -369,7 +375,7 @@ function buildDetail(state: MockState, pluginId: string, post: PostSummary): Pos
       media: [
         {
           kind: "video",
-          url: "/media/clip.mp4",
+          url: state.videoUrlOverride ?? "/media/clip.mp4",
           thumb: "/media/p-004-poster.png",
           width: 640,
           height: 360,
@@ -632,6 +638,9 @@ export function makeHost(options?: HostOptions): MockHost {
     },
     "Site.cacheMedia": (pluginId: string, url: string) => {
       state.cacheMediaCalls.push(`${pluginId}|${url}`);
+      if (state.failCacheMedia && url.includes(state.failCacheMedia)) {
+        throw siteError("unsupported", "HLS / DASH 流媒体地址不能作为普通文件缓存，请直接在线播放或用浏览器打开");
+      }
       return `C:\\Users\\mock\\media-cache\\${url.replace(/[^a-zA-Z0-9.]+/g, "_")}`;
     },
 

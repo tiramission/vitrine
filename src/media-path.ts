@@ -47,9 +47,61 @@ export function isRemoteHttpUrl(url: string | null | undefined): boolean {
   return /^https?:\/\//i.test((url ?? "").trim());
 }
 
-/** 播放器首选播放源：Android 上 HTTP(S) 直接交给系统播放器（原生支持重定向与 HLS），失败再回退本地缓存。 */
+/** 播放器的三种媒体来源：远端直连、Android content:// 本地文件、Android file:// 本地文件。 */
+export type PlaybackSourceMode = "remote" | "content" | "file";
+
+/**
+ * 播放器首选播放源：
+ * - 所有平台的 HTTP(S) HLS / DASH 流媒体都必须远端直连（宿主不能把清单当普通文件缓存）。
+ * - Android 的普通 HTTP(S) 视频也优先交给系统播放器（原生支持重定向与 HLS），失败再回退本地缓存。
+ * - 桌面普通 HTTP(S) 与本地路径视频优先宿主缓存，缓存失败或播放失败时再按回退策略处理。
+ */
 export function prefersRemotePlayback(os: string, url: string): boolean {
-  return os === "android" && isRemoteHttpUrl(url);
+  if (!isRemoteHttpUrl(url)) return false;
+  return isStreamingVideoUrl(url) || os === "android";
+}
+
+/** 首次选择播放源。 */
+export function initialPlaybackMode(os: string, url: string): PlaybackSourceMode {
+  return prefersRemotePlayback(os, url) ? "remote" : "content";
+}
+
+/**
+ * 当前播放源失败后应尝试的下一个播放源；没有可用回退时返回 null（进入错误层）。
+ *
+ * - 流媒体（HLS / DASH）不存在本地缓存回退，任何平台失败都直接报错。
+ * - Android 普通 HTTP(S)：`remote → content → file`；普通本地路径：`content → file`。
+ * - 桌面普通 HTTP(S)：`content → remote`（缓存失败或本地文件解码失败均可回退远端直连）；
+ *   普通本地路径失败后无回退。
+ * - `attempted` 记录已经尝试过的来源，保证不会在两种来源之间循环。
+ */
+export function nextPlaybackFallback(
+  os: string,
+  url: string,
+  failedMode: PlaybackSourceMode,
+  attempted: readonly PlaybackSourceMode[],
+  hasLocalPath: boolean,
+): PlaybackSourceMode | null {
+  const tried = new Set(attempted);
+  const canTry = (mode: PlaybackSourceMode) => !tried.has(mode);
+  const streaming = isStreamingVideoUrl(url);
+  const remoteHttp = isRemoteHttpUrl(url);
+  if (streaming || !remoteHttp) {
+    // 本地路径在 Android 上 content:// 失败可再试 file://；流媒体没有本地回退。
+    if (!streaming && failedMode === "content" && os === "android" && hasLocalPath && canTry("file")) {
+      return "file";
+    }
+    return null;
+  }
+  if (failedMode === "remote") {
+    return os === "android" && canTry("content") ? "content" : null;
+  }
+  if (failedMode === "content") {
+    if (canTry("remote")) return "remote";
+    if (os === "android" && hasLocalPath && canTry("file")) return "file";
+    return null;
+  }
+  return null;
 }
 
 /** 把播放器的原始错误转成面向用户的中文说明。 */

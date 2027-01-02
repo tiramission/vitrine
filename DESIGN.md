@@ -93,7 +93,7 @@
 - **视频全屏（Issue #39 追加）**：`VideoPlayer` 控制条新增 `${testID}-fullscreen` 按钮（查看器内 `viewer-video-fullscreen`，`maximize` / `minimize` 图标与「全屏 / 退出全屏」标签）；全屏时隐藏查看器顶栏、桌面缩略图 / 信息抽屉与移动底部信息条，播放器铺满窗口并保留底部安全区；桌面 Esc 与 Android 系统返回键先退出全屏，`store.ts` 的 `viewerFullscreen` 由 `App.tsx` BackHandler 优先处理，切换媒体或关闭查看器自动复位。
 - **视频 `VideoPlayer`**：
   - 暗色舞台 + 准备 / 播放提示 / 缓冲 / 错误浮层；暗色播放条、方形圆角次按钮、主播放圆钮、等宽时间与进度 / 音量滑块、全屏按钮；保留 15 秒无进度超时兜底与 `${testID}-*` testID（查看器内为 `viewer-video-play/seek/mute/volume/fullscreen`）；视频模式隐藏图片缩放控件。
-  - **播放策略**：`prefersRemotePlayback(os, url)` 仅在 Android 的 `http(s)` 视频上优先远端直连（`sourceMode="remote"`，交给 NSH 原生 `<Video>` 处理重定向 / HLS），失败自动切 `content`，再失败 Android 回退 `file`；其他平台保持本地缓存优先。错误层提供重试与浏览器打开；HLS / DASH 额外提示；`videoErrorText` 映射可读错误原因。
+  - **播放策略**：`initialPlaybackMode` / `nextPlaybackFallback`（`src/media-path.ts`）统一管理播放源与有向回退，`attemptedModes` 防止循环。HLS / DASH（`.m3u8` / `.mpd`）在所有平台都直接远端播放，绝不请求宿主缓存（宿主 `cache_media` 明确拒绝把流媒体清单当普通文件）；Android 普通 HTTP(S) 视频优先远端直连（交给 NSH 原生 `<Video>` 处理重定向 / HLS），失败回退 `content://`，再回退 `file://`；桌面普通 HTTP(S) 视频优先本地缓存，缓存失败或本地文件播放失败时回退远端直连一次，远端也失败则停止并显示错误层；普通本地路径桌面只走缓存，Android 仍有 `content:// → file://` 回退。错误层提供重试与浏览器打开；HLS / DASH 额外提示取决于系统解码支持；`videoErrorText` 映射可读错误原因。
 
 ### 6.5 下载中心（DownloadsPage，v0.6.1 无卡片任务行）
 - PageTop 680px 列：标题「下载」+ 副标题「下载任务会保存在设置中的下载目录」；右侧桌面为 ghost「打开下载目录」，紧凑按既有规则显示 / 复制路径；状态筛选 `Segmented`（`downloads-filter-*`）+ 汇总文本「共 n 个任务」。
