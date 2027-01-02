@@ -399,6 +399,16 @@ test("图集直达查看器：媒体优先无侧栏、可呼出信息抽屉、�
   expect(app.shows("id:viewer-thumbs")).toBe(true);
   expect(app.shows("id:viewer-thumb-3")).toBe(true);
   expect(app.layout("id:viewer-thumbs")!.height).toBeLessThanOrEqual(58);
+  // 全局自绘窗口按钮：查看器顶栏自带最小化 / 最大化 / 关闭，并与右侧媒体图标错开（不再靠 100px 避让原生 caption）
+  expect(app.shows("id:viewer-window-controls")).toBe(true);
+  expect(app.shows("id:viewer-window-minimize")).toBe(true);
+  expect(app.shows("id:viewer-window-maximize")).toBe(true);
+  expect(app.shows("id:viewer-window-close")).toBe(true);
+  const viewerMore = app.layout("id:viewer-more")!;
+  const viewerWin = app.layout("id:viewer-window-controls")!;
+  expect(viewerWin.x).toBeGreaterThanOrEqual(viewerMore.x + viewerMore.width);
+  const viewerHeader = app.layout("id:viewer-header")!;
+  expect(viewerWin.x + viewerWin.width).toBeLessThanOrEqual(viewerHeader.x + viewerHeader.width + 1);
 
   // 点「信息」呼出 328px 暗色信息抽屉，快捷操作前置，正文默认折叠可展开
   await app.press("id:viewer-info-toggle");
@@ -1072,6 +1082,14 @@ test("桌面端：Luma 58px 顶栏只放来源切换与搜索/下载/设置，�
   expect(app.shows("id:browse-search")).toBe(true);
   expect(app.shows("id:top-download")).toBe(true);
   expect(app.shows("id:top-settings")).toBe(true);
+  // 窗口控制按钮全局自绘，位于顶栏最右侧且不压住设置图标
+  expect(app.shows("id:window-controls")).toBe(true);
+  expect(app.shows("id:window-minimize")).toBe(true);
+  expect(app.shows("id:window-maximize")).toBe(true);
+  expect(app.shows("id:window-close")).toBe(true);
+  const topSettings = app.layout("id:top-settings")!;
+  const topWin = app.layout("id:window-controls")!;
+  expect(topWin.x).toBeGreaterThanOrEqual(topSettings.x + topSettings.width);
   const bar = app.layout("id:app-title-bar");
   const nav = app.layout("id:top-nav");
   expect(bar).toBeTruthy();
@@ -1218,6 +1236,7 @@ test("移动端：底部浮动 Dock 导航与筛选弹层，系统返回键依�
   expect(app.shows("id:sidebar")).toBe(false);
   expect(app.shows("id:menu-button")).toBe(false);
   expect(app.shows("id:app-title-bar")).toBe(false);
+  expect(app.shows("id:window-controls")).toBe(false);
   expect(app.shows("id:mobile-dock")).toBe(true);
   // 搜索默认收成顶部图标，点开后展开搜索框，给分类 tabs 与瀑布流留出首屏
   expect(app.shows("id:browse-search-toggle")).toBe(true);
@@ -1265,6 +1284,7 @@ test("移动端：底部浮动 Dock 导航与筛选弹层，系统返回键依�
   await app.press("id:post-p-001");
   await app.waitFor("id:viewer");
   expect(app.shows("id:mobile-dock")).toBe(false);
+  expect(app.shows("id:viewer-window-controls")).toBe(false);
   await app.back();
   await app.wait(80);
   expect(app.shows("id:viewer")).toBe(false);
@@ -1549,6 +1569,9 @@ test("桌面窄窗：同样进入紧凑布局，但保留触控不相关的桌�
   expect(app.shows("id:menu-button")).toBe(false);
   expect(app.shows("id:top-nav")).toBe(false);
   expect(app.shows("id:app-title-bar")).toBe(true);
+  // 窄窗桌面同样保留紧凑自绘窗口按钮
+  expect(app.shows("id:window-controls")).toBe(true);
+  expect(app.shows("id:window-close")).toBe(true);
   expect(app.shows("id:mobile-dock")).toBe(true);
   await app.press("id:nav-settings");
   await app.waitFor("id:settings-page");
