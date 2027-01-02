@@ -95,22 +95,30 @@ export function Surface(props: { children?: JSX.Element; class?: string; style?:
   );
 }
 
-/** 居中空态：中性图标磁贴、半粗标题、说明与可选动作。 */
+/** 居中空态：中性图标磁贴、半粗标题、说明与可选动作；plain 模式不带卡片外壳（Luma 二级页）。 */
 export function EmptyState(props: {
   icon: IconName;
   title: string;
   description?: string;
   children?: JSX.Element;
+  plain?: boolean;
   class?: string;
 }) {
   return (
-    <View class={cx("flex-1 items-center justify-center gap-3 px-8 py-10 bg-card border border-border", RADIUS.card, props.class)}>
-      <View class={cx("size-14 items-center justify-center bg-muted border border-border", RADIUS.control)}>
+    <View
+      class={cx(
+        "flex-1 items-center justify-center gap-3 px-8 py-10",
+        props.plain ? "bg-transparent" : "bg-card border border-border",
+        !props.plain && RADIUS.card,
+        props.class,
+      )}
+    >
+      <View class={cx("size-14 items-center justify-center bg-muted", RADIUS.control, !props.plain && "border border-border")}>
         <Icon name={props.icon} size={24} tone="muted" />
       </View>
       <Text class={cx("font-bold text-foreground text-center", pick("text-base", "text-[20px]"))}>{props.title}</Text>
       <If when={props.description}>
-        <Text class={cx("text-muted-foreground text-center max-w-96", pick("text-sm", "text-[15px]"))} style={{ lineHeight: isTouch() ? 23 : 22 }}>
+        <Text class={cx("text-muted-foreground text-center max-w-96", pick("text-sm", "text-[13px]"))} style={{ lineHeight: isTouch() ? 23 : 21 }}>
           {props.description ?? ""}
         </Text>
       </If>

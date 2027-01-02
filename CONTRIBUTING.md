@@ -141,23 +141,67 @@ screenshots/                真机浅 / 深色验收截图
 
 ## 7. Issue、分支与 Pull Request
 
-1. **先开 Issue（或认领已有 Issue）**：说明问题、复现步骤、期望行为以及涉及的页面 / 协议 / 平台。
-2. **从最新 `main` 切出分支**：
-   ```powershell
-   git switch main
-   git pull --ff-only
-   git switch -c feat/short-topic
-   ```
-3. **本地自测通过后再提 PR**，并在 PR 描述中写清：
-   - 变更动机与影响范围（桌面 / 移动 / Rust / WIT / 文档）；
-   - 关键实现说明与取舍；
-   - 已运行的命令与结果（至少 `nsh check`、`nsh build`、`nsh test`、`node scripts/sync-wit.mjs --check`；涉及 Rust 时附 `cargo fmt --check` 与 `cargo clippy`）；
-   - 截图验收记录（浅 / 深色，桌面 / 紧凑；若受环境限制无法验证 Android 真机请注明）；
-   - 关联的 `Closes #N`。
-4. PR 需通过 `CI`（`check` + `test`）并至少经过一位维护者审阅；保持提交历史干净，合并方式默认 squash 或按维护者约定。
+所有改动（包括缺陷修复、视觉还原、文档与 CI 调整）都必须走 **Issue 跟踪 → 独立分支 → Pull Request → CI 通过 → 审阅合并 → 发布** 的闭环；不要直接向 `main` 推送，也不要把多个无关目标塞进同一个 Issue / PR。
+
+### 7.1 先建 Issue（或认领已有 Issue）
+
+每个 Issue 只描述一个可验证的目标，正文至少包含：
+
+- **背景 / 问题**：现象、复现步骤、实际结果 vs 期望结果；视觉问题请附原型位置或截图路径（如 `vitrine-redesign-directions.html` 对应区域 / 现有 `screenshots/`）。
+- **范围**：涉及的页面、路由、协议、平台（Windows / Android / 紧凑布局 / Rust / 文档）与明确**不做**的部分。
+- **验收清单**：用可勾选的 `- [ ]` 列出可验证项（交互、视觉结构、testID、测试、截图、文档）。
+- **验证方式**：需要运行哪些命令、是否需要真实宿主截图或安装包验收。
+
+关联关系遵循 GitHub 约定：实现 Issue 用 `Closes #N` 在 PR 合并时自动关闭；阻塞 / 依赖用 `Depends on #N` / `Blocked by #N`；发现的新问题另开 Issue，不把范围悄悄扩进当前 PR。
+
+### 7.2 分支开发
+
+从最新 `main` 切出短生命周期分支，分支名包含 Issue 编号：
+
+```powershell
+git switch main
+git pull --ff-only
+git switch -c fix/34-luma-design-fidelity   # 或 feat/35-xxx、docs/36-xxx、chore/37-xxx
+```
+
+- 分支上小步提交，提交信息说明「为什么」并引用 Issue（如 `fix(viewer): align Luma drawer and thumbs (#34)`）。
+- 开发期间保持与 `main` 同步（`git fetch origin` 后 rebase 或 merge，按仓库习惯；不要在未同步的旧基线上直接开 PR）。
+- 推送前必须本地通过质量门禁：`node scripts/sync-wit.mjs --check`、`nsh check`、`nsh build`、`nsh test`；涉及 Rust 时追加 `cargo fmt --check` 与 `cargo clippy --all-targets -- -D warnings`。
+- 临时截图 / 调试脚本与本地数据目录（如 `shoot-luma.test.tsx`、`.nsh/`）在提交前清理，不进入版本库；`nsh.json` 等临时改动要还原。
+
+### 7.3 提 Pull Request
+
+PR 标题建议 `fix(viewer): 对齐 Luma 原型… (#34)`，正文使用以下结构，未验证的项必须如实写明：
+
+```markdown
+## 关联 Issue
+Closes #N
+
+## 变更说明
+- 动机与用户可见影响
+- 关键实现与取舍（为什么这样对齐原型 / 为什么不做某项）
+
+## 验证
+- [ ] `node scripts/sync-wit.mjs --check`
+- [ ] `nsh check`
+- [ ] `nsh build`
+- [ ] `nsh test`（总数 / 新增或更新项）
+- [ ] 涉及 Rust：`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`
+- [ ] 真实宿主截图验收（桌面浅 / 深、紧凑；如无法验证 Android 真机请注明）
+- [ ] 文档与官网同步（README / DESIGN / CHANGELOG / website）
+
+## 截图 / 证据
+（列出 `screenshots/luma/` 关键文件或原型对照说明）
+```
+
+### 7.4 审阅、合并与关闭
+
+- 至少一位维护者审阅通过，且 `CI`（`check` + `test`）全绿后才可合并；审阅意见未解决前不要合并。
+- 审阅时优先核对：是否真正满足 Issue 验收清单、是否违反 `DESIGN.md` 的令牌 / 组件约束、是否保留既有 testID 与行为、是否引入 raw hex / 临时调试入口 / 未跟踪产物、文档版本号与真实状态是否一致。
+- 默认使用 **Squash and merge** 保持 `main` 线性历史；合并后删除远端分支，确认 Issue 被 `Closes #N` 自动关闭；如 PR 只完成 Issue 的一部分，保留 Issue 并继续在后续 PR 关闭，不虚报完成。
+- 发布版本时再按第 8 节从 `main` 打**新**标签；不在 PR 中顺手改旧标签或提前发布。
 
 ---
-
 ## 8. 版本、标签与发布
 
 版本号遵循语义化版本，并在 `nsh.json`（`version` / `build`）与 `ext/vitrine-native/Cargo.toml` 保持一致（`cargo check` 会更新 `Cargo.lock` 与 `nsh.lock`）。
@@ -192,3 +236,4 @@ screenshots/                真机浅 / 深色验收截图
 ## 10. 有问题？
 
 先在 `README.md`、`DESIGN.md`、`docs/plugin-spec.md` 与 `CHANGELOG.md` 中查找；仍无法解决时，带着复现步骤、平台 / 版本信息、日志或截图提交 Issue。欢迎提交小步、可验证的改进！
+

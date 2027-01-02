@@ -2,6 +2,27 @@
 
 本项目的所有重要变更都记录在此文件。格式参照 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [v0.6.1] - 2027-01-02
+
+**对齐流光 Luma 原型：除浏览 / WIT 主体外的全部页面与壳层按已确认设计重做**（Issue #34）。v0.6.0 的 Luma 落地基本沿用旧 Atelier 结构仅替换配色；本版以 `vitrine-redesign-directions.html` 原型为唯一视觉基准，重做桌面导轨 / 顶栏、来源、下载、设置、详情、查看器，并移除 WIT 页突兀的底部复制按钮。
+
+### 变更
+
+- **桌面壳层（对齐 Luma 原型）**：`TOP_NAV_HEIGHT` 改为 58px、`DOCK_HEIGHT` 改为 64px；`DesktopRail` 重做为 68px 半透明导轨（36px logo 圆角 11、46×46 圆角 13 图标导航、白底轻阴影选中态、底部 40×40 深色加号）；`TopNav` 重做为单个 58px `TitleBar`——左侧 `top-source` 来源状态点 / 名称 / chevron，右侧 252×34 浅灰 `SearchInput filled`、更新提示、`top-download` 与 `top-settings` 图标；**移除顶栏重复的 Vitrine 品牌、路由上下文与黑色「添加来源」按钮**（品牌只在 rail 出现一次，点击来源若不在浏览页先回浏览再展开筛选）；桌面窄窗仅保留 40px 空白拖拽条；`PageTop` 改为居中 680px 列（maxWidth 728 含边距）、23/21px 粗体标题。
+- **通用控件**：`SearchInput` 新增 `filled`；`EmptyState` 新增 `plain` 无白卡空态；`Progress` 新增 `thin` 3px 细进度条；查看器主按钮复用白底黑字 `Button variant="plate"`。
+- **来源页**：移除页头安装按钮；`PluginCard` 重写为无 `Surface` / 徽章 / 嵌套卡片的 `PluginRow`（42×42 灰底首字母图标、标题 + 等宽版本、等宽 meta、描述、功能纯文字行、权限摘要 + 行内展开详情、安装信息 + 右对齐 ghost 日志 / 卸载、右侧 Switch 与状态），保留全部既有 `plugin-*` testID 与文案；空态 `EmptyState plain`；添加来源改为 48px 虚线行（`install-plugin`）并接居中「查看插件规范」ghost；页面 680px 单列。
+- **下载中心**：任务卡改为无卡片分隔线行 `TaskRow`（52×40 缩略块、标题 + 状态、meta、3px 细进度条 + 字节 / 百分比；密码 / 错误 / 说明 / 路径无底色；ghost 操作按钮），保留全部 `task-*` 交互与滚动稳定 `downloads-scroll`；页面标题「下载」、桌面「打开下载目录」改 ghost、空态 `EmptyState plain`；680px 单列。
+- **设置页**：移除所有卡片底与「界面预览（打开组件总览）」调试入口（`settings-open-gallery` 删除）；`Section` 改为图标 + 12px 小标题 + 底部分隔线分组；`PathBox` 改无边框无底色 mono 行；主题分段紧凑时纵向；网络提示改无框小字；680px 单列；保留下载 / 网络 / 外观 / 媒体缓存 / 数据诊断 / 关于与更新全部行为与 testID。
+- **详情页**：整页重写为 680px 编辑式单列、零卡片零胶囊——去掉 48px 独立子顶栏，返回按钮（`detail-back`）与打开原帖进入内容顶部行；kicker 等宽标题区、纯文字分类、摘要、前置下载区（`DownloadRow` 分隔线行、ghost 下载按钮桌面与紧凑都在行右侧）、文本操作行、正文 `selectable`、媒体区（无外框 / 无 Badge，`download-album` ZIP 汇总行、`media-*` / `media-open-*` / `media-download-*`、`video-*`）、相关链接行；密码 / 错误态均为无卡片文本；`store.openViewer` 新增可选 `ViewerMeta`（`date` / `excerpt` / `content` / `sourceUrl`）供查看器信息面板使用。
+- **查看器（暗房对齐 Luma）**：桌面抽屉宽 312px（`bg-viewer-panel #131316`、左细边框、padding 22）：等宽 kicker、21px 标题、来源 · 序号、正文 / 摘要、分隔线元信息行（类型 / 尺寸或时长 / 来源）、白底黑字 `plate`「下载当前媒体」、ghost「打开原帖」与快捷键提示；删除独立 72px 全宽缩略图条，改为舞台底部 58px 行内居中 44×34 圆角 6 缩略图（当前项 2px 白边、非当前 opacity 0.45）+ 右侧无底色缩放控件；顶部仅保留关闭 / 计数 / 信息 / 原帖 / 下载图标；移动端底部信息 sheet 改为**常驻**（19px 标题、元信息、2 行摘要、白底主按钮 + 原帖按钮，避让安全区），缩放条改为舞台内悬浮暗房小条；`fitZoom` / `chrome` 随 312 抽屉与新底栏同步。
+- **WIT 页**：删除代码窗底部 50px 栏与突兀的电光蓝「复制完整协议」按钮（`wit-copy`），代码窗高度还原为 `codeHeight()+44`；仅保留 PageTop 顶部 `wit-copy-top`（桌面「复制完整协议」/ 移动「复制协议」），移动端首屏仍可直接复制完整 WIT 原文。
+- **版本与文档**：版本号升至 `v0.6.1` / `build 13`；`README.md`、`DESIGN.md`、`CONTRIBUTING.md`、`website/index.html` 与 `CHANGELOG.md` 同步；`CONTRIBUTING.md` 补全 Issue 模板、分支命名、PR 模板、审阅清单与合并规则。
+
+### 质量门禁
+
+- `nsh check`、`nsh build`、`node scripts/sync-wit.mjs --check` 全部通过；`nsh test` **75 项**全通过（39 Rust 单测 + 3 Rust e2e + 33 TSX 测试）。更新并新增断言：Luma 58px 顶栏结构（品牌唯一、来源切换、搜索 / 下载 / 设置、来源点击回浏览并开筛选）、设置页无界面预览入口、查看器抽屉宽 312 与缩略图行高 ≤58、WIT 仅顶部复制入口且移动端首屏可达、`v0.6.1 · build 13` 版本行。
+- 真实截图重采（真实 Windows 宿主 + 真实 `vitrine-native` 后端 + 示例插件 `fixture-site`）：`screenshots/luma/` 与 `website/assets/screenshots/luma/` 各 23 张（桌面 1360×900 浅 / 深色 13 张 + 紧凑 390×844 浅色 10 张）；删除旧 `mobile-viewer-info-light.png` 并以 `mobile-detail-lower-light.png` 替换计数，移动查看器为常驻信息 sheet。
+- 限制说明：本机无 Android 真机 / 模拟器；紧凑布局与查看器仍由 Windows 宿主 390×844 渲染与无头测试验证。
 ## [v0.6.0] - 2027-01-02
 
 **方案 A · 流光 Luma：彻底重做视觉与交互**（Issue #32），以冷白 / 石墨 / 电光蓝替代 v0.5.1「纸墨 Atelier」，新增完整 WIT 协议页并确保桌面 / 移动端都有复制入口，同时补齐 `CONTRIBUTING.md`。
@@ -329,3 +350,4 @@
 - `nsh check`、`nsh build`、`nsh test`（53 项：35 项 Rust 单测 + 2 项 Rust 端到端验收 + 16 条 TSX 无头测试）全部通过
 - Rust：`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test` 全部通过
 - 真机验收（Windows 宿主 1860×1170）：浅/深色截图 16 张（`screenshots/`）；真实下载校验——图集 ZIP（3 图 + 1 视频，逐项 SHA-256 与源文件一致）、单图、解析后的 `额外图集.zip`（7 张图，CRC 校验通过）与解压密码展示
+

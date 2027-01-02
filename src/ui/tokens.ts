@@ -61,14 +61,14 @@ export const FOCUS_RING =
 /** 网格卡片封面比例（宽 / 高）。 */
 export const COVER_ASPECT = 1.4;
 
-/** 桌面顶部自绘 TitleBar 高度（点）。 */
-export const TOP_NAV_HEIGHT = 48;
+/** 桌面顶部自绘 TitleBar 高度（点，对齐 Luma 原型 58px）。 */
+export const TOP_NAV_HEIGHT = 58;
 
 /** 桌面宽窗左侧图标 rail 宽度（点）。 */
 export const RAIL_WIDTH = 68;
 
-/** 紧凑布局底部导航高度（点，不含安全区）。 */
-export const DOCK_HEIGHT = 62;
+/** 紧凑布局底部导航高度（点，不含安全区；对齐 Luma 原型 64px）。 */
+export const DOCK_HEIGHT = 64;
 
 /** 组合类名，忽略假值。 */
 export function cx(...parts: Array<string | false | null | undefined>): string {

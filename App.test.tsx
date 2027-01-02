@@ -41,7 +41,7 @@ test("空画廊：没有插件时给出引导，安装向导完成首次安装�
   const host = makeHost({ plugins: [], pickFile: NEW_PLUGIN_PATH });
   const app = await openApp(host);
   await app.waitFor("text:空画廊");
-  expect(app.texts()).toContain("Vitrine");
+  expect(app.shows("id:desktop-rail")).toBe(true);
   expect(app.shows("id:empty-install")).toBe(true);
   expect(joined(app)).toContain("Vitrine 本身不内置任何站点");
   expect(host.state.plugins).toHaveLength(0);
@@ -409,6 +409,9 @@ test("详情与灯箱：媒体展示、缩放切换、键盘导航与 Esc 关闭
   expect(app.shows("id:viewer-thumbs")).toBe(true);
   expect(app.shows("id:viewer-thumb-3")).toBe(true);
   expect(joined(app, "id:viewer-info")).toContain("城市夜景");
+  // 右侧抽屉宽度对齐原型 312px，缩略图行收进舞台底部（<=58px）
+  expect(Math.abs(app.layout("id:viewer-info")!.width - 312)).toBeLessThanOrEqual(1);
+  expect(app.layout("id:viewer-thumbs")!.height).toBeLessThanOrEqual(58);
   await app.press("id:viewer-info-toggle");
   expect(app.shows("id:viewer-info")).toBe(false);
   await app.press("id:viewer-info-toggle");
@@ -939,10 +942,10 @@ test("设置：下载目录、并发数、代理校验、主题切换、缓存�
   expect(page).toContain("宿主状态正常");
 
   // 关于：版本、更新面板与外链
-  expect(page).toContain("v0.6.0");
+  expect(page).toContain("v0.6.1");
   expect(page).toContain("NSH 0.12.0");
-  expect(page).toContain("build 12");
-  expect(joined(app, "id:settings-version")).toContain("v0.6.0 · build 12 · NSH 0.12.0");
+  expect(page).toContain("build 13");
+  expect(joined(app, "id:settings-version")).toContain("v0.6.1 · build 13 · NSH 0.12.0");
   await app.press("id:settings-repo");
   await app.wait(50);
   expect(app.openedUrls()).toContain("https://github.com/tiramission/vitrine");
@@ -974,50 +977,57 @@ test("设置：保存失败时提示错误并保留旧值", async () => {
   expect(host.state.settings.theme).toBe("system");
 });
 
-test("组件总览页可打开并返回设置", async () => {
+test("设置页遵循 Luma 单列分组：不保留界面预览调试入口，保留规范与协议链接", async () => {
   const host = makeHost();
   const app = await openApp(host);
   await app.waitFor("id:browse-page");
   await app.press("id:nav-settings");
   await app.waitFor("id:settings-page");
-  await app.press("id:settings-open-gallery");
-  await app.waitFor("id:gallery-page");
-  expect(joined(app)).toContain("组件总览");
-  await app.press("id:gallery-back");
-  await app.waitFor("id:settings-page");
+  expect(app.shows("id:settings-open-gallery")).toBe(false);
+  expect(joined(app)).not.toContain("界面预览");
+  expect(app.shows("id:settings-spec")).toBe(true);
+  expect(app.shows("id:settings-wit")).toBe(true);
+  await app.press("id:settings-wit");
+  await app.waitFor("id:wit-page");
 });
 
 // ---------------------------------------------------------------------------
 // 桌面自绘标题栏与应用内更新（v0.3.0 产品化）
 // ---------------------------------------------------------------------------
 
-test("桌面端：自绘标题栏与顶栏融合为单个 TitleBar，并随路由更新上下文", async () => {
+test("桌面端：Luma 58px 顶栏只放来源切换与搜索/下载/设置，品牌只在左侧 rail 出现", async () => {
   const host = makeHost();
   const app = await openApp(host);
   await app.waitFor("id:app-title-bar");
   await app.waitFor("id:post-p-001");
   expect(app.shows("id:top-nav")).toBe(true);
-  expect(joined(app, "id:app-title-bar")).toContain("浏览 · 示例站点");
-  expect(joined(app, "id:app-title-bar")).toContain("Vitrine");
-  // 品牌只出现一次：标题栏与导航已合并为同一行
-  expect(joined(app, "id:app-title-bar").split("Vitrine").length - 1).toBe(1);
+  expect(app.shows("id:desktop-rail")).toBe(true);
+  // 顶栏不再重复放 Vitrine 品牌或「浏览 · 示例站点」上下文
+  expect(joined(app, "id:app-title-bar")).not.toContain("Vitrine");
+  expect(joined(app, "id:top-source")).toContain("示例站点");
+  expect(app.shows("id:top-source")).toBe(true);
+  expect(app.shows("id:browse-search")).toBe(true);
+  expect(app.shows("id:top-download")).toBe(true);
+  expect(app.shows("id:top-settings")).toBe(true);
   const bar = app.layout("id:app-title-bar");
   const nav = app.layout("id:top-nav");
   expect(bar).toBeTruthy();
   expect(nav).toBeTruthy();
-  expect(bar!.height).toBeLessThanOrEqual(50);
+  expect(bar!.height).toBeLessThanOrEqual(60);
   expect(nav!.y).toBeGreaterThanOrEqual(bar!.y);
   expect(nav!.y + nav!.height).toBeLessThanOrEqual(bar!.y + bar!.height + 1);
 
   await app.press("id:post-p-001");
   await app.waitFor("id:detail-page");
   await app.wait(30);
-  expect(joined(app, "id:titlebar-context")).toContain("图集详情");
-
-  await app.press("id:detail-back");
+  expect(joined(app, "id:top-source")).toContain("示例站点");
+  // 详情页不再有独立子顶栏上下文，点击顶栏来源回到浏览并展开筛选
+  expect(app.shows("id:titlebar-context")).toBe(false);
+  await app.press("id:top-source");
   await app.waitFor("id:browse-page");
+  await app.waitFor("id:filter-sheet");
+  await app.keyboard.press("escape");
   await app.wait(30);
-  expect(joined(app, "id:titlebar-context")).toContain("浏览 · 示例站点");
 });
 
 test("应用内更新：启动静默发现新版本，下载、退出时安装与立即安装", async () => {
@@ -1190,7 +1200,7 @@ test("移动端：底部浮动 Dock 导航与筛选弹层，系统返回键依�
   expect(app.shows("id:mobile-dock")).toBe(true);
 });
 
-test("WIT 协议：桌面与移动端均可查看完整协议并复制", async () => {
+test("WIT 协议：桌面与移动端均可查看完整协议并通过顶部唯一入口复制", async () => {
   const host = makeHost();
   const app = await openApp(host);
   await app.waitFor("id:browse-page");
@@ -1201,12 +1211,13 @@ test("WIT 协议：桌面与移动端均可查看完整协议并复制", async (
   expect(joined(app, "id:wit-code-panel")).toContain("vitrine:site@1.0.0");
   expect(app.shows("id:wit-toc-types")).toBe(true);
   expect(app.shows("id:wit-copy-top")).toBe(true);
-  expect(app.shows("id:wit-copy")).toBe(true);
-  await app.press("id:wit-copy");
+  // 代码窗底部不再有突兀的电光蓝复制按钮
+  expect(app.shows("id:wit-copy")).toBe(false);
+  await app.press("id:wit-copy-top");
   await app.waitFor("text:完整 WIT 协议已复制");
   expect(app.clipboard()).toBe(WIT_SOURCE);
 
-  // 移动端：Dock 进入 WIT 页，顶部与代码窗底部都有复制入口
+  // 移动端：Dock 进入 WIT 页，顶部复制入口首屏可见且可达，不再有底部重复按钮
   const phoneHost = makeHost();
   const mobile = await openApp(phoneHost, PHONE);
   await mobile.waitFor("id:mobile-dock");
@@ -1214,24 +1225,15 @@ test("WIT 协议：桌面与移动端均可查看完整协议并复制", async (
   await mobile.waitFor("id:wit-page");
   expect(mobile.shows("id:mobile-dock")).toBe(true);
   expect(mobile.shows("id:wit-copy-top")).toBe(true);
-  expect(mobile.shows("id:wit-copy")).toBe(true);
+  expect(mobile.shows("id:wit-copy")).toBe(false);
 
-  // 首屏即同时可见：顶部「复制协议」与代码窗底部「复制完整协议」都在 Dock 上方，无需滚动
   const mobileDock = mobile.layout("id:mobile-dock");
   const topCopy = mobile.layout("id:wit-copy-top");
-  const bottomCopy = mobile.layout("id:wit-copy");
   expect(mobileDock).toBeTruthy();
   expect(topCopy).toBeTruthy();
-  expect(bottomCopy).toBeTruthy();
   expect(topCopy!.y).toBeGreaterThanOrEqual(0);
-  expect(bottomCopy!.y + bottomCopy!.height).toBeLessThanOrEqual(mobileDock!.y);
+  expect(topCopy!.y + topCopy!.height).toBeLessThanOrEqual(mobileDock!.y);
 
-  // 点底部按钮复制完整协议
-  await mobile.press("id:wit-copy");
-  await mobile.waitFor("text:完整 WIT 协议已复制");
-  expect(mobile.clipboard()).toBe(WIT_SOURCE);
-
-  // 再点顶部「复制协议」入口（顶部永远可达，不被 Toast 遮挡）
   await mobile.press("id:wit-copy-top");
   await mobile.waitFor("text:完整 WIT 协议已复制");
   expect(mobile.clipboard()).toBe(WIT_SOURCE);
@@ -1647,3 +1649,5 @@ test("移动端：侧栏长标签组默认收起，展开后可收起且保留�
   await app.press(`id:tags-toggle-${SITE_ID}`);
   await app.waitFor(`id:cat-${SITE_ID}-tag-extra-8`);
 });
+
+
