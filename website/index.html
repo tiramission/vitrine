@@ -388,14 +388,14 @@
           <p class="lede">Vitrine（橱窗）是一个<strong>不内置任何站点</strong>的自定义站点画廊。所有来源都以 <code>.wasm</code> 插件的形式由你安装：看图、看视频、下载图集。你的画廊，只摆你选择的内容。</p>
           <div class="cta-row">
             <a class="btn btn-primary" href="#download">
-              下载 v0.7.0
+              下载 v0.8.0
               <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
             </a>
             <a class="btn btn-outline" href="https://github.com/tiramission/vitrine/blob/main/docs/plugin-spec.md">阅读插件规范</a>
             <a class="btn btn-ghost" href="#gallery">先看看界面</a>
           </div>
           <div class="hero-meta">
-            <span><i class="dot"></i> v0.7.0 已发布 · 全界面重做与查看器手势</span>
+            <span><i class="dot"></i> v0.8.0 已发布 · 按安装方式自更新与桌面移动打磨</span>
             <span>Windows 10 1809+ x64</span>
             <span>Android 8.0+（arm64-v8a）</span>
             <span>MIT 开源 · 无遥测</span>
@@ -409,7 +409,7 @@
               <b>Vitrine</b>
               <span class="sep"></span>
               <span>浏览 · 示例画廊</span>
-              <span class="right">本地画廊 · v0.7.0</span>
+              <span class="right">本地画廊 · v0.8.0</span>
             </div>
             <img class="shot" src="assets/screenshots/luma/desktop-browse-light.png" alt="Vitrine 流光 Luma 桌面浏览页截图：68px 图标导轨、58px 顶栏（来源切换 / 搜索 / 下载 / 设置）、大标题与全出血瀑布流作品网格" width="1920" height="1260">
           </div>
@@ -472,7 +472,7 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
             </div>
             <h3>像样的画廊体验</h3>
-            <p>v0.7.0 按流光 Luma 原型与插件协议彻底重做全部界面：桌面为 68px 图标导轨 + 58px 单行顶栏，移动端为 64px 四栏底部 Dock；浏览页全出血瀑布流保留，来源 / 下载统一 680px 居中无卡片单列与分隔线行式布局——图集点击直接打开近黑暗房查看器（桌面 328px 信息抽屉默认收起 + 舞台缩略图，移动端 64px 极简信息条），作品详情对话框承载摘要、默认折叠 4 行正文、附加下载项、解压密码与相关链接；设置页重写为 680px 单列六组（外观 / 下载与存储 / 网络 / 数据与诊断 / 关于 / 开源与协议），全部直接可见、不再有「高级设置」弹窗与只读伪设置；图片与视频共用邻页滑动轨道，视频画面横滑切媒体并支持控制条全屏。保留适应窗口、1:1、原生连续双指缩放、双击与切图尺寸缓存；Android HTTP(S) 视频默认远端直连（原生 MediaPlayer 处理重定向 / HLS），失败回退本地缓存；密码帖错误保留输入并给出明确提示。</p>
+            <p>v0.7.0 按流光 Luma 原型与插件协议彻底重做全部界面：桌面为 68px 图标导轨 + 58px 单行顶栏，移动端为 64px 四栏底部 Dock；浏览页全出血瀑布流保留，来源 / 下载统一 680px 居中无卡片单列与分隔线行式布局——图集点击直接打开近黑暗房查看器（桌面 328px 信息抽屉默认收起 + 舞台缩略图，移动端 64px 极简信息条），作品详情对话框承载摘要、默认折叠 4 行正文、附加下载项、解压密码与相关链接；设置页重写为 680px 单列六组（外观 / 下载与存储 / 网络 / 数据与诊断 / 关于 / 开源与协议），全部直接可见、不再有「高级设置」弹窗与只读伪设置；图片与视频共用邻页滑动轨道，视频画面横滑切媒体并支持控制条全屏。v0.8.0 进一步全局自绘窗口控制（顶栏 / 窄窗 / 查看器，移除原生 caption 重叠），修复桌面视频 HLS / DASH 与本地缓存失败自动回退，移动端设置页避让系统状态栏并收敛控件尺寸，自绘确认框替换原生卸载确认弹窗并重做 Toast 通知。保留适应窗口、1:1、原生连续双指缩放、双击与切图尺寸缓存；Android HTTP(S) 视频默认远端直连（原生 MediaPlayer 处理重定向 / HLS），失败回退本地缓存；密码帖错误保留输入并给出明确提示。</p>
           </article>
 
           <article class="cell half reveal">
@@ -497,7 +497,7 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg>
             </div>
             <h3>手机上同样完整</h3>
-            <p>同一套 TSX 代码适配 Android 紧凑布局：22px 文字品牌头 + 搜索框 + 全出血瀑布流 + 底部 64px 四栏 Dock（浏览 / 来源 / 下载 / 设置），筛选为 16px 顶部圆角底部弹层；安全区避让、触控目标 44–52dp；来源 / 下载 / 设置单列，图集点击直达查看器；查看器底部 64px 极简信息条只留标题、来源 / 页码与下载 / 外链图标，作品详情对话框承载摘要、折叠正文、附加下载与相关链接；图片与视频均可左右滑动切换相邻媒体（邻页预览 + 缓动），图片缩放条悬浮在舞台内，支持连续双指捏合缩放、双击放大、放大后拖动；视频控制条支持全屏，全屏隐藏查看器顶栏 / 缩略图 / 信息条，系统返回键先退出全屏再关闭查看器、解锁框、筛选弹层，最后退回其他页面或浏览页；设置页六组直接可见（不再收纳进高级设置）。v0.5.0 起修复 Android 视频播放链路并增加浏览器打开兜底；当前截图来自真实后端的 390×844 紧凑布局 Windows 宿主渲染，Android 真机触控布局与全屏系统栏待验证。</p>
+            <p>同一套 TSX 代码适配 Android 紧凑布局：22px 文字品牌头 + 搜索框 + 全出血瀑布流 + 底部 64px 四栏 Dock（浏览 / 来源 / 下载 / 设置），筛选为 16px 顶部圆角底部弹层；安全区避让、触控目标 44–52dp；来源 / 下载 / 设置单列，图集点击直达查看器；查看器底部 64px 极简信息条只留标题、来源 / 页码与下载 / 外链图标，作品详情对话框承载摘要、折叠正文、附加下载与相关链接；图片与视频均可左右滑动切换相邻媒体（邻页预览 + 缓动），图片缩放条悬浮在舞台内，支持连续双指捏合缩放、双击放大、放大后拖动；视频控制条支持全屏，全屏隐藏查看器顶栏 / 缩略图 / 信息条，系统返回键先退出全屏再关闭查看器、解锁框、筛选弹层，最后退回其他页面或浏览页；设置页六组直接可见（不再收纳进高级设置）；v0.8.0 设置页叠加安全区避让系统状态栏，行式布局与输入 / 分段 / 下拉控件尺寸收敛，自绘确认框替换原生卸载确认。v0.5.0 起修复 Android 视频播放链路并增加浏览器打开兜底；当前截图来自真实后端的 390×844 紧凑布局 Windows 宿主渲染，Android 真机触控布局与全屏系统栏待验证。</p>
           </article>
 
           <article class="cell half reveal">
@@ -518,7 +518,7 @@
           <div class="section-head reveal">
             <span class="eyebrow">界面巡礼</span>
             <h2>界面退到边缘，作品为主角。</h2>
-            <p>v0.7.0 按流光 Luma 原型与插件协议重做全部界面：桌面为 68px 图标导轨 + 58px 顶栏，移动端为 64px 四栏 Dock；浏览页全出血瀑布流，来源 / 下载 / 设置为 680px 无卡片单列；桌面右侧 328px 信息抽屉默认收起，与移动端作品详情对话框共用信息层级（暗色细描边快捷操作、默认折叠 4 行正文、单行规格、附加下载与相关链接）；移动端底部只保留 64px 极简信息条；设置页六组全部直接可见，无高级设置弹窗；WIT 页面与入口已移除；查看器图片与视频支持邻页滑动，视频支持全屏。以下截图均由 v0.7.0 真实应用后端与示例插件渲染，点击任意截图可放大查看。</p>
+            <p>v0.7.0 按流光 Luma 原型与插件协议重做全部界面：桌面为 68px 图标导轨 + 58px 顶栏，移动端为 64px 四栏 Dock；浏览页全出血瀑布流，来源 / 下载 / 设置为 680px 无卡片单列；桌面右侧 328px 信息抽屉默认收起，与移动端作品详情对话框共用信息层级（暗色细描边快捷操作、默认折叠 4 行正文、单行规格、附加下载与相关链接）；移动端底部只保留 64px 极简信息条；设置页六组全部直接可见，无高级设置弹窗；WIT 页面与入口已移除；查看器图片与视频支持邻页滑动，视频支持全屏。v0.8.0 更新了桌面自绘窗口控制、移动设置与自绘确认框 / Toast 截图，其余沿用 v0.7.0 真实应用后端与示例插件渲染，点击任意截图可放大查看。</p>
           </div>
           <div class="filters" role="group" aria-label="按主题筛选截图">
             <button type="button" data-filter="all" aria-pressed="true">全部</button>
@@ -528,11 +528,11 @@
         </div>
 
         <div class="shots" id="shots">
-          <figure class="shot-card" data-theme="light" data-title="浏览 · 全出血瀑布流" data-note="浅色 · 桌面 1280×840 · v0.7.0" data-src="assets/screenshots/luma/desktop-browse-light.png" tabindex="0" role="button" aria-label="放大查看：浏览 · 全出血瀑布流">
+          <figure class="shot-card" data-theme="light" data-title="浏览 · 全出血瀑布流" data-note="浅色 · 桌面 1280×840 · v0.8.0" data-src="assets/screenshots/luma/desktop-browse-light.png" tabindex="0" role="button" aria-label="放大查看：浏览 · 全出血瀑布流">
             <div class="img-wrap"><img src="assets/screenshots/luma/desktop-browse-light.png" alt="Luma 桌面浏览页浅色：68px 图标导轨、58px 顶栏、大标题、纯文字分类 tabs 与全出血瀑布流" loading="lazy"></div>
             <figcaption><strong>浏览 · 全出血瀑布流</strong><span>浅色</span></figcaption>
           </figure>
-          <figure class="shot-card" data-theme="dark" data-title="浏览 · 深色" data-note="深色 · 桌面 1280×840 · v0.7.0" data-src="assets/screenshots/luma/desktop-browse-dark.png" tabindex="0" role="button" aria-label="放大查看：浏览 · 深色">
+          <figure class="shot-card" data-theme="dark" data-title="浏览 · 深色" data-note="深色 · 桌面 1280×840 · v0.8.0" data-src="assets/screenshots/luma/desktop-browse-dark.png" tabindex="0" role="button" aria-label="放大查看：浏览 · 深色">
             <div class="img-wrap"><img src="assets/screenshots/luma/desktop-browse-dark.png" alt="Luma 桌面浏览页深色：石墨画布、冷白文字与克制电光蓝强调" loading="lazy"></div>
             <figcaption><strong>浏览 · 深色</strong><span>深色</span></figcaption>
           </figure>
@@ -552,11 +552,11 @@
             <div class="img-wrap"><img src="assets/screenshots/luma/desktop-plugin-details-light.png" alt="Luma 来源详情对话框：权限声明、安装信息、日志与卸载入口" loading="lazy"></div>
             <figcaption><strong>来源详情</strong><span>浅色</span></figcaption>
           </figure>
-          <figure class="shot-card" data-theme="light" data-title="查看器 · 媒体优先暗房" data-note="暗房 · 桌面 1280×840 · v0.7.0" data-src="assets/screenshots/luma/desktop-viewer-light.png" tabindex="0" role="button" aria-label="放大查看：查看器">
+          <figure class="shot-card" data-theme="light" data-title="查看器 · 媒体优先暗房" data-note="暗房 · 桌面 1280×840 · v0.8.0" data-src="assets/screenshots/luma/desktop-viewer-light.png" tabindex="0" role="button" aria-label="放大查看：查看器">
             <div class="img-wrap"><img src="assets/screenshots/luma/desktop-viewer-light.png" alt="Luma 图片查看器：近黑暗房、默认收起信息抽屉、舞台底部缩略图与克制缩放控件" loading="lazy"></div>
             <figcaption><strong>查看器 · 媒体优先</strong><span>暗房</span></figcaption>
           </figure>
-          <figure class="shot-card" data-theme="dark" data-title="查看器 · 深色界面" data-note="深色 · 桌面 1280×840 · v0.7.0" data-src="assets/screenshots/luma/desktop-viewer-dark.png" tabindex="0" role="button" aria-label="放大查看：查看器深色">
+          <figure class="shot-card" data-theme="dark" data-title="查看器 · 深色界面" data-note="深色 · 桌面 1280×840 · v0.8.0" data-src="assets/screenshots/luma/desktop-viewer-dark.png" tabindex="0" role="button" aria-label="放大查看：查看器深色">
             <div class="img-wrap"><img src="assets/screenshots/luma/desktop-viewer-dark.png" alt="Luma 查看器在深色主题下：暗房与缩略图行" loading="lazy"></div>
             <figcaption><strong>查看器 · 深色</strong><span>深色</span></figcaption>
           </figure>
@@ -640,16 +640,32 @@
             <div class="img-wrap"><img src="assets/screenshots/luma/mobile-downloads-light.png" alt="Luma 紧凑下载中心：筛选与安静的空态" loading="lazy"></div>
             <figcaption><strong>紧凑下载 · 空态</strong><span>浅色</span></figcaption>
           </figure>
-          <figure class="shot-card portrait" data-theme="light" data-title="紧凑设置 · 顶部（外观 / 下载与存储）" data-note="390×844 · 紧凑布局（浅色）· v0.7.0" data-src="assets/screenshots/luma/mobile-settings-top-light.png" tabindex="0" role="button" aria-label="放大查看：紧凑设置顶部">
+          <figure class="shot-card portrait" data-theme="light" data-title="紧凑设置 · 顶部（外观 / 下载与存储）" data-note="390×844 · 紧凑布局（浅色）· v0.8.0" data-src="assets/screenshots/luma/mobile-settings-top-light.png" tabindex="0" role="button" aria-label="放大查看：紧凑设置顶部">
             <div class="img-wrap"><img src="assets/screenshots/luma/mobile-settings-top-light.png" alt="Luma 紧凑设置页顶部：六组直接可见，无高级设置入口" loading="lazy"></div>
             <figcaption><strong>紧凑设置 · 顶部</strong><span>浅色</span></figcaption>
           </figure>
-          <figure class="shot-card portrait" data-theme="light" data-title="紧凑设置 · 中下部（网络 / 数据 / 关于 / 开源）" data-note="390×844 · 紧凑布局（浅色）· v0.7.0" data-src="assets/screenshots/luma/mobile-settings-mid-light.png" tabindex="0" role="button" aria-label="放大查看：紧凑设置中下部">
+          <figure class="shot-card portrait" data-theme="light" data-title="紧凑设置 · 中下部（网络 / 数据 / 关于 / 开源）" data-note="390×844 · 紧凑布局（浅色）· v0.8.0" data-src="assets/screenshots/luma/mobile-settings-mid-light.png" tabindex="0" role="button" aria-label="放大查看：紧凑设置中下部">
             <div class="img-wrap"><img src="assets/screenshots/luma/mobile-settings-mid-light.png" alt="Luma 紧凑设置页中下部：代理、诊断、版本与开源协议链接" loading="lazy"></div>
             <figcaption><strong>紧凑设置 · 中下部</strong><span>浅色</span></figcaption>
           </figure>
+          <figure class="shot-card portrait" data-theme="dark" data-title="紧凑设置 · 顶部（深色）" data-note="390×844 · 紧凑布局（深色）· v0.8.0" data-src="assets/screenshots/luma/mobile-settings-top-dark.png" tabindex="0" role="button" aria-label="放大查看：紧凑设置顶部深色">
+            <div class="img-wrap"><img src="assets/screenshots/luma/mobile-settings-top-dark.png" alt="Luma 紧凑设置页顶部深色：避让状态栏与紧凑控件" loading="lazy"></div>
+            <figcaption><strong>紧凑设置 · 顶部深色</strong><span>深色</span></figcaption>
+          </figure>
+          <figure class="shot-card" data-theme="light" data-title="自绘卸载确认框" data-note="浅色 · 桌面 · v0.8.0" data-src="assets/screenshots/luma/issue47-confirm-light.png" tabindex="0" role="button" aria-label="放大查看：自绘卸载确认框">
+            <div class="img-wrap"><img src="assets/screenshots/luma/issue47-confirm-light.png" alt="自绘卸载插件确认框：遮罩、图标徽标与取消 / 卸载按钮" loading="lazy"></div>
+            <figcaption><strong>自绘卸载确认框</strong><span>浅色</span></figcaption>
+          </figure>
+          <figure class="shot-card" data-theme="dark" data-title="自绘卸载确认框 · 深色" data-note="深色 · 桌面 · v0.8.0" data-src="assets/screenshots/luma/issue47-confirm-dark.png" tabindex="0" role="button" aria-label="放大查看：自绘卸载确认框深色">
+            <div class="img-wrap"><img src="assets/screenshots/luma/issue47-confirm-dark.png" alt="自绘卸载插件确认框深色" loading="lazy"></div>
+            <figcaption><strong>自绘卸载确认框 · 深色</strong><span>深色</span></figcaption>
+          </figure>
+          <figure class="shot-card" data-theme="light" data-title="Toast 通知" data-note="浅色 · 桌面 · v0.8.0" data-src="assets/screenshots/luma/issue47-toast-light.png" tabindex="0" role="button" aria-label="放大查看：Toast 通知">
+            <div class="img-wrap"><img src="assets/screenshots/luma/issue47-toast-light.png" alt="重做后的 Toast 通知：语义图标徽标、正文与关闭按钮" loading="lazy"></div>
+            <figcaption><strong>Toast 通知</strong><span>浅色</span></figcaption>
+          </figure>
         </div>
-        <p class="gallery-note">以上截图均由真实 Windows 宿主 + 真实应用后端与示例插件 fixture-site 渲染：桌面 1280×840（物理 1920×1260，浅 / 深色）、窄窗 700×820（物理 1050×1230）与紧凑布局 390×844 浅色（物理 585×1266，Windows 宿主渲染，含仅桌面宿主出现的自绘标题栏）。v0.7.0（Issue #39）完成全部界面重做：移除 WIT 页面与导航入口，设置页六组全部直接可见，查看器改为默认收起的 328px 信息抽屉与 64px 移动极简信息条，新增图片 / 视频邻页滑动与视频全屏；v0.6.x 完成流光 Luma、设置页精简与图集直达查看器。Android 真机尚未验证。</p>
+        <p class="gallery-note">以上截图均由真实 Windows 宿主 + 真实应用后端与示例插件 fixture-site 渲染：桌面 1280×840（物理 1920×1260，浅 / 深色）、窄窗 700×820（物理 1050×1230）与紧凑布局 390×844 浅色（物理 585×1266，Windows 宿主渲染，含仅桌面宿主出现的自绘标题栏）。v0.7.0（Issue #39）完成全部界面重做：移除 WIT 页面与导航入口，设置页六组全部直接可见，查看器改为默认收起的 328px 信息抽屉与 64px 移动极简信息条，新增图片 / 视频邻页滑动与视频全屏；v0.8.0 更新桌面自绘窗口控制、移动设置与自绘确认框 / Toast 截图（其余沿用 v0.7.0 真实后端截图），并补齐按安装方式自更新与视频回退。Android 真机尚未验证。</p>
       </div>
     </section>
 
@@ -657,7 +673,7 @@
     <section class="section" id="download">
       <div class="wrap">
         <div class="section-head reveal">
-          <span class="eyebrow">下载 Vitrine v0.7.0</span>
+          <span class="eyebrow">下载 Vitrine v0.8.0</span>
           <h2>选一个平台，开始布置你的橱窗。</h2>
           <p>所有安装包都发布在 GitHub Releases。Windows 与 Android 共用同一份代码与同一套插件。</p>
         </div>
@@ -695,7 +711,7 @@
                 <h3>Android <small>arm64-v8a · Android 8.0+（API 26）</small></h3>
               </div>
             </div>
-            <p>手机上的完整画廊：同一套 TSX 紧凑布局、全出血瀑布流、底部 4 栏 Dock、底部圆角筛选弹层、安全区避让、图片 / 视频邻页滑动灯箱与 64px 极简信息条、视频全屏、下载中心任务管理与系统文件选择器安装插件。v0.7.0 移除 WIT 页并重写设置页与作品详情；HTTP(S) 视频默认远端直连（原生 MediaPlayer 处理重定向 / HLS），失败自动回退 <code>content://</code> 缓存再退回 <code>file://</code>，错误层提供重试与浏览器打开；宿主侧拒绝把 HLS / DASH 当普通文件缓存并按文件头识别真实类型，尚待 Android 真机验证。</p>
+            <p>手机上的完整画廊：同一套 TSX 紧凑布局、全出血瀑布流、底部 4 栏 Dock、底部圆角筛选弹层、安全区避让、图片 / 视频邻页滑动灯箱与 64px 极简信息条、视频全屏、下载中心任务管理与系统文件选择器安装插件。v0.8.0 补齐按安装方式自更新、窗口控制与移动设置优化；HTTP(S) 视频默认远端直连（原生 MediaPlayer 处理重定向 / HLS），失败自动回退 <code>content://</code> 缓存再退回 <code>file://</code>，错误层提供重试与浏览器打开；宿主侧拒绝把 HLS / DASH 当普通文件缓存并按文件头识别真实类型，尚待 Android 真机验证。</p>
             <div class="dl-actions">
               <a class="btn btn-primary" href="https://github.com/tiramission/vitrine/releases/latest" data-asset-suffix="-android-aarch64.apk">
                 下载 APK <span style="font-weight:500;opacity:.75">arm64-v8a</span>
