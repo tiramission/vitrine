@@ -8,6 +8,7 @@
 
 - **桌面窗口控制按钮全局自绘（Issue #43）**：`nsh.json` 开启 `window.titleBar.controls = "app"`，新增 `src/components/WindowControls.tsx`（Lucide `minus` / `square` / `x` + `desktop={{ windowControl }}`，含 hover、关闭悬停红色反馈与 `accessibilityLabel`），挂载到桌面宽窗 / 窄窗 `TopNav` 与查看器顶栏（`viewer-window-*`，暗房 `tone="media"`，紧凑 30×30）；移除查看器 `headerPadRight = 100` 原生 caption 避让 hack，查看器顶栏增加 `windowDrag` 可拖动 / 双击最大化。修复暗色查看器右上自绘图标与系统最小化 / 最大化 / 关闭重叠、窄窗缺少窗口按钮的问题。`App.test.tsx` 新增桌面顶栏、查看器、窄窗控件断言与 Android 不渲染断言。
 - **桌面视频播放与回退策略（Issue #45）**：`src/media-path.ts` 新增 `initialPlaybackMode` / `nextPlaybackFallback` 纯函数，播放器记录 `attemptedModes` 防止循环。HLS / DASH（`.m3u8` / `.mpd`）在所有平台都直接远端播放，不再把流媒体清单交给宿主缓存而必现「不支持该操作」错误；桌面普通 HTTP(S) 视频优先本地缓存，缓存失败或本地文件播放失败时自动回退远端直连一次；Android 普通 HTTP(S) 保持 `remote → content → file`，本地路径保持 `content → file`；流媒体远端失败直接进入错误层并提供重试 / 浏览器打开。`VideoPlayer` 新增缓存错误自动回退 effect，更新 HLS / DASH 错误说明。`App.test.tsx` 新增播放源策略纯函数断言与流媒体不缓存、桌面缓存失败自动回退远端的界面测试。
+- **自绘确认框替换原生 AlertDialog 与 Toast 通知重做（Issue #47）**：`src/ui/Dialog.tsx` 移除系统原生 `AlertDialog`，新增全局 `ConfirmHost` 与 `confirmAction` 自绘 `alertdialog`（`bg-scrim/45` 遮罩、语义图标徽标 + 说明正文、取消 outline / 危险操作 danger 主按钮、Esc 与遮罩取消、请求队列、Promise<boolean> 语义不变），并在 `App.tsx` 挂载；来源页卸载插件、下载中心删除文件 / 清理已结束记录 / 移除暂停任务全部改为自绘确认框。`src/ui/Toast.tsx` 重做通知卡：28px 语义色图标徽标、13px 正文与独立操作行、关闭按钮、桌面 380px 宽卡片、紧凑端让位 Dock（`bottom 76 + safeBottom`）、进入 / 离场 `fast` 过渡、错误通知 `role="alert"`。`App.test.tsx` 移除对原生 `app.onDialog` 的依赖，新增自绘卸载确认（Esc / 取消按钮）、下载删除 / 清理 / 移除确认与 Toast 手动关闭断言。
 
 ## [v0.7.0] - 2027-01-02
 

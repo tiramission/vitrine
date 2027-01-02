@@ -47,8 +47,8 @@
 - **Input / SearchInput / Field**：10px 圆角、无阴影；`SearchInput` 支持 `filled`（浅灰填充、无描边，用于顶栏 252×34 搜索）；聚焦为 `ring` 电光蓝环；Field 提供标签、说明与错误文案。
 - **Segmented / Select / Switch / Slider**：分段选择小圆角分段，选中态清晰；Select 弹层 10px 圆角；Switch 轨道 `bg-primary` / `bg-secondary`，滑块开启用 `bg-primary-foreground`、关闭用 `bg-foreground`，保证浅色与深色主题下开启 / 关闭两态都清晰可辨；`Progress` 支持 `thin`（3px 细进度条）；Slider 支持 `media` 模式。
 - **Feedback**：`ProgressBar`（确定 / 不确定脉冲，支持 `brass | success | undefined`）、`Spinner`、`Skeleton`（glow 脉冲）、`Badge`（4px 扁平标签、弱底色）、`Surface`（14px 卡片、无阴影；二级页不再使用卡片外壳）、`EmptyState` / `ErrorState`（支持 `plain` 无白底无圆角空态）、`Banner`。
-- **Dialog**：包装 sh/base Dialog`，16px 圆角、`bg-popover`、紧凑自适配、内部可滚动；`confirmAction` 走系统 `AlertDialog`。
-- **Toast**：底部紧凑圆角卡片，`bg-popover`，支持动作按钮；紧凑布局让位 Dock（`bottom 68 + safe`）。
+- **Dialog / ConfirmHost**：包装 `nsh/base Dialog`，16px 圆角、`bg-popover`、紧凑自适配、内部可滚动；`confirmAction(options)` 走应用内自绘 `alertdialog`（`ConfirmHost` 挂在根节点，`bg-scrim/45` 遮罩、语义图标徽标 + 说明正文、`destructive` 用危险按钮、`cancel` outline；支持 Esc / 遮罩取消、请求队列与 Promise<boolean> 返回值），不再调用系统原生 `AlertDialog`。系统文件 / 文件夹选择器（`FileDialog` / `Picker`）仍由平台提供，无法自绘。
+- **Toast**：底部紧凑圆角卡片，`bg-popover` + `border` + `shadow-lg`；左侧 28px 语义色图标徽标（info = 电光蓝高亮 / success = 绿色 / danger = 红色），中间 13px 正文与可选操作按钮，右侧关闭 `IconButton`；桌面固定 380px 宽堆叠在右下角，紧凑布局左右 12px 留边并让位 Dock（`bottom 76 + safe`）；进入 / 离场用 `fast`（180ms）透明度 + 上移过渡，错误 toast `role="alert"`，持续 6.5s，其余 `role="status"` 4.2s / 带操作 7s，最多堆叠 4 条。
 
 ## 5. 导航与信息架构
 
@@ -123,7 +123,7 @@
 | 屏幕 | 状态变化 | 动效实现 | 减少动态效果 |
 |---|---|---|---|
 | 全局壳层 / 导轨 / 顶栏 / Dock | 导航项悬停 / 选中、按钮按压 | 颜色 `instant`；选中项电光蓝高亮；按压 `scale 0.97` / IconButton `0.94` | 无过渡 |
-| 全局壳层 | Toast 出现 / 消失、Dialog 开关 | Toast 颜色与透明度 `fast`；Dialog 原生 `fade` | 由原生层即时显示 |
+| 全局壳层 | Toast 出现 / 消失、Dialog / Confirm 开关 | Toast 透明度 + `translate-y-2` `fast`；Dialog 原生 `fade`；Confirm 同 Dialog | `reduceMotion()` 时 Toast 退化为 `transition-none` |
 | 浏览页 | 作品卡错峰出现、悬停、筛选 / 来源弹层 | 卡片 35ms 错峰淡入；悬停仅轻微透明度 / 图片缩放；弹层即时挂载 / 卸载 | 错峰淡入取消，即时显示 |
 | 浏览页 | 搜索防抖、加载更多、Skeleton | 搜索 320ms 防抖；Skeleton 与不确定进度 glow 脉冲；确定进度宽度 `base` | 脉冲由原生层控制 |
 | 来源 / 设置 / 下载 | 列表、开关、筛选、进度 | 颜色 `instant`；Switch 轨道与滑块颜色过渡；进度宽度 `base` | 无过渡 |
@@ -156,6 +156,7 @@
 
 ## 10. 验证记录与未决
 
+- **Issue #47 自绘确认框与 Toast 重做**：`Dialog.tsx` 移除 `AlertDialog`，新增全局 `ConfirmHost` + `confirmAction` 自绘 `alertdialog`（深色 / 浅色 scrim 遮罩、危险 / 普通图标徽标、队列与 Esc / 遮罩取消），来源页卸载插件与下载中心删除文件 / 清除记录 / 移除任务全部改为自绘确认框；`Toast.tsx` 重做语义图标徽标、13px 正文、独立操作行、关闭按钮、380px 桌面宽卡与紧凑端 Dock 上方留白、进入 / 离场过渡与错误 `role="alert"`；`App.tsx` 挂载 `ConfirmHost`。`App.test.tsx` 新增自绘卸载确认（Esc / 取消按钮）、删除 / 清理 / 移除确认与 Toast 手动关闭断言，已移除对原生 `app.onDialog` 的依赖。
 - **Issue #39 / v0.7.0 全界面重做（已确认并发布）**：`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`nsh check`、`nsh build` 通过；全量 `nsh test` **76/76** 通过（39 Rust 单测 + 3 Rust e2e + 34 TSX，含 WIT 页面移除、设置单页与代理草稿 / 校验、查看器作品详情、邻图滑动动画与移动端视频全屏 / 视频横滑切换等断言）；两份 WIT 契约副本哈希一致（`75B59E6A…`）。`screenshots/luma/` 与 `website/assets/screenshots/luma/` 同步 30 张已确认的真实宿主截图（桌面 1280×840 浅 / 深色 17 张、紧凑 390×844 11 张、窄窗 700×820 2 张；**Windows 宿主渲染，非 Android 真机 / 模拟器**），覆盖浏览、筛选、查看器默认 / 信息抽屉 / 作品详情、紧凑查看器视频 / 视频全屏、来源、来源详情、下载、设置顶部 / 底部与窄窗；WIT 页面与旧版高级设置 / 旧设置 / 旧查看器截图已从正式目录移除。已修复问题：设置保存路径与说明重叠、toast 污染来源截图、查看器图标被原生最大化按钮压住、深色 Switch 开启态白钮叠白轨不可见（`Switch.tsx` 改为开启 `bg-primary-foreground` / 关闭 `bg-foreground`）、暗色抽屉 `Button variant="outline"` 变亮白块（改为 `MediaButton` 细描边）、移动查看器顶部重复 ellipsis（移除，仅留 info 打开作品详情）；WIT 页二次重做后按用户要求整体移除；查看器滑动改为邻页轨道 + 原生动画值并在视频画面上支持横滑切媒体，视频控制条新增全屏（退出全屏支持 Esc / Android 返回键）。
 - **历史 v0.6.2 验收**：`nsh check` 通过；`nsh build` 通过；`node scripts/sync-wit.mjs --check` 通过（340 行）；`nsh test` 全量通过（**75 项**：39 项 Rust 单测 + 3 项 Rust e2e + 33 条 TSX 测试）；当版 `screenshots/luma/` 与官网 20 张截图已由 v0.7.0 的 30 张真实截图取代。
 - **未决 / 限制**：本机无 Android 设备或模拟器，Android 紧凑布局、视频全屏系统栏与视频播放链路仅通过 Windows 宿主紧凑渲染、纯函数单测与宿主实现检查验证；移动截图为 Windows 宿主 390×844 窗口，顶部仍可见宿主原生 caption 按钮（已与查看器图标错开，真机 Android 无此按钮）；「Android HTTP(S) 远端直连优先」真实机型兼容性待安装 APK 后复验。Issue #38 自更新 WIP 保留在 `feat/38-per-mode-self-update` 与 `git stash`（`wip: issue 38 self-update`），不随本版发布。
