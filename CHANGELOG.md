@@ -7,6 +7,7 @@
 ### 修复
 
 - **桌面窗口控制按钮全局自绘（Issue #43）**：`nsh.json` 开启 `window.titleBar.controls = "app"`，新增 `src/components/WindowControls.tsx`（Lucide `minus` / `square` / `x` + `desktop={{ windowControl }}`，含 hover、关闭悬停红色反馈与 `accessibilityLabel`），挂载到桌面宽窗 / 窄窗 `TopNav` 与查看器顶栏（`viewer-window-*`，暗房 `tone="media"`，紧凑 30×30）；移除查看器 `headerPadRight = 100` 原生 caption 避让 hack，查看器顶栏增加 `windowDrag` 可拖动 / 双击最大化。修复暗色查看器右上自绘图标与系统最小化 / 最大化 / 关闭重叠、窄窗缺少窗口按钮的问题。`App.test.tsx` 新增桌面顶栏、查看器、窄窗控件断言与 Android 不渲染断言。
+- **桌面视频播放与回退策略（Issue #45）**：`src/media-path.ts` 新增 `initialPlaybackMode` / `nextPlaybackFallback` 纯函数，播放器记录 `attemptedModes` 防止循环。HLS / DASH（`.m3u8` / `.mpd`）在所有平台都直接远端播放，不再把流媒体清单交给宿主缓存而必现「不支持该操作」错误；桌面普通 HTTP(S) 视频优先本地缓存，缓存失败或本地文件播放失败时自动回退远端直连一次；Android 普通 HTTP(S) 保持 `remote → content → file`，本地路径保持 `content → file`；流媒体远端失败直接进入错误层并提供重试 / 浏览器打开。`VideoPlayer` 新增缓存错误自动回退 effect，更新 HLS / DASH 错误说明。`App.test.tsx` 新增播放源策略纯函数断言与流媒体不缓存、桌面缓存失败自动回退远端的界面测试。
 
 ## [v0.7.0] - 2027-01-02
 

@@ -12,7 +12,15 @@ import {
   SITE_ID,
   type MockHost,
 } from "./tests/mock-host";
-import { isRemoteHttpUrl, isStreamingVideoUrl, mediaFileUri, prefersRemotePlayback, videoErrorText } from "./src/media-path";
+import {
+  initialPlaybackMode,
+  isRemoteHttpUrl,
+  isStreamingVideoUrl,
+  mediaFileUri,
+  nextPlaybackFallback,
+  prefersRemotePlayback,
+  videoErrorText,
+} from "./src/media-path";
 
 async function openApp(host: MockHost, options?: Partial<OpenOptions>): Promise<App> {
   return await open("./App.tsx", {
@@ -579,6 +587,33 @@ test("视频图集：直接进入查看器播放，无媒体帖给出轻量提�
   await app.wait(50);
   expect(app.shows("id:post-open-dialog")).toBe(false);
   expect(app.shows("id:browse-page")).toBe(true);
+});
+
+test("桌面视频：HLS / DASH 直连不请求缓存，普通远端视频缓存失败自动回退远端", async () => {
+  // 1) 流媒体地址在所有平台都直接远端播放，不进入本地缓存。
+  const streamHost = makeHost();
+  streamHost.state.videoUrlOverride = "https://cdn.example.com/a/master.m3u8?token=1";
+  const streamApp = await openApp(streamHost);
+  await streamApp.waitFor("id:post-p-004");
+  await streamApp.press("id:post-p-004");
+  await streamApp.waitFor("id:viewer-video");
+  await streamApp.wait(80);
+  expect(streamHost.state.cacheMediaCalls.some((c) => c.includes("master.m3u8"))).toBe(false);
+  expect(streamApp.shows("id:viewer-video-preparing")).toBe(false);
+  expect(streamApp.shows("id:viewer-video-cache-error")).toBe(false);
+
+  // 2) 桌面普通 HTTP(S) 视频缓存失败时自动切到远端直连，不再停在缓存错误层。
+  const fallbackHost = makeHost();
+  fallbackHost.state.videoUrlOverride = "https://cdn.example.com/a/clip.mp4";
+  fallbackHost.state.failCacheMedia = "clip.mp4";
+  const fallbackApp = await openApp(fallbackHost);
+  await fallbackApp.waitFor("id:post-p-004");
+  await fallbackApp.press("id:post-p-004");
+  await fallbackApp.waitFor("id:viewer-video");
+  await fallbackApp.wait(120);
+  expect(fallbackHost.state.cacheMediaCalls.some((c) => c.includes("clip.mp4"))).toBe(true);
+  expect(fallbackApp.shows("id:viewer-video-preparing")).toBe(false);
+  expect(fallbackApp.shows("id:viewer-video-cache-error")).toBe(false);
 });
 
 test("图集加载失败：轻量对话框给出原因并可重试或返回列表", async () => {
@@ -1606,11 +1641,32 @@ test("Android 媒体地址与播放入口：优先 FilesProvider content://，�
   // 桌面端保持宿主传入的路径不变（Windows 盘符不能被改写）
   expect(mediaFileUri("C:\\Users\\mock\\clip.mp4", "windows")).toBe("C:\\Users\\mock\\clip.mp4");
   expect(mediaFileUri("/Users/mock/clip.mp4", "macos")).toBe("/Users/mock/clip.mp4");
-  // 移动端播放策略：Android 上 HTTP(S)（含 HLS m3u8）优先远端直连，失败再回退本地缓存；桌面保持本地缓存。
+  // 移动端播放策略：Android 上 HTTP(S) 优先远端直连，失败再回退本地缓存；
+  // 桌面普通视频保持本地缓存优先，但 HLS / DASH 在所有平台都直接远端播放。
   expect(prefersRemotePlayback("android", "https://cdn.example.com/a/master.m3u8?token=1")).toBe(true);
   expect(prefersRemotePlayback("android", "https://cdn.example.com/a/clip.mp4")).toBe(true);
   expect(prefersRemotePlayback("windows", "https://cdn.example.com/a/clip.mp4")).toBe(false);
+  expect(prefersRemotePlayback("windows", "https://cdn.example.com/a/master.m3u8?token=1")).toBe(true);
+  expect(prefersRemotePlayback("windows", "https://cdn.example.com/a/manifest.MPD#h")).toBe(true);
   expect(prefersRemotePlayback("android", "/cache/clip.mp4")).toBe(false);
+  expect(initialPlaybackMode("windows", "https://cdn.example.com/a/clip.mp4")).toBe("content");
+  expect(initialPlaybackMode("windows", "https://cdn.example.com/a/master.m3u8")).toBe("remote");
+  expect(initialPlaybackMode("android", "https://cdn.example.com/a/clip.mp4")).toBe("remote");
+  expect(initialPlaybackMode("android", "/media/clip.mp4")).toBe("content");
+  // 桌面普通视频：缓存失败 / 本地播放失败都可回退远端一次，远端再失败就停止（不循环）。
+  expect(nextPlaybackFallback("windows", "https://cdn.example.com/a/clip.mp4", "content", ["content"], false)).toBe("remote");
+  expect(nextPlaybackFallback("windows", "https://cdn.example.com/a/clip.mp4", "content", ["content"], true)).toBe("remote");
+  expect(nextPlaybackFallback("windows", "https://cdn.example.com/a/clip.mp4", "remote", ["content", "remote"], true)).toBe(null);
+  // Android：remote → content → file；流媒体没有本地回退。
+  expect(nextPlaybackFallback("android", "https://cdn.example.com/a/clip.mp4", "remote", ["remote"], false)).toBe("content");
+  expect(nextPlaybackFallback("android", "https://cdn.example.com/a/clip.mp4", "content", ["remote", "content"], false)).toBe(null);
+  expect(nextPlaybackFallback("android", "https://cdn.example.com/a/clip.mp4", "content", ["remote", "content"], true)).toBe("file");
+  expect(nextPlaybackFallback("android", "https://cdn.example.com/a/clip.mp4", "file", ["remote", "content", "file"], true)).toBe(null);
+  expect(nextPlaybackFallback("android", "https://cdn.example.com/a/master.m3u8", "remote", ["remote"], false)).toBe(null);
+  expect(nextPlaybackFallback("windows", "https://cdn.example.com/a/manifest.mpd", "remote", ["remote"], false)).toBe(null);
+  // 本地路径：桌面无回退，Android content:// 失败可换 file://。
+  expect(nextPlaybackFallback("windows", "/media/clip.mp4", "content", ["content"], true)).toBe(null);
+  expect(nextPlaybackFallback("android", "/media/clip.mp4", "content", ["content"], true)).toBe("file");
   expect(isRemoteHttpUrl("https://cdn.example.com/a/clip.mp4")).toBe(true);
   expect(isRemoteHttpUrl("file:///cache/clip.mp4")).toBe(false);
   expect(isStreamingVideoUrl("https://cdn.example.com/a/master.m3u8?token=1")).toBe(true);

@@ -1,11 +1,19 @@
-// 视频播放器：Android 优先把 HTTP(S) 地址直接交给系统播放器（原生支持 HLS 与重定向），
-// 失败再回退宿主缓存的本地文件（content:// → file://）；桌面端使用本地缓存。
+// 视频播放器：HLS / DASH 流媒体在所有平台都直接远端播放（宿主不能把清单当普通文件缓存）；
+// Android 的 HTTP(S) 视频也优先远端直连，失败再回退宿主缓存的本地文件（content:// → file://）；
+// 桌面普通 HTTP(S) 视频优先本地缓存，缓存失败或本地播放失败时回退远端直连。
 // 自绘控制条：播放/暂停、进度拖拽、时间、静音/音量、缓冲与错误重试；失败时可用浏览器打开。
 import { cleanup, effect, platform, signal, Text, untracked, Video, View } from "nsh";
 import type { VideoRef } from "nsh";
 import { ensureMedia, mediaEpoch, mediaKey, mediaStates, retryMedia } from "../store";
 import { errorText, formatDuration, playableMediaSrc } from "../format";
-import { isRemoteHttpUrl, isStreamingVideoUrl, prefersRemotePlayback, videoErrorText } from "../media-path";
+import {
+  initialPlaybackMode,
+  isRemoteHttpUrl,
+  isStreamingVideoUrl,
+  nextPlaybackFallback,
+  videoErrorText,
+  type PlaybackSourceMode,
+} from "../media-path";
 import { openExternal } from "../store";
 import { Icon, type IconName } from "../ui/Icon";
 import { Button } from "../ui/Button";
@@ -18,7 +26,7 @@ import { isTouch } from "../ui/responsive";
 /** 点击播放后长时间没有进度时转为超时错误，防止界面永久停在「缓冲中…」。 */
 const PLAY_START_TIMEOUT_MS = 20000;
 
-type SourceMode = "remote" | "content" | "file";
+type SourceMode = PlaybackSourceMode;
 
 function CtrlButton(props: {
   icon: IconName;
@@ -68,7 +76,7 @@ export function VideoPlayer(props: {
   let videoRef: VideoRef | null = null;
   let lastResetKey = "";
 
-  const initialMode = (): SourceMode => (prefersRemotePlayback(platform.os, props.url) ? "remote" : "content");
+  const initialMode = (): SourceMode => initialPlaybackMode(platform.os, props.url);
 
   const playing = signal(false);
   const currentMs = signal(0);
@@ -81,6 +89,8 @@ export function VideoPlayer(props: {
   const seekDraft = signal<number | null>(null);
   /** 当前播放源：远端直连、本地 content:// 或本地 file://。 */
   const sourceMode = signal<SourceMode>(initialMode());
+  /** 已经尝试过的播放源，避免失败回退时在两种来源之间循环。 */
+  const attemptedModes = signal<SourceMode[]>([initialMode()]);
   /** 重试播放时递增，用于重建 Video 元素让宿主重新 prepare。 */
   const playbackAttempt = signal(0);
   const tid = () => props.testID ?? "video";
@@ -126,13 +136,38 @@ export function VideoPlayer(props: {
     });
   });
 
+  /** 切换到下一个播放源并复位当前播放状态。 */
+  const switchSource = (mode: SourceMode) => {
+    attemptedModes.update((tried) => (tried.includes(mode) ? tried : [...tried, mode]));
+    sourceMode.set(mode);
+    loadState.set("loading");
+    errMsg.set("");
+    buffering.set(false);
+    playing.set(false);
+    currentMs.set(0);
+    seekDraft.set(null);
+    playbackAttempt.update((n) => n + 1);
+  };
+
+  // 本地缓存失败（例如桌面端缓存超时 / 被拒绝）时按策略自动回退，例如桌面普通视频回退远端直连。
+  effect(() => {
+    const e = entry();
+    const mode = sourceMode();
+    if (!e || e.status !== "error" || mode === "remote") return;
+    const next = nextPlaybackFallback(platform.os, props.url, mode, attemptedModes(), localPath() !== null);
+    if (!next) return;
+    untracked(() => switchSource(next));
+  });
+
   // 切换视频时复位播放状态并重新选择初始播放源。
   effect(() => {
     const key = `${props.pluginId}\n${props.url}`;
     if (key === lastResetKey) return;
     lastResetKey = key;
     untracked(() => {
-      sourceMode.set(initialMode());
+      const mode = initialMode();
+      sourceMode.set(mode);
+      attemptedModes.set([mode]);
       playbackAttempt.set(0);
       playing.set(false);
       currentMs.set(0);
@@ -198,6 +233,7 @@ export function VideoPlayer(props: {
 
   const retryPlayback = () => {
     const mode = initialMode();
+    attemptedModes.set([mode]);
     loadState.set("loading");
     errMsg.set("");
     buffering.set(false);
@@ -214,24 +250,10 @@ export function VideoPlayer(props: {
 
   const handleVideoError = (raw: string) => {
     const mode = sourceMode();
-    // Android 远端直连失败：回退到本地缓存（宿主下载时附带 Referer / 走代理），本地就绪后自动播放。
-    if (mode === "remote") {
-      sourceMode.set("content");
-      loadState.set("loading");
-      errMsg.set("");
-      buffering.set(false);
-      playing.set(false);
-      playbackAttempt.update((n) => n + 1);
-      return;
-    }
-    // 本地 content:// 失败再换 file:// 试一次。
-    if (platform.os === "android" && mode === "content" && localPath()) {
-      sourceMode.set("file");
-      loadState.set("loading");
-      errMsg.set("");
-      buffering.set(false);
-      playing.set(false);
-      playbackAttempt.update((n) => n + 1);
+    // 按平台策略回退（Android 远端 → 缓存 → file://；桌面缓存播放失败 → 远端直连，且不循环）。
+    const next = nextPlaybackFallback(platform.os, props.url, mode, attemptedModes(), localPath() !== null);
+    if (next) {
+      switchSource(next);
       return;
     }
     loadState.set("error");
@@ -395,7 +417,7 @@ export function VideoPlayer(props: {
             </Text>
             <If when={isStreamingVideoUrl(props.url)}>
               <Text class={isTouch() ? "text-xs text-on-media/65 text-center" : "text-[11px] text-on-media/65 text-center"} style={{ lineHeight: 17 }}>
-                这是 HLS / DASH 流媒体地址，桌面端系统播放器可能不支持直接播放。
+                这是 HLS / DASH 流媒体地址，已尝试在线播放；能否解码取决于系统播放器支持，可在浏览器中打开查看。
               </Text>
             </If>
             <View class="flex-row items-center justify-center gap-2 flex-wrap">
