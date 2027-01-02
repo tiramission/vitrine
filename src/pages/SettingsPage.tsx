@@ -23,7 +23,7 @@ import {
 import type { CacheStats, Diagnostics, Settings } from "../types";
 import { PageTop } from "../components/PageTop";
 import { UpdatePanel } from "../components/UpdatePanel";
-import { Banner, Skeleton, Surface } from "../ui/Feedback";
+import { Banner, Skeleton } from "../ui/Feedback";
 import { Button } from "../ui/Button";
 import { Field, Input } from "../ui/Input";
 import { Select } from "../ui/Select";
@@ -31,7 +31,7 @@ import { Segmented } from "../ui/Segmented";
 import { AppIcon, Icon, type IconName } from "../ui/Icon";
 import { toast } from "../ui/Toast";
 import { cx } from "../ui/tokens";
-import { isCompact, isPhone, isTouch, pick, safeBottom, viewportWidth } from "../ui/responsive";
+import { isCompact, isPhone, isTouch, pick, safeBottom } from "../ui/responsive";
 import { getShellInfo } from "../update";
 
 const SPEC_URL = "https://github.com/tiramission/vitrine/blob/main/docs/plugin-spec.md";
@@ -57,41 +57,32 @@ function isValidProxyUrl(value: string): boolean {
 }
 
 function Section(props: { icon: IconName; title: string; children?: JSX.Element }) {
-  const header = (
-    <View class="flex-row items-center gap-2">
-      <Icon name={props.icon} size={isTouch() ? 16 : 14} tone="muted" />
-      <Text class="text-[14px] font-semibold text-foreground tracking-tight">{props.title}</Text>
-    </View>
-  );
-  if (isCompact()) {
-    return (
-      <View class="gap-2.5 pb-4 border-b border-border">
-        {header}
-        <View class="gap-3">{props.children}</View>
-      </View>
-    );
-  }
   return (
-    <Surface class="p-4 gap-3">
-      <View class="border-b border-border pb-2.5">{header}</View>
-      <View class="gap-3">{props.children}</View>
-    </Surface>
+    <View class="gap-3 pb-5 border-b border-border">
+      <View class="flex-row items-center gap-2">
+        <Icon name={props.icon} size={13} tone="muted" />
+        <Text class="text-[12px] font-semibold text-muted-foreground" style={{ letterSpacing: 0.5 }}>
+          {props.title}
+        </Text>
+      </View>
+      <View style={{ gap: isTouch() ? 14 : 12 }}>{props.children}</View>
+    </View>
   );
 }
 
-function Row(props: { title: string; description?: string; children?: JSX.Element }) {
+function Row(props: { title: string; description?: string; children?: JSX.Element; stack?: boolean }) {
   return (
-    <View class={isCompact() ? "flex-col items-stretch gap-2" : "flex-row items-center justify-between gap-4"}>
-      <View class={isCompact() ? "gap-1.5" : "flex-1 gap-1"}>
-        <Text class={cx("font-medium text-foreground", pick("text-sm", "text-[15px]"))}>{props.title}</Text>
+    <View class={isCompact() || props.stack ? "flex-col items-stretch gap-2" : "flex-row items-center justify-between gap-4"}>
+      <View class={isCompact() || props.stack ? "gap-0.5" : "flex-1 gap-0.5"}>
+        <Text class="text-[13px] font-medium text-foreground">{props.title}</Text>
         <If when={props.description}>
-          <Text class={cx("text-muted-foreground", pick("text-xs", "text-[13px]"))} style={{ lineHeight: isTouch() ? 20 : 18 }}>
+          <Text class="text-[11.5px] text-muted-foreground" style={{ lineHeight: 17 }}>
             {props.description ?? ""}
           </Text>
         </If>
       </View>
       <If when={props.children}>
-        <View class={isCompact() ? "flex-row items-center gap-2 flex-wrap" : "shrink-0 flex-row items-center gap-2"}>{props.children}</View>
+        <View class="flex-row items-center gap-2 flex-wrap shrink-0">{props.children}</View>
       </If>
     </View>
   );
@@ -99,9 +90,9 @@ function Row(props: { title: string; description?: string; children?: JSX.Elemen
 
 function PathBox(props: { path: string }) {
   return (
-    <View class="flex-row items-center gap-2 px-3 py-2 rounded-[10px] border border-border bg-muted">
-      <Icon name="folder" size={isTouch() ? 16 : 14} tone="muted" />
-      <Text class={cx("flex-1 text-foreground", pick("text-xs", "text-[13px]"))} style={{ numberOfLines: 2, lineHeight: isTouch() ? 20 : 18 }}>
+    <View class="flex-row items-center gap-2 py-1">
+      <Icon name="folder" size={13} tone="muted" />
+      <Text class="flex-1 text-[11.5px] text-muted-foreground" style={{ numberOfLines: 2, lineHeight: 17 }}>
         {props.path || "（尚未设置）"}
       </Text>
     </View>
@@ -208,17 +199,21 @@ export function SettingsPage() {
 
   const concurrencyItems = [1, 2, 3, 4].map((n) => ({ value: String(n), title: `${n} 个` }));
 
-  const pageWidth = () => Math.max(260, Math.min(820, viewportWidth() - (isCompact() ? (isPhone() ? 32 : 40) : 56)));
-
   return (
     <View class="absolute inset-0 z-20 flex flex-col bg-background" testID="settings-page">
       <PageTop title="设置" subtitle="更改会立即生效并保存到本地数据目录。" />
       <Scroll class="flex-1" contentClass="items-center" testID="settings-scroll">
         <View
-          class="flex-col items-stretch gap-3"
-          style={{ width: pageWidth(), paddingBottom: isCompact() ? 82 + safeBottom() : 32 }}
+          class="flex-col w-full"
+          style={{
+            maxWidth: isCompact() ? undefined : 728,
+            alignSelf: "center",
+            paddingLeft: isCompact() ? (isPhone() ? 18 : 20) : 24,
+            paddingRight: isCompact() ? (isPhone() ? 18 : 20) : 24,
+            paddingTop: isCompact() ? 2 : 4,
+            paddingBottom: isCompact() ? 84 + safeBottom() : 32,
+          }}
         >
-          <View class="gap-3">
           {/* 下载 */}
           <Section icon="download" title="下载">
             <View class="gap-2">
@@ -305,16 +300,19 @@ export function SettingsPage() {
                 </Text>
               </View>
             </View>
-            <Banner
-              tone="info"
-              icon="shield-check"
-              message="插件的网络请求只会发往其清单声明的域名；代理设置不会绕过域名白名单。"
-            />
+            <View class="flex-row items-start gap-1.5">
+              <View class="mt-0.5">
+                <Icon name="shield-check" size={12} tone="muted" />
+              </View>
+              <Text class="flex-1 text-[11.5px] text-muted-foreground" style={{ lineHeight: 17 }}>
+                插件的网络请求只会发往其清单声明的域名；代理设置不会绕过域名白名单。
+              </Text>
+            </View>
           </Section>
 
           {/* 外观 */}
           <Section icon="sun" title="外观">
-            <Row title="主题" description="跟随系统、固定浅色或固定深色；切换立即应用到整个界面。">
+            <Row title="主题" description="跟随系统、固定浅色或固定深色；切换立即应用到整个界面。" stack={isCompact()}>
               <Segmented
                 value={settings().theme}
                 options={[
@@ -326,16 +324,6 @@ export function SettingsPage() {
                 accessibilityLabel="主题"
                 class={isCompact() ? "w-full" : undefined}
                 testID="settings-theme"
-              />
-            </Row>
-            <Row title="界面预览" description="查看设计系统里所有控件与状态（评审入口）。">
-              <Button
-                label="打开组件总览"
-                variant="ghost"
-                size="sm"
-                icon="palette"
-                onPress={() => navigate({ name: "gallery" })}
-                testID="settings-open-gallery"
               />
             </Row>
           </Section>
@@ -394,9 +382,7 @@ export function SettingsPage() {
               );
             }}
           </Section>
-          </View>
 
-          <View class="gap-3">
           {/* 数据与诊断 */}
           <Section icon="cpu" title="数据与诊断">
             <View class="gap-2">
@@ -484,9 +470,9 @@ export function SettingsPage() {
               <Button label="隐私说明" variant="ghost" size="sm" icon="shield-check" onPress={() => void openExternal(PRIVACY_URL)} testID="settings-privacy" />
             </View>
           </Section>
-          </View>
         </View>
       </Scroll>
     </View>
   );
 }
+

@@ -1,8 +1,8 @@
 {
   "name": "Vitrine",
   "id": "io.github.tiramission.vitrine",
-  "version": "0.6.0",
-  "build": 12,
+  "version": "0.6.1",
+  "build": 13,
   "entry": "App.tsx",
   "icon": "assets/icon.svg",
   "appearance": "system",
@@ -25,7 +25,7 @@
     "title": "Vitrine",
     "titleBar": {
       "style": "hidden",
-      "height": 48
+      "height": 58
     },
     "defaultSize": {
       "width": 1240,
@@ -38,3 +38,5 @@
     "restoreBounds": false
   }
 }
+
+

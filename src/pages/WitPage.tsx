@@ -304,7 +304,7 @@ export function WitPage() {
             {/* 近黑代码窗 */}
             <View
               class="w-full overflow-hidden bg-code-bg border border-code-border"
-              style={{ height: codeHeight() + 44 + 50 }}
+              style={{ height: codeHeight() + 44 }}
               testID="wit-code-panel"
             >
               <View
@@ -351,26 +351,6 @@ export function WitPage() {
                   <WitCodeLines />
                 </If>
               </Scroll>
-
-              <View
-                class="flex-row items-center justify-between gap-3 px-4 bg-code-bar border-t border-code-border shrink-0"
-                style={{ height: 50 }}
-              >
-                <Text
-                  class="flex-1 text-[11px] text-code-comment"
-                  style={{ fontFamily: token("font-mono"), numberOfLines: 1 }}
-                >
-                  {`package vitrine:site@1.0.0 · ${WIT_SOURCE.length} chars`}
-                </Text>
-                <Button
-                  label={isPhone() ? "复制完整协议" : "复制完整协议"}
-                  icon="copy"
-                  size="sm"
-                  variant="brass"
-                  onPress={copyAll}
-                  testID="wit-copy"
-                />
-              </View>
             </View>
           </View>
         </View>

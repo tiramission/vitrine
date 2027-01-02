@@ -48,15 +48,17 @@ export function Slider(props: {
 export function Progress(props: {
   value: number;
   accessibilityLabel?: string;
+  thin?: boolean;
   class?: string;
 }) {
+  const h = props.thin ? "h-[3px]" : "h-1.5";
   return (
     <BaseProgress
       value={props.value}
       accessibilityLabel={props.accessibilityLabel}
-      class={cx("h-1.5", props.class)}
-      trackClass="h-1.5 rounded-full bg-secondary overflow-hidden"
-      indicatorClass="h-1.5 rounded-full bg-primary transition-all duration-300 ease-out"
+      class={cx(h, props.class)}
+      trackClass={cx(h, "rounded-full bg-secondary overflow-hidden")}
+      indicatorClass={cx(h, "rounded-full bg-primary transition-all duration-300 ease-out")}
     />
   );
 }

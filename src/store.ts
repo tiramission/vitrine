@@ -120,7 +120,7 @@ export function applyTheme(theme: string) {
 
 // 应用信息（版本 / 仓库 / 数据目录）：启动时向宿主读取一次，供侧栏与设置页展示。
 const appInfoSig = signal<{ version: string; repoUrl: string; dataDir: string }>({ version: "", repoUrl: "", dataDir: "" });
-export const appVersionLabel = () => appInfoSig().version || "0.6.0";
+export const appVersionLabel = () => appInfoSig().version || "0.6.1";
 export const appRepoUrlLabel = () => appInfoSig().repoUrl || "https://github.com/tiramission/vitrine";
 
 let initialized = false;
@@ -572,20 +572,28 @@ export async function submitUnlock(password: string) {
 // 图片 / 视频查看器（灯箱）
 // ---------------------------------------------------------------------------
 
+export interface ViewerMeta {
+  date?: string;
+  excerpt?: string;
+  content?: string;
+  sourceUrl?: string;
+}
+
 export interface ViewerState {
   pluginId: string;
   postId: string;
   title: string;
   items: MediaItem[];
   index: number;
+  meta?: ViewerMeta;
 }
 
 const viewerSig = signal<ViewerState | null>(null);
 export const viewerState = () => viewerSig();
 
-export function openViewer(pluginId: string, postId: string, title: string, items: MediaItem[], index: number) {
+export function openViewer(pluginId: string, postId: string, title: string, items: MediaItem[], index: number, meta?: ViewerMeta) {
   if (items.length === 0) return;
-  viewerSig.set({ pluginId, postId, title, items, index: Math.max(0, Math.min(items.length - 1, index)) });
+  viewerSig.set({ pluginId, postId, title, items, index: Math.max(0, Math.min(items.length - 1, index)), meta });
 }
 
 export function closeViewer() {
@@ -1022,3 +1030,4 @@ export function mediaBadge(item: MediaItem): string {
   if (item.width && item.height) return `${item.width}×${item.height}`;
   return "图片";
 }
+

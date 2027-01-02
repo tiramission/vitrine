@@ -78,13 +78,14 @@ export function Field(props: {
   );
 }
 
-/** 搜索胶囊：左侧搜索图标，有内容时右侧出现清除按钮。 */
+/** 搜索框：左侧搜索图标，有内容时右侧出现清除按钮；filled 用于顶栏的浅灰无边框搜索。 */
 export function SearchInput(props: {
   value: string;
   onChange: (value: string) => void;
   onSubmit?: () => void;
   placeholder?: string;
   accessibilityLabel?: string;
+  filled?: boolean;
   class?: string;
   testID?: string;
 }) {
@@ -102,12 +103,12 @@ export function SearchInput(props: {
         returnKeyType="search"
         testID={props.testID}
         class={cx(
-          "flex-1 bg-card pl-9 pr-9 placeholder:text-muted-foreground",
+          "flex-1 pl-9 pr-9 placeholder:text-muted-foreground",
+          props.filled ? "bg-accent border-transparent focus-visible:border-foreground" : "bg-card border border-border focus-visible:border-foreground",
           pick("h-8", "h-11"),
           pick("text-[13px]", "text-[16px]"),
           "text-foreground",
           RADIUS.control,
-          "border border-border focus-visible:border-foreground",
           FOCUS_RING,
           motionClass("instant", "colors"),
         )}

@@ -1,6 +1,6 @@
 // 来源（插件管理，流光 Luma）：安装 / 更新（先检查 .wasm 并展示权限摘要）、启用 / 停用、卸载、日志查看。
 // 单列克制的来源列表：每项只展示名称、状态、权限摘要与操作，添加入口为虚线边框的安静一行。
-import { effect, Scroll, signal, Text, View, windowSize } from "nsh";
+import { effect, Scroll, signal, Text, token, View, windowSize } from "nsh";
 import { Picker } from "nsh";
 import { FileDialog } from "nsh/desktop";
 import { parseError } from "../api";
@@ -22,7 +22,7 @@ import {
 } from "../store";
 import type { InstallPreview, LogEntry, PluginMeta } from "../types";
 import { PageTop } from "../components/PageTop";
-import { Badge, Banner, EmptyState, ErrorState, ProgressBar, Spinner, Surface } from "../ui/Feedback";
+import { Badge, Banner, EmptyState, ErrorState, ProgressBar, Spinner } from "../ui/Feedback";
 import { Button } from "../ui/Button";
 import { Switch } from "../ui/Switch";
 import { Dialog, confirmAction } from "../ui/Dialog";
@@ -177,8 +177,8 @@ function AddSourceCard(props: { busy: boolean; onPress: () => void }) {
   return (
     <View
       class={cx(
-        "w-full flex-row items-center gap-3 p-3.5 border border-dashed border-border bg-transparent",
-        RADIUS.card,
+        "w-full h-12 flex-row items-center justify-center gap-2 px-4 border border-dashed border-border bg-transparent",
+        RADIUS.control,
         FOCUS_RING,
         motionClass("instant", "colors"),
         "hover:bg-accent/60 active:scale-[0.995]",
@@ -186,24 +186,16 @@ function AddSourceCard(props: { busy: boolean; onPress: () => void }) {
       role="button"
       focusable
       accessibilityLabel="接入新来源：选择 .wasm 插件文件"
-      testID="add-source-card"
+      testID="install-plugin"
       onPress={props.onPress}
     >
-      <View class={cx("size-10 items-center justify-center bg-muted border border-border shrink-0", RADIUS.control)}>
-        {() => (props.busy ? <Spinner size={17} tone="muted" /> : <Icon name="plus" size={18} tone="muted" />)}
-      </View>
-      <View class="flex-1 gap-0.5 min-w-0">
-        <Text class="text-sm font-medium text-foreground">{props.busy ? "正在检查插件…" : "添加来源"}</Text>
-        <Text class="text-xs text-muted-foreground" style={{ numberOfLines: 2, lineHeight: 17 }}>
-          选择 .wasm 站点插件，确认权限摘要后安装。插件只能访问清单声明的域名。
-        </Text>
-      </View>
-      <Icon name="chevron-right" size={16} tone="muted" />
+      {() => (props.busy ? <Spinner size={16} tone="muted" /> : <Icon name="plus" size={16} tone="muted" />)}
+      <Text class="text-xs font-medium text-foreground">{props.busy ? "正在检查插件…" : "添加来源"}</Text>
     </View>
   );
 }
 
-function PluginCard(props: {
+function PluginRow(props: {
   meta: PluginMeta;
   busy: boolean;
   onToggle: (enabled: boolean) => void;
@@ -212,74 +204,68 @@ function PluginCard(props: {
 }) {
   const m = () => props.meta;
   const detailsOpen = signal(false);
+  const featureText = () => {
+    const labels = enabledFeatureLabels(m().features);
+    return labels.length > 0 ? labels.join(" · ") : "仅基础浏览能力";
+  };
   return (
-    <Surface class="p-4 gap-3 w-full" testID={`plugin-${m().id}`}>
-      <View class="flex-row items-start gap-3">
-        <View class={cx("items-center justify-center bg-muted border border-border shrink-0", isTouch() ? "size-11" : "size-10", RADIUS.control)}>
-          <Icon name="puzzle" size={isTouch() ? 19 : 17} tone="muted" />
-        </View>
-        <View class="flex-1 gap-0.5 min-w-0">
-          <View class="flex-row items-center gap-2 flex-wrap">
-            <Text class={cx("font-semibold text-foreground tracking-tight", pick("text-[16px]", "text-[17px]"))} style={{ numberOfLines: 1 }}>
-              {m().name}
-            </Text>
-            <Badge tone="neutral" label={`v${m().version}`} />
-          </View>
-          <Text class={cx("text-muted-foreground", pick("text-[11px]", "text-xs"))} style={{ numberOfLines: 1 }}>
-            {m().id}
-            {m().author ? ` · ${m().author}` : ""}
-          </Text>
-        </View>
-        <View class="items-end gap-1 shrink-0">
-          <Switch
-            checked={m().enabled}
-            disabled={props.busy}
-            label={m().enabled ? `停用 ${m().name}` : `启用 ${m().name}`}
-            onChange={(v) => props.onToggle(v)}
-            testID={`plugin-switch-${m().id}`}
-          />
-          <Text class={cx("text-[11px] font-medium", m().enabled ? "text-success" : "text-muted-foreground")}>
-            {() => (m().enabled ? "已启用" : "已停用")}
-          </Text>
-        </View>
+    <View class="w-full flex-row items-start gap-3 py-4 border-t border-border" testID={`plugin-${m().id}`}>
+      <View class="items-center justify-center bg-secondary shrink-0" style={{ width: 42, height: 42, borderRadius: 12 }}>
+        <Text class="text-[13px] font-bold text-foreground" style={{ fontFamily: token("font-mono") }}>
+          {m().name.slice(0, 1).toUpperCase()}
+        </Text>
       </View>
 
-      <If when={!!m().description}>
-        <Text class={cx("text-muted-foreground", pick("text-[13px]", "text-[13px]"))} style={{ lineHeight: isTouch() ? 21 : 19 }}>
-          {m().description}
+      <View class="flex-1 min-w-0" style={{ gap: 4 }}>
+        <View class="flex-row items-center gap-2 flex-wrap">
+          <Text class="text-[13.5px] font-semibold text-foreground" style={{ numberOfLines: 1 }}>
+            {m().name}
+          </Text>
+          <Text class="text-[10.5px] text-muted-foreground" style={{ fontFamily: token("font-mono") }}>
+            {`v${m().version}`}
+          </Text>
+        </View>
+        <Text class="text-[11px] text-muted-foreground" style={{ numberOfLines: 1, fontFamily: token("font-mono") }}>
+          {`${m().id}${m().author ? ` · ${m().author}` : ""} · wasm32-wasi`}
         </Text>
-      </If>
 
-      <View class="gap-1.5">
-        <PermissionChips features={m().features} />
-        <View
-          class={cx(
-            "flex-row items-center justify-between gap-2 px-3 bg-muted border border-border",
-            pick("h-9", "h-11"),
-            FOCUS_RING,
-            motionClass("instant", "colors"),
-            "hover:bg-secondary active:bg-secondary",
-          )}
-          role="button"
-          focusable
-          accessibilityLabel={detailsOpen() ? `收起 ${m().name} 的权限详情` : `查看 ${m().name} 的权限详情`}
-          accessibilityState={{ expanded: detailsOpen() }}
-          testID={`plugin-permissions-toggle-${m().id}`}
-          onPress={() => detailsOpen.set(!detailsOpen())}
-        >
-          <Text class="flex-1 text-xs text-muted-foreground" style={{ numberOfLines: 1 }}>
+        <If when={!!m().description}>
+          <Text class="text-[12.5px] text-muted-foreground" style={{ lineHeight: 19, numberOfLines: 2 }}>
+            {m().description}
+          </Text>
+        </If>
+
+        <Text class="text-[11px] text-muted-foreground" style={{ lineHeight: 17 }}>
+          {featureText()}
+        </Text>
+
+        <View class="flex-row items-center justify-between gap-2">
+          <Text class="flex-1 text-[11px] text-muted-foreground" style={{ numberOfLines: 1 }}>
             {permissionSummary(m())}
           </Text>
-          <View class="flex-row items-center gap-1 shrink-0 pr-2">
-            <Text class="text-xs font-medium text-foreground">
-              {detailsOpen() ? "收起权限" : "权限详情"}
-            </Text>
-            <Icon name={detailsOpen() ? "chevron-up" : "chevron-down"} size={14} tone="muted" />
+          <View
+            class={cx(
+              "flex-row items-center gap-1 h-7 px-1.5 -mr-1.5 shrink-0",
+              RADIUS.control,
+              FOCUS_RING,
+              motionClass("instant", "colors"),
+              "hover:bg-accent active:bg-accent",
+            )}
+            role="button"
+            focusable
+            accessibilityLabel={detailsOpen() ? `收起 ${m().name} 的权限详情` : `查看 ${m().name} 的权限详情`}
+            accessibilityState={{ expanded: detailsOpen() }}
+            testID={`plugin-permissions-toggle-${m().id}`}
+            onPress={() => detailsOpen.set(!detailsOpen())}
+          >
+            <Text class="text-[11px] font-medium text-foreground">{detailsOpen() ? "收起权限" : "权限详情"}</Text>
+            <Icon name={detailsOpen() ? "chevron-up" : "chevron-down"} size={12} tone="muted" />
           </View>
         </View>
+
         <If when={detailsOpen()}>
           <View
-            class={cx("gap-2 px-3.5 py-3 bg-muted border border-border", RADIUS.control)}
+            class="gap-2 pl-3 py-2 border-l border-border"
             testID={`plugin-permissions-${m().id}`}
           >
             <PermissionDetails
@@ -290,27 +276,43 @@ function PluginCard(props: {
             />
           </View>
         </If>
-      </View>
 
-      <View class={isCompact() ? "gap-2 pt-2.5 border-t border-border/70" : "flex-row items-center justify-between gap-2 pt-2.5 border-t border-border/70"}>
-        <Text class={cx("flex-1 text-muted-foreground", pick("text-[11px]", "text-xs"))} style={{ numberOfLines: 1 }}>
-          {`安装于 ${formatTimestamp(m().installedAtMs)} · ${formatBytes(m().sizeBytes)} · sha256 ${m().sha256.slice(0, 12)}…`}
-        </Text>
-        <View class={isCompact() ? "flex-row items-center gap-2" : "flex-row items-center gap-1.5"}>
-          <Button label="日志" size="sm" variant="outline" icon="file-text" class={isCompact() ? "flex-1" : undefined} onPress={() => props.onLogs()} testID={`plugin-logs-${m().id}`} />
-          <Button
-            label="卸载"
-            size="sm"
-            variant="ghost"
-            icon="trash-2"
-            class={isCompact() ? "flex-1" : undefined}
-            disabled={props.busy}
-            onPress={() => props.onUninstall()}
-            testID={`plugin-uninstall-${m().id}`}
-          />
+        <View class="flex-row items-center justify-between gap-2 flex-wrap pt-1">
+          <Text class="flex-1 min-w-[160px] text-[10.5px] text-muted-foreground" style={{ numberOfLines: 1, fontFamily: token("font-mono") }}>
+            {`安装于 ${formatTimestamp(m().installedAtMs)} · ${formatBytes(m().sizeBytes)} · sha256 ${m().sha256.slice(0, 12)}…`}
+          </Text>
+          <View class="flex-row items-center gap-1 ml-auto">
+            <Button label="日志" size="sm" variant="ghost" icon="file-text" class="h-7 px-2" onPress={() => props.onLogs()} testID={`plugin-logs-${m().id}`} />
+            <Button
+              label="卸载"
+              size="sm"
+              variant="ghost"
+              icon="trash-2"
+              class="h-7 px-2"
+              disabled={props.busy}
+              onPress={() => props.onUninstall()}
+              testID={`plugin-uninstall-${m().id}`}
+            />
+          </View>
         </View>
       </View>
-    </Surface>
+
+      <View class="items-end shrink-0" style={{ gap: 4 }}>
+        <Switch
+          checked={m().enabled}
+          disabled={props.busy}
+          label={m().enabled ? `停用 ${m().name}` : `启用 ${m().name}`}
+          onChange={(v) => props.onToggle(v)}
+          testID={`plugin-switch-${m().id}`}
+        />
+        <View class="flex-row items-center gap-1">
+          <View class={cx("size-1.5 rounded-full", m().enabled ? "bg-success" : "bg-muted-foreground")} />
+          <Text class={cx("text-[10.5px]", m().enabled ? "text-foreground" : "text-muted-foreground")}>
+            {() => (m().enabled ? "已启用" : "已停用")}
+          </Text>
+        </View>
+      </View>
+    </View>
   );
 }
 
@@ -509,61 +511,40 @@ export function PluginsPage() {
 
   return (
     <View class="absolute inset-0 z-20 flex flex-col bg-background" testID="plugins-page">
-      <PageTop title="来源" subtitle="用 .wasm 插件添加画廊来源">
-        <If when={isPhone()}>
-          <Button
-            label="安装"
-            icon="package"
-            size="sm"
-            loading={inspectBusy()}
-            onPress={() => void pickPluginFile()}
-            testID="install-plugin"
-          />
-        </If>
-        <If when={!isPhone()}>
-          <Button
-            label="安装插件…"
-            icon="package"
-            size="sm"
-            loading={inspectBusy()}
-            onPress={() => void pickPluginFile()}
-            testID="install-plugin"
-          />
-        </If>
-      </PageTop>
+      <PageTop title="来源" subtitle="安装、启停与管理站点插件；插件只能访问清单声明的域名。" />
 
       <Scroll class="flex-1" contentClass="items-center" testID="plugins-scroll">
         <View
           class="w-full items-center"
           style={{
-            paddingLeft: isCompact() ? (isPhone() ? 16 : 20) : 24,
-            paddingRight: isCompact() ? (isPhone() ? 16 : 20) : 24,
-            paddingTop: isCompact() ? 4 : 0,
-            paddingBottom: isCompact() ? 76 + safeBottom() : 28,
+            paddingLeft: isCompact() ? (isPhone() ? 18 : 20) : 24,
+            paddingRight: isCompact() ? (isPhone() ? 18 : 20) : 24,
+            paddingTop: isCompact() ? 2 : 0,
+            paddingBottom: isCompact() ? 84 + safeBottom() : 30,
           }}
         >
           {() => {
             const list = installedPlugins();
             if (list.length === 0) {
               return (
-                <View class="w-full max-w-[880px]">
+                <View class="w-full" style={{ maxWidth: 680 }}>
                   <EmptyState
+                    plain
                     icon="puzzle"
                     title="还没有安装插件"
                     description="点击「安装插件…」选择一个 .wasm 插件文件。安装前会先检查组件并展示它申请的域名与功能权限。"
                   >
-                    <Button label="安装插件…" icon="package" onPress={() => void pickPluginFile()} loading={inspectBusy()} />
-                    <Button label="查看插件规范" variant="outline" icon="file-text" onPress={() => void openExternal(SPEC_URL)} />
+                    <Button label="安装插件…" icon="package" onPress={() => void pickPluginFile()} loading={inspectBusy()} testID="install-plugin" />
+                    <Button label="查看插件规范" variant="ghost" icon="file-text" onPress={() => void openExternal(SPEC_URL)} />
                   </EmptyState>
                 </View>
               );
             }
             return (
-              <View class="w-full gap-3" style={{ maxWidth: 880 }}>
-                <AddSourceCard busy={inspectBusy()} onPress={() => void pickPluginFile()} />
+              <View class="w-full" style={{ maxWidth: 680 }}>
                 <Each of={list} key={(p) => p.id}>
                   {(p) => (
-                    <PluginCard
+                    <PluginRow
                       meta={p()}
                       busy={!!busyPlugins()[p().id]}
                       onToggle={(v) => void onToggle(p(), v)}
@@ -572,8 +553,11 @@ export function PluginsPage() {
                     />
                   )}
                 </Each>
-                <View class="items-center pt-1">
-                  <Button label="查看插件规范" variant="ghost" size="sm" icon="file-text" onPress={() => void openExternal(SPEC_URL)} />
+                <View class="pt-4 gap-4">
+                  <AddSourceCard busy={inspectBusy()} onPress={() => void pickPluginFile()} />
+                  <View class="items-center">
+                    <Button label="查看插件规范" variant="ghost" size="sm" icon="file-text" onPress={() => void openExternal(SPEC_URL)} />
+                  </View>
                 </View>
               </View>
             );
@@ -793,3 +777,5 @@ export function PluginsPage() {
     </View>
   );
 }
+
+
