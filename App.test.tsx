@@ -330,7 +330,7 @@ test("纸墨浏览：首屏直接进入画廊，无 Bento 统计、装饰磁贴�
   expect(app.shows("id:stat-total")).toBe(false);
   expect(app.shows("id:stat-categories")).toBe(false);
   expect(app.shows("id:recent-post-p-001")).toBe(false);
-  // 第一条内容就是作品卡：直接点进详情，返回后仍回到干净的画廊网格
+  // 第一条内容就是作品卡：点击直接进入查看器，关闭后仍回到干净的画廊网格
   expect(joined(app, "id:post-p-001")).toContain("城市夜景");
   const toolbar = app.layout("id:browse-toolbar");
   expect(toolbar).toBeTruthy();
@@ -339,10 +339,12 @@ test("纸墨浏览：首屏直接进入画廊，无 Bento 统计、装饰磁贴�
   expect(first).toBeTruthy();
   expect(toolbar!.y + toolbar!.height).toBeLessThanOrEqual(first!.y + 4);
   await app.press("id:post-p-001");
-  await app.waitFor("id:detail-page");
-  expect(joined(app, "id:detail-page")).toContain("城市夜景");
-  await app.press("id:detail-back");
+  await app.waitFor("id:viewer");
+  expect(joined(app, "id:viewer-info")).toContain("城市夜景");
+  expect(app.shows("id:detail-page")).toBe(false);
+  await app.press("id:viewer-close");
   await app.waitFor("id:browse-page");
+  expect(app.shows("id:viewer")).toBe(false);
   expect(app.shows("id:post-p-001")).toBe(true);
   expect(app.shows("id:recent-post-p-001")).toBe(false);
 });
@@ -367,55 +369,53 @@ test("浏览：限流错误展示等待建议，重试恢复", async () => {
 });
 
 // ---------------------------------------------------------------------------
-// 详情、灯箱、密码帖、视频
+// 图集直达查看器、密码帖、视频与失败兜底
 // ---------------------------------------------------------------------------
 
-test("详情与灯箱：媒体展示、缩放切换、键盘导航与 Esc 关闭", async () => {
+test("图集直达查看器：桌面常驻信息面板、更多下载与链接、缩放切换与键盘导航", async () => {
   const host = makeHost();
   const app = await openApp(host);
   await app.waitFor("id:post-p-001");
 
+  // 点击作品卡直接进入全屏查看器：没有独立详情长页，也没有二次「打开媒体」入口
   await app.press("id:post-p-001");
-  await app.waitFor("id:detail-page");
-  await app.waitFor("id:media-open-0");
-  let detail = joined(app, "id:detail-page");
-  expect(detail).toContain("城市夜景");
-  expect(detail).toContain("夜晚的城市灯光");
-  expect(detail).toContain("共 4 个媒体");
-  expect(detail).toContain("整帖 ZIP（网盘链接）");
-  expect(detail).toContain("解压密码：vitrine");
-  expect(detail).toContain("作者主页");
-  // 原帖自带的下载链接与解压密码排在正文和媒体之前
-  const dlPos = detail.indexOf("图集下载（2）");
-  const contentPos = detail.indexOf("夜晚的城市灯光");
-  const mediaPos = detail.indexOf("媒体（4）");
-  expect(dlPos).toBeGreaterThanOrEqual(0);
-  expect(contentPos).toBeGreaterThan(dlPos);
-  expect(mediaPos).toBeGreaterThan(contentPos);
-  expect(app.shows("id:video-3")).toBe(true);
-  expect(app.shows("id:media-download-2")).toBe(true);
+  await app.waitFor("id:viewer");
+  await app.waitFor("id:viewer-image");
+  expect(app.shows("id:detail-page")).toBe(false);
+  expect(app.shows("id:media-open-0")).toBe(false);
+  expect(joined(app)).toContain("1 / 4");
+  expect(app.texts("id:viewer-zoom-label")).toEqual(["100%"]);
+
+  // 流光 Luma 查看器：桌面常驻 312px 暗色信息面板（不再有开关）与底部 58px 缩略图条
+  expect(app.shows("id:viewer-info")).toBe(true);
+  expect(app.shows("id:viewer-info-toggle")).toBe(false);
+  expect(app.shows("id:viewer-thumbs")).toBe(true);
+  expect(app.shows("id:viewer-thumb-3")).toBe(true);
+  const info = joined(app, "id:viewer-info");
+  expect(info).toContain("城市夜景");
+  expect(info).toContain("城市夜景 的简介");
+  expect(info).toContain("夜晚的城市灯光");
+  expect(info).toContain("夜景");
+  expect(info).toContain("胶片");
+  expect(Math.abs(app.layout("id:viewer-info")!.width - 312)).toBeLessThanOrEqual(1);
+  expect(app.layout("id:viewer-thumbs")!.height).toBeLessThanOrEqual(58);
+
+  // 「更多」对话框收纳正文全文、图集下载项、解压密码与相关链接
+  await app.press("id:viewer-more");
+  await app.waitFor("id:viewer-more-dialog");
+  const more = joined(app, "id:viewer-more-dialog");
+  expect(more).toContain("第二段用于验证正文换行。");
+  expect(more).toContain("图集下载（2）");
+  expect(more).toContain("整帖 ZIP（网盘链接）");
+  expect(more).toContain("解压密码：vitrine");
+  expect(more).toContain("作者主页");
   expect(app.shows("id:download-album")).toBe(true);
   expect(app.shows("id:download-option-0")).toBe(true);
   expect(app.shows("id:download-option-1")).toBe(true);
-
-  // 打开灯箱
-  await app.press("id:media-open-0");
-  await app.waitFor("id:viewer");
-  expect(app.shows("id:viewer-image")).toBe(true);
-  expect(joined(app)).toContain("1 / 4");
-  expect(app.texts("id:viewer-zoom-label")).toEqual(["100%"]);
-  // 流光 Luma 查看器：桌面默认展示暗色信息抽屉与底部缩略图条，信息抽屉可收起/展开
-  expect(app.shows("id:viewer-info")).toBe(true);
-  expect(app.shows("id:viewer-thumbs")).toBe(true);
-  expect(app.shows("id:viewer-thumb-3")).toBe(true);
-  expect(joined(app, "id:viewer-info")).toContain("城市夜景");
-  // 右侧抽屉宽度对齐原型 312px，缩略图行收进舞台底部（<=58px）
-  expect(Math.abs(app.layout("id:viewer-info")!.width - 312)).toBeLessThanOrEqual(1);
-  expect(app.layout("id:viewer-thumbs")!.height).toBeLessThanOrEqual(58);
-  await app.press("id:viewer-info-toggle");
-  expect(app.shows("id:viewer-info")).toBe(false);
-  await app.press("id:viewer-info-toggle");
-  expect(app.shows("id:viewer-info")).toBe(true);
+  expect(app.shows("id:viewer-link-0")).toBe(true);
+  await app.press("id:viewer-more-close");
+  await app.wait(60);
+  expect(app.shows("id:viewer-more-dialog")).toBe(false);
 
   // 缩放
   await app.press("id:viewer-zoom-in");
@@ -448,16 +448,11 @@ test("详情与灯箱：媒体展示、缩放切换、键盘导航与 Esc 关闭
   await app.keyboard.press("escape");
   await app.wait(30);
   expect(app.shows("id:viewer")).toBe(false);
-  expect(app.shows("id:detail-page")).toBe(true);
-
-  // 返回列表
-  await app.press("id:detail-back");
-  await app.wait(30);
-  expect(app.shows("id:detail-page")).toBe(false);
   expect(app.shows("id:browse-page")).toBe(true);
+  expect(app.shows("id:detail-page")).toBe(false);
 });
 
-test("密码帖：错误密码提示并保留输入，正确密码解锁正文与媒体", async () => {
+test("密码帖：错误密码提示并保留输入，正确密码解锁后直接进入查看器", async () => {
   const host = makeHost();
   const app = await openApp(host);
   await app.waitFor("id:post-p-003");
@@ -467,6 +462,7 @@ test("密码帖：错误密码提示并保留输入，正确密码解锁正文�
   let dialog = joined(app, "id:unlock-dialog");
   expect(dialog).toContain("巷尾的灯");
   expect(dialog).toContain("需要访问密码才能查看媒体与下载项");
+  expect(app.shows("id:viewer")).toBe(false);
 
   // 错误密码
   await app.type("id:unlock-input", "wrong-pass");
@@ -478,76 +474,90 @@ test("密码帖：错误密码提示并保留输入，正确密码解锁正文�
   expect(app.shows("id:unlock-dialog")).toBe(true);
   expect(app.value("id:unlock-input")).toBe("wrong-pass");
 
-  // 正确密码
+  // 正确密码：解锁后直接进入查看器，正文与媒体都在查看器里
   await app.clear("id:unlock-input");
   await app.type("id:unlock-input", "vitrine");
   await app.press("id:unlock-submit");
   await app.waitFor("text:已解锁");
-  await app.wait(30);
+  await app.waitFor("id:viewer");
   expect(app.shows("id:unlock-dialog")).toBe(false);
-  await app.waitFor("id:detail-page");
-  const detail = joined(app, "id:detail-page");
-  expect(detail).toContain("巷尾的灯 解锁后的正文内容。");
-  expect(detail).toContain("共 2 个媒体");
-  expect(app.shows("id:media-open-0")).toBe(true);
+  expect(app.shows("id:detail-page")).toBe(false);
+  expect(joined(app)).toContain("1 / 2");
+  const info = joined(app, "id:viewer-info");
+  expect(info).toContain("巷尾的灯");
+  expect(info).toContain("巷尾的灯 解锁后的正文内容。");
+  await app.waitFor("id:viewer-image");
 });
 
-test("视频详情：播放/暂停、进度与音量控件就位，无媒体帖给出说明", async () => {
+test("视频图集：直接进入查看器播放，无媒体帖给出轻量提示", async () => {
   const host = makeHost();
   const app = await openApp(host);
   await app.waitFor("id:post-p-004");
 
   await app.press("id:post-p-004");
-  await app.waitFor("id:detail-page");
-  await app.waitFor("id:video-0");
-  // 视频按 16:9 展示，不再在宽卡片里出现大片黑边
-  const videoFrame = app.layout("id:video-0");
-  expect(videoFrame).toBeTruthy();
-  expect(videoFrame!.width / videoFrame!.height).toBeGreaterThan(1.6);
-  expect(videoFrame!.width / videoFrame!.height).toBeLessThan(1.95);
-  expect(app.shows("id:video-0-play")).toBe(true);
-  expect(app.shows("id:video-0-seek")).toBe(true);
-  expect(app.shows("id:video-0-mute")).toBe(true);
-  expect(app.shows("id:video-0-volume")).toBe(true);
+  await app.waitFor("id:viewer");
+  await app.waitFor("id:viewer-video");
+  expect(app.shows("id:detail-page")).toBe(false);
+  expect(app.shows("id:viewer-video-play")).toBe(true);
+  expect(app.shows("id:viewer-video-seek")).toBe(true);
+  expect(app.shows("id:viewer-video-mute")).toBe(true);
+  expect(app.shows("id:viewer-video-volume")).toBe(true);
   expect(app.shows("label:播放视频")).toBe(true);
-  expect(joined(app, "id:detail-page")).toContain("原始视频");
+  expect(joined(app, "id:viewer-info")).toContain("雨夜短片");
 
   // 切换播放/暂停
-  await app.press("id:video-0-play");
+  await app.press("id:viewer-video-play");
   await app.wait(30);
   expect(app.shows("label:暂停视频")).toBe(true);
-  await app.press("id:video-0-play");
+  await app.press("id:viewer-video-play");
   await app.wait(30);
   expect(app.shows("label:播放视频")).toBe(true);
 
   // 静音切换
-  await app.press("id:video-0-mute");
+  await app.press("id:viewer-video-mute");
   await app.wait(30);
   expect(app.shows("label:取消静音")).toBe(true);
 
-  // 无媒体帖
-  await app.press("id:detail-back");
+  // 「更多」里保留附加下载项
+  await app.press("id:viewer-more");
+  await app.waitFor("id:viewer-more-dialog");
+  expect(joined(app, "id:viewer-more-dialog")).toContain("原始视频");
+  await app.press("id:viewer-more-close");
+  await app.wait(50);
+  await app.press("id:viewer-close");
+  await app.waitFor("id:browse-page");
+
+  // 无媒体帖：留在画廊并弹出轻量提示，不进入空查看器
   await app.waitFor("id:post-p-013");
   await app.press("id:post-p-013");
-  await app.waitFor("id:detail-page");
-  expect(app.shows("label:下载图集 (ZIP)")).toBe(false);
-  expect(joined(app, "id:detail-page")).toContain("这个帖子没有媒体，也没有下载项。");
-  expect(joined(app, "id:detail-page")).toContain("该帖子没有可展示的媒体。");
+  await app.waitFor("id:post-open-dialog");
+  const empty = joined(app, "id:post-open-dialog");
+  expect(empty).toContain("没有可展示的媒体");
+  expect(empty).toContain("该帖子没有可展示的媒体。");
+  expect(app.shows("id:viewer")).toBe(false);
+  expect(app.shows("id:download-album")).toBe(false);
+  await app.press("id:post-open-close");
+  await app.wait(50);
+  expect(app.shows("id:post-open-dialog")).toBe(false);
+  expect(app.shows("id:browse-page")).toBe(true);
 });
 
-test("详情加载失败：not-found 给出错误页并可返回列表", async () => {
+test("图集加载失败：轻量对话框给出原因并可重试或返回列表", async () => {
   const host = makeHost();
   const app = await openApp(host);
   await app.waitFor("id:post-p-002");
   host.state.failDetail = { code: "not-found", message: "帖子不存在或已被删除" };
   await app.press("id:post-p-002");
-  await app.waitFor("text:详情加载失败");
-  const text = joined(app, "id:detail-page");
+  await app.waitFor("id:post-open-dialog");
+  const text = joined(app, "id:post-open-dialog");
+  expect(text).toContain("详情加载失败");
   expect(text).toContain("内容不存在");
   expect(text).toContain("帖子不存在或已被删除");
-  await app.press("id:detail-back");
-  await app.wait(30);
+  expect(app.shows("id:viewer")).toBe(false);
   expect(app.shows("id:detail-page")).toBe(false);
+  await app.press("id:post-open-close");
+  await app.wait(40);
+  expect(app.shows("id:post-open-dialog")).toBe(false);
   expect(app.shows("id:browse-page")).toBe(true);
 });
 
@@ -560,23 +570,24 @@ test("下载闭环：媒体/图集/网盘链接入队，轮询推进，完成后
   const app = await openApp(host);
   await app.waitFor("id:post-p-001");
   await app.press("id:post-p-001");
-  await app.waitFor("id:media-download-0");
+  await app.waitFor("id:viewer");
+  await app.waitFor("id:viewer-image");
 
-  // 1) 单张媒体
-  await app.press("id:media-download-0");
+  // 1) 当前媒体（查看器主按钮）
+  await app.press("id:viewer-download-info");
   await app.waitFor("text:已加入下载队列");
   expect(host.state.tasks).toHaveLength(1);
   expect(host.state.tasks[0]).toMatchObject({ kind: "single", postId: "p-001", status: "queued" });
-  // 侧栏“下载中心”徽标显示进行中数量
-  expect(joined(app, "id:nav-downloads")).toContain("1");
 
-  // 2) 整帖 ZIP
+  // 2-4) 整帖 ZIP、网盘下载项与直链下载项都在「更多」对话框里
+  await app.press("id:viewer-more");
+  await app.waitFor("id:viewer-more-dialog");
   await app.press("id:download-album");
   await app.waitFor("text:已加入下载队列：图集打包为 ZIP");
   expect(host.state.tasks[1]).toMatchObject({ kind: "album", postId: "p-001" });
   expect(host.state.tasks[1].title).toBe("城市夜景.zip");
 
-  // 3) 网盘下载项（非直链，带解压密码）
+  // 网盘下载项（非直链，带解压密码）
   await app.press("id:download-option-0");
   await app.waitFor("text:已加入下载队列：整帖 ZIP（网盘链接）");
   expect(host.state.tasks[2]).toMatchObject({ kind: "external", password: "vitrine" });
@@ -585,11 +596,18 @@ test("下载闭环：媒体/图集/网盘链接入队，轮询推进，完成后
   expect(opt.password).toBe("vitrine");
   expect(opt.filename).toBe("城市夜景.zip");
 
-  // 4) 直链下载项
+  // 直链下载项
   await app.press("id:download-option-1");
   await app.waitFor("text:已加入下载队列：直链 ZIP");
   expect(host.state.tasks[3]).toMatchObject({ kind: "external", password: null });
   await app.wait(30);
+  await app.press("id:viewer-more-close");
+  await app.wait(50);
+  await app.press("id:viewer-close");
+  await app.waitFor("id:browse-page");
+
+  // 侧栏“下载中心”徽标显示进行中数量
+  expect(joined(app, "id:nav-downloads")).toContain("4");
 
   // 打开下载中心
   await app.press("id:nav-downloads");
@@ -839,7 +857,7 @@ async function clearToasts(app: App): Promise<void> {
   await app.wait(60);
 }
 
-test("设置：下载目录、并发数、代理校验、主题切换、缓存清理、诊断与外链", async () => {
+test("设置：Luma 极简三组表单，主题/下载/缓存与高级设置对话框", async () => {
   const host = makeHost({ pickFolder: "D:\\VitrineDownloads" });
   const app = await openApp(host);
   await app.waitFor("id:browse-page");
@@ -848,23 +866,52 @@ test("设置：下载目录、并发数、代理校验、主题切换、缓存�
   await app.waitFor("id:settings-version");
 
   let page = joined(app, "id:settings-page");
-  expect(page).toContain("更改会立即生效并保存到本地数据目录");
+  expect(page).toContain("所有更改立即生效，并保存到本地数据目录");
+  expect(page).toContain("外观");
+  expect(page).toContain("下载与存储");
+  expect(page).toContain("关于");
+  expect(page).toContain("图片圆角");
+  expect(page).toContain("14 px");
+  expect(page).toContain("跟随系统，或固定浅色 / 深色");
   expect(page).toContain("C:\\Users\\mock\\Downloads\\Vitrine");
+  // 主页只保留原型三组极简设置：代理、并发、诊断与外链都收进高级设置
+  expect(page).not.toContain("代理模式");
+  expect(page).not.toContain("同时下载数");
+  expect(page).not.toContain("运行诊断");
+  expect(page).not.toContain("插件规范文档");
+  expect(app.shows("id:settings-advanced")).toBe(true);
+  expect(app.shows("id:settings-concurrency")).toBe(false);
+  expect(app.shows("id:settings-proxy-mode")).toBe(false);
 
-  // 下载目录
+  // 保存位置（桌面点击整行选择文件夹）
   await app.press("id:settings-choose-dir");
   await app.waitFor("text:下载目录已更新");
   expect(host.state.settings.downloadDir).toBe("D:\\VitrineDownloads");
   expect(joined(app, "id:settings-page")).toContain("D:\\VitrineDownloads");
   await clearToasts(app);
 
-  // 打开下载目录
-  await app.press("id:settings-open-dir");
-  await app.wait(30);
-  expect(host.state.openDownloadDirCalls).toBe(1);
+  // 主题
+  await app.press("id:settings-theme-dark");
+  await app.waitFor("text:主题已切换为「深色」");
+  expect(host.state.settings.theme).toBe("dark");
+  await clearToasts(app);
+  await app.press("id:settings-theme-light");
+  await app.waitFor("text:主题已切换为「浅色」");
+  expect(host.state.settings.theme).toBe("light");
+  await clearToasts(app);
 
-  // 同时下载数：默认 3 → 选 2 个
-  expect(joined(app, "id:settings-concurrency")).toContain("3 个");
+  // 缓存上限：通过对话框修改
+  await app.press("id:settings-cache-limit");
+  await app.waitFor("id:cache-limit-dialog");
+  await app.press("text:8 GB");
+  await app.waitFor("text:缓存上限已更新");
+  expect(host.state.settings.cacheLimitBytes).toBe(8 * 1024 * 1024 * 1024);
+  await clearToasts(app);
+
+  // 高级设置对话框：并发、缓存清理、代理、数据与诊断、协议外链
+  await app.press("id:settings-advanced");
+  await app.waitFor("id:settings-advanced-dialog");
+  expect(joined(app, "id:settings-advanced-dialog")).toContain("3 个");
   await app.press("id:settings-concurrency");
   await app.wait(60);
   await app.press("text:2 个");
@@ -872,10 +919,19 @@ test("设置：下载目录、并发数、代理校验、主题切换、缓存�
   expect(host.state.settings.downloadConcurrency).toBe(2);
   await clearToasts(app);
 
-  // 代理：无效地址禁用保存并提示格式
+  // 媒体缓存统计与清理从主设置页收进高级设置
+  expect(joined(app, "id:settings-cache-usage")).toContain("已用 8.00 MB / 8 GB");
+  await app.press("id:settings-clear-cache");
+  await app.waitFor("text:媒体缓存已清空");
+  expect(host.state.cacheCleared).toBe(1);
+  await app.waitFor("text:已用 0 B / 8 GB");
+  await clearToasts(app);
+
+  await app.scroll("id:settings-advanced-scroll", 220);
+  await app.wait(60);
   await app.type("id:settings-proxy-url", "not-a-url");
   await app.wait(30);
-  expect(joined(app, "id:settings-page")).toContain("格式应为 http://host:port 或 socks5://host:port");
+  expect(joined(app, "id:settings-advanced-dialog")).toContain("格式应为 http://host:port 或 socks5://host:port");
   expect(app.enabled("id:settings-proxy-save")).toBe(false);
   await app.clear("id:settings-proxy-url");
   await app.type("id:settings-proxy-url", "http://127.0.0.1:7890");
@@ -885,73 +941,32 @@ test("设置：下载目录、并发数、代理校验、主题切换、缓存�
   await app.waitFor("text:代理地址已保存");
   expect(host.state.settings.proxyUrl).toBe("http://127.0.0.1:7890");
   await clearToasts(app);
-
-  // 自定义模式（带地址）
   await app.press("id:settings-proxy-mode-custom");
   await app.waitFor("text:已启用自定义代理");
   expect(host.state.settings.proxyMode).toBe("custom");
-  expect(joined(app, "id:settings-page")).toContain("当前生效：自定义代理");
+  expect(joined(app, "id:settings-advanced-dialog")).toContain("当前生效：自定义代理");
   await clearToasts(app);
-
-  // 切到直连模式
   await app.press("id:settings-proxy-mode-direct");
   await app.waitFor("text:已切换为不使用代理");
   expect(host.state.settings.proxyMode).toBe("direct");
   await clearToasts(app);
 
-  // 主题：深色立即生效并保存
-  await app.press("id:settings-theme-dark");
-  await app.waitFor("text:主题已切换为「深色」");
-  expect(host.state.settings.theme).toBe("dark");
-  await clearToasts(app);
-  // 回到浅色
-  await app.press("id:settings-theme-light");
-  await app.waitFor("text:主题已切换为「浅色」");
-  expect(host.state.settings.theme).toBe("light");
-  await clearToasts(app);
-
-  // 缓存统计与清理
-  await app.waitFor("text:12 个文件 · 占总上限 0%");
-  const usage = joined(app, "id:settings-cache-usage");
-  expect(usage).toContain("8.00 MB / 2.00 GB");
-  await app.press("id:settings-clear-cache");
-  await app.waitFor("text:媒体缓存已清空");
-  expect(host.state.cacheCleared).toBe(1);
-  await app.waitFor("id:settings-cache-usage");
-  await app.wait(50);
-  expect(joined(app, "id:settings-cache-usage")).toContain("0 B / 2.00 GB");
-  await clearToasts(app);
-
-  // 缓存上限修改 → 刷新统计后显示新上限
-  await app.press("id:settings-cache-limit");
-  await app.wait(60);
-  await app.press("text:8 GB");
-  await app.waitFor("text:缓存上限已更新");
-  expect(host.state.settings.cacheLimitBytes).toBe(8 * 1024 * 1024 * 1024);
-  await app.wait(50);
-  expect(joined(app, "id:settings-cache-usage")).toContain("/ 8.00 GB");
-  await clearToasts(app);
-
-  // 数据目录与诊断
+  let adv = joined(app, "id:settings-advanced-dialog");
+  expect(adv).toContain("C:\\Users\\mock\\AppData\\Vitrine");
+  expect(adv).toContain("运行中的插件实例：1");
+  expect(adv).toContain("宿主状态正常");
   await app.press("id:settings-open-data");
   await app.wait(30);
   expect(host.state.openDataDirCalls).toBe(1);
-  page = joined(app, "id:settings-page");
-  expect(page).toContain("C:\\Users\\mock\\AppData\\Vitrine");
-  expect(page).toContain("运行中的插件实例：1");
-  expect(page).toContain("宿主状态正常");
+  await app.press("id:settings-open-dir");
+  await app.wait(30);
+  expect(host.state.openDownloadDirCalls).toBe(1);
 
-  // 关于：版本、更新面板与外链
-  expect(page).toContain("v0.6.1");
-  expect(page).toContain("NSH 0.12.0");
-  expect(page).toContain("build 13");
-  expect(joined(app, "id:settings-version")).toContain("v0.6.1 · build 13 · NSH 0.12.0");
   await app.press("id:settings-repo");
   await app.wait(50);
   expect(app.openedUrls()).toContain("https://github.com/tiramission/vitrine");
   await app.press("id:settings-spec");
   await app.wait(50);
-  expect(app.openedUrls().length).toBe(2);
   expect(app.openedUrls()[1]).toContain("plugin-spec");
   await app.press("id:settings-website");
   await app.wait(50);
@@ -959,6 +974,14 @@ test("设置：下载目录、并发数、代理校验、主题切换、缓存�
   await app.press("id:settings-privacy");
   await app.wait(50);
   expect(app.openedUrls().some((u) => u.includes("PRIVACY.md"))).toBe(true);
+  await app.press("id:settings-advanced-close");
+  await app.wait(50);
+  expect(app.shows("id:settings-advanced-dialog")).toBe(false);
+
+  // 关于：极简版本行
+  page = joined(app, "id:settings-page");
+  expect(joined(app, "id:settings-version")).toContain("v0.6.2 · NSH 0.12.0");
+  expect(page).not.toContain("build 13");
 
   // 设置已逐次写入宿主
   expect(host.state.settingsSaves.length).toBeGreaterThanOrEqual(6);
@@ -977,7 +1000,7 @@ test("设置：保存失败时提示错误并保留旧值", async () => {
   expect(host.state.settings.theme).toBe("system");
 });
 
-test("设置页遵循 Luma 单列分组：不保留界面预览调试入口，保留规范与协议链接", async () => {
+test("设置页遵循 Luma 极简分组：高级设置收纳规范与协议链接，不留界面预览入口", async () => {
   const host = makeHost();
   const app = await openApp(host);
   await app.waitFor("id:browse-page");
@@ -985,7 +1008,12 @@ test("设置页遵循 Luma 单列分组：不保留界面预览调试入口，�
   await app.waitFor("id:settings-page");
   expect(app.shows("id:settings-open-gallery")).toBe(false);
   expect(joined(app)).not.toContain("界面预览");
-  expect(app.shows("id:settings-spec")).toBe(true);
+  expect(app.shows("id:settings-spec")).toBe(false);
+  expect(app.shows("id:settings-wit")).toBe(false);
+  await app.press("id:settings-advanced");
+  await app.waitFor("id:settings-advanced-dialog");
+  await app.scroll("id:settings-advanced-scroll", 700);
+  await app.waitFor("id:settings-spec");
   expect(app.shows("id:settings-wit")).toBe(true);
   await app.press("id:settings-wit");
   await app.waitFor("id:wit-page");
@@ -1018,10 +1046,14 @@ test("桌面端：Luma 58px 顶栏只放来源切换与搜索/下载/设置，�
   expect(nav!.y + nav!.height).toBeLessThanOrEqual(bar!.y + bar!.height + 1);
 
   await app.press("id:post-p-001");
-  await app.waitFor("id:detail-page");
+  await app.waitFor("id:viewer");
   await app.wait(30);
+  // 查看器是全屏暗色覆盖层，先关闭回到画廊；顶栏来源仍可展开筛选
   expect(joined(app, "id:top-source")).toContain("示例站点");
-  // 详情页不再有独立子顶栏上下文，点击顶栏来源回到浏览并展开筛选
+  await app.keyboard.press("escape");
+  await app.wait(40);
+  expect(app.shows("id:viewer")).toBe(false);
+  expect(app.shows("id:detail-page")).toBe(false);
   expect(app.shows("id:titlebar-context")).toBe(false);
   await app.press("id:top-source");
   await app.waitFor("id:browse-page");
@@ -1091,8 +1123,11 @@ test("应用内更新：已是最新、手动检查、前往发布页与失败�
   expect(host.state.updateCheckCalls).toBe(1);
 
   await app.press("id:nav-settings");
-  await app.waitFor("id:update-panel");
-  await app.press("id:update-check");
+  await app.waitFor("id:settings-page");
+  // 极简设置页不放长更新面板：点击「检查更新」才打开对话框并触发检查
+  expect(app.shows("id:update-panel")).toBe(false);
+  await app.press("id:settings-check-update");
+  await app.waitFor("id:update-dialog");
   await app.waitFor("id:update-latest");
   expect(joined(app, "id:update-latest")).toContain("已是最新版本");
   expect(host.state.updateCheckCalls).toBe(2);
@@ -1123,9 +1158,7 @@ test("应用内更新：已是最新、手动检查、前往发布页与失败�
   expect(joined(app, "id:update-error")).toContain("network unreachable");
   await app.press("id:update-retry");
   await app.waitFor("id:update-latest");
-  expect(host.state.updateCheckCalls).toBe(5);
 });
-
 // ---------------------------------------------------------------------------
 // 移动端（Android）：紧凑布局、抽屉、系统返回键、灯箱手势、文件选择器与设置
 // ---------------------------------------------------------------------------
@@ -1187,15 +1220,15 @@ test("移动端：底部浮动 Dock 导航与筛选弹层，系统返回键依�
   expect(app.shows("id:settings-page")).toBe(false);
   expect(app.shows("id:browse-page")).toBe(true);
 
-  // 详情页隐藏 Dock；返回键退回浏览页
+  // 图集直接进入查看器并隐藏 Dock；返回键关闭查看器回到浏览页
   await app.scroll("id:browse-scroll", 340);
   await app.wait(60);
   await app.press("id:post-p-001");
-  await app.waitFor("id:detail-page");
+  await app.waitFor("id:viewer");
   expect(app.shows("id:mobile-dock")).toBe(false);
   await app.back();
   await app.wait(80);
-  expect(app.shows("id:detail-page")).toBe(false);
+  expect(app.shows("id:viewer")).toBe(false);
   expect(app.shows("id:browse-page")).toBe(true);
   expect(app.shows("id:mobile-dock")).toBe(true);
 });
@@ -1250,10 +1283,9 @@ test("移动端：灯箱底部缩放条与左右滑动切换，返回键关闭�
   await app.scroll("id:browse-scroll", 340);
   await app.wait(60);
   await app.press("id:post-p-001");
-  await app.waitFor("id:media-open-0");
-  await app.press("id:media-open-0");
   await app.waitFor("id:viewer");
   await app.waitFor("id:viewer-image");
+  expect(app.shows("id:detail-page")).toBe(false);
 
   // 紧凑布局：左右箭头隐藏，缩放移到底部缩放条
   expect(app.shows("id:viewer-prev")).toBe(false);
@@ -1281,11 +1313,13 @@ test("移动端：灯箱底部缩放条与左右滑动切换，返回键关闭�
   await app.wait(150);
   expect(joined(app, "id:viewer")).toContain("1 / 4");
 
-  // 返回键关闭灯箱，留在详情页
+  // 返回键关闭查看器，回到浏览页
   await app.back();
   await app.wait(80);
   expect(app.shows("id:viewer")).toBe(false);
-  expect(app.shows("id:detail-page")).toBe(true);
+  expect(app.shows("id:detail-page")).toBe(false);
+  expect(app.shows("id:browse-page")).toBe(true);
+  expect(app.shows("id:mobile-dock")).toBe(true);
 });
 
 test("移动端：安装插件走系统文件选择器，按字节检查并安装", async () => {
@@ -1355,29 +1389,52 @@ test("移动端：安装插件走系统文件选择器，按字节检查并安�
   expect(host.state.plugins).toHaveLength(1);
 });
 
-test("移动端：设置页用复制路径替代打开文件夹，下载中心不显示桌面文件夹动作", async () => {  const host = makeHost();
+test("移动端：Luma 四行设置，复制路径与高级设置对话框", async () => {
+  const host = makeHost();
   addTask(host.state, "task-m1", { title: "城市夜景.zip", kind: "album", status: "done", progress: 100, filePath: "C:\\mock\\城市夜景.zip" });
   const app = await openApp(host, PHONE);
   await app.waitFor("id:browse-page");
   await app.press("id:nav-settings");
   await app.waitFor("id:settings-page");
 
-  // 桌面文件夹动作隐藏，换成复制路径
+  // 原型四行列表：外观 / 下载位置 / 缓存 / 关于，外加克制的「高级设置」入口
+  expect(app.shows("id:settings-mobile-list")).toBe(true);
+  expect(app.shows("id:settings-theme-row")).toBe(true);
+  expect(app.shows("id:settings-check-update")).toBe(true);
   expect(app.shows("id:settings-choose-dir")).toBe(false);
   expect(app.shows("id:settings-open-dir")).toBe(false);
   expect(app.shows("id:settings-open-data")).toBe(false);
   expect(app.shows("id:settings-copy-dir")).toBe(true);
-  expect(app.shows("id:settings-copy-data")).toBe(true);
+  expect(app.shows("id:settings-copy-data")).toBe(false);
+
+  // 主题在移动端用选择对话框
+  await app.press("id:settings-theme-row");
+  await app.waitFor("id:theme-dialog");
+  await app.press("id:settings-theme-option-dark");
+  await app.waitFor("text:主题已切换为「深色」");
+  expect(host.state.settings.theme).toBe("dark");
+  await app.waitFor("id:settings-page");
+  await clearToasts(app);
 
   await app.press("id:settings-copy-dir");
   await app.waitFor("text:下载目录已复制");
   expect(app.clipboard()).toBe(host.state.settings.downloadDir);
   await clearToasts(app);
 
+  // 数据目录复制收进高级设置
+  await app.press("id:settings-advanced");
+  await app.waitFor("id:settings-advanced-dialog");
+  await app.scroll("id:settings-advanced-scroll", 600);
+  await app.wait(80);
+  expect(app.shows("id:settings-open-data")).toBe(false);
+  expect(app.shows("id:settings-open-dir")).toBe(false);
+  expect(app.shows("id:settings-copy-data")).toBe(true);
   await app.press("id:settings-copy-data");
   await app.waitFor("text:数据目录已复制");
   expect(app.clipboard()).toBe("C:\\Users\\mock\\AppData\\Vitrine");
   await clearToasts(app);
+  await app.press("id:settings-advanced-close");
+  await app.wait(50);
 
   // 下载中心：任务行不提供“打开所在文件夹”，顶栏不提供“打开下载目录”
   await app.press("id:nav-downloads");
@@ -1429,7 +1486,13 @@ test("桌面窄窗：同样进入紧凑布局，但保留触控不相关的桌�
   await app.waitFor("id:settings-page");
   expect(app.shows("id:settings-choose-dir")).toBe(true);
   expect(app.shows("id:settings-copy-dir")).toBe(false);
+  expect(app.shows("id:settings-open-data")).toBe(false);
+  await app.press("id:settings-advanced");
+  await app.waitFor("id:settings-advanced-dialog");
+  await app.scroll("id:settings-advanced-scroll", 600);
+  await app.wait(80);
   expect(app.shows("id:settings-open-data")).toBe(true);
+  expect(app.shows("id:settings-copy-dir")).toBe(false);
 });
 
 // ---------------------------------------------------------------------------

@@ -71,7 +71,6 @@ export const PAGE_SIZE = 15;
 
 export type Route =
   | { name: "browse" }
-  | { name: "detail"; pluginId: string; postId: string }
   | { name: "downloads" }
   | { name: "plugins" }
   | { name: "settings" }
@@ -99,7 +98,7 @@ export function closeFilterSheet() {
   filterSheetOpenSig.set(false);
 }
 export function navigate(next: Route) {
-  if (next.name !== "detail") closeViewer();
+  closeViewer();
   drawerOpenSig.set(false);
   filterSheetOpenSig.set(false);
   routeSig.set(next);
@@ -120,7 +119,7 @@ export function applyTheme(theme: string) {
 
 // 应用信息（版本 / 仓库 / 数据目录）：启动时向宿主读取一次，供侧栏与设置页展示。
 const appInfoSig = signal<{ version: string; repoUrl: string; dataDir: string }>({ version: "", repoUrl: "", dataDir: "" });
-export const appVersionLabel = () => appInfoSig().version || "0.6.1";
+export const appVersionLabel = () => appInfoSig().version || "0.6.2";
 export const appRepoUrlLabel = () => appInfoSig().repoUrl || "https://github.com/tiramission/vitrine";
 
 let initialized = false;
@@ -266,12 +265,11 @@ export async function refreshSites() {
     ensureCategories(active);
     ensureSessionLoaded(active);
   }
-  // 当前详情所属站点已不可用：回到浏览页。
-  const r = routeSig();
-  if (r.name === "detail" && !list.some((s) => s.id === r.pluginId)) {
-    routeSig.set({ name: "browse" });
-    detailSig.set(emptyDetail());
-  }
+  // 当前查看器 / 待打开帖子所属站点已不可用：回到浏览页。
+  const v = viewerSig();
+  if (v && !list.some((s) => s.id === v.pluginId)) closeViewer();
+  const open = postOpenSig();
+  if (open.pluginId && !list.some((s) => s.id === open.pluginId)) postOpenSig.set(emptyPostOpen());
 }
 
 /** 选中某个站点（侧栏点击）：展开分类并回到浏览页。 */
@@ -451,24 +449,23 @@ export function scrollPositionFor(pluginId: string): number {
 }
 
 // ---------------------------------------------------------------------------
-// 详情与密码解锁
+// 打开帖子（直接进入查看器）与密码解锁
 // ---------------------------------------------------------------------------
 
-export interface DetailState {
+export interface PostOpenState {
+  status: "idle" | "loading" | "error";
   pluginId: string | null;
   postId: string | null;
-  status: "idle" | "loading" | "ready" | "error";
-  data: PostDetail | null;
+  postTitle: string;
   error: SiteError | null;
-  passwordRequired: boolean;
 }
 
-function emptyDetail(): DetailState {
-  return { pluginId: null, postId: null, status: "idle", data: null, error: null, passwordRequired: false };
+function emptyPostOpen(): PostOpenState {
+  return { status: "idle", pluginId: null, postId: null, postTitle: "", error: null };
 }
 
-const detailSig = signal<DetailState>(emptyDetail());
-export const detailState = () => detailSig();
+const postOpenSig = signal<PostOpenState>(emptyPostOpen());
+export const postOpenState = () => postOpenSig();
 
 export interface UnlockState {
   open: boolean;
@@ -482,72 +479,71 @@ export interface UnlockState {
 const unlockSig = signal<UnlockState>({ open: false, pluginId: "", postId: "", postTitle: "", error: null, busy: false });
 export const unlockState = () => unlockSig();
 
-let detailToken = 0;
+let postOpenToken = 0;
 
-/** 打开帖子详情；收到 password-required 时弹出密码框。 */
+/** 收到完整详情后：有媒体则直接进入查看器；没有媒体则以轻量错误提示兜底。 */
+function presentPostDetail(pluginId: string, detail: PostDetail) {
+  if (detail.media.length > 0) {
+    postOpenSig.set(emptyPostOpen());
+    openViewer(pluginId, detail.summary.id, detail.summary.title, detail.media, 0, {
+      date: detail.summary.date ?? undefined,
+      excerpt: detail.summary.excerpt ?? undefined,
+      content: detail.content,
+      sourceUrl: detail.summary.sourceUrl,
+      detail,
+    });
+    return;
+  }
+  postOpenSig.set({
+    status: "error",
+    pluginId,
+    postId: detail.summary.id,
+    postTitle: detail.summary.title,
+    error: { code: "empty-media", message: "该帖子没有可展示的媒体。" },
+  });
+}
+
+/** 打开帖子：直接拉取详情并进入查看器；密码帖先弹出密码框，解锁后继续进入查看器。 */
 export async function openPost(pluginId: string, postId: string, title?: string) {
-  const token = ++detailToken;
+  const token = ++postOpenToken;
   closeViewer();
   filterSheetOpenSig.set(false);
+  drawerOpenSig.set(false);
   rememberRecentPost(pluginId, postId);
-  routeSig.set({ name: "detail", pluginId, postId });
-  detailSig.set({ pluginId, postId, status: "loading", data: null, error: null, passwordRequired: false });
+  postOpenSig.set({ status: "loading", pluginId, postId, postTitle: title ?? "", error: null });
   try {
     const data = await getPostDetail(pluginId, postId);
-    if (token !== detailToken) return;
-    detailSig.set({ pluginId, postId, status: "ready", data, error: null, passwordRequired: false });
+    if (token !== postOpenToken) return;
+    presentPostDetail(pluginId, data);
   } catch (e) {
-    if (token !== detailToken) return;
+    if (token !== postOpenToken) return;
     const err = parseError(e);
     if (err.code === "password-required") {
-      detailSig.set({ pluginId, postId, status: "error", data: null, error: err, passwordRequired: true });
+      postOpenSig.set(emptyPostOpen());
       unlockSig.set({ open: true, pluginId, postId, postTitle: title ?? "", error: null, busy: false });
     } else {
-      detailSig.set({ pluginId, postId, status: "error", data: null, error: err, passwordRequired: false });
+      postOpenSig.set({ status: "error", pluginId, postId, postTitle: title ?? "", error: err });
     }
   }
 }
 
-export function retryDetail() {
-  const d = detailSig();
-  if (!d.pluginId || !d.postId) return;
-  const title = d.data?.summary.title ?? unlockSig().postTitle;
-  void openPost(d.pluginId, d.postId, title);
+export function retryPostOpen() {
+  const st = postOpenSig();
+  if (!st.pluginId || !st.postId) return;
+  void openPost(st.pluginId, st.postId, st.postTitle);
 }
 
-/** 关闭详情并回到列表（列表保持滚动位置与已加载页）。 */
-export function closeDetail() {
-  detailToken++;
-  detailSig.set(emptyDetail());
-  unlockSig.update((u) => ({ ...u, open: false, busy: false, error: null }));
-  routeSig.set({ name: "browse" });
-}
-
-/** 详情页加载失败 / 锁定状态下的“输入密码”入口。 */
-export function promptUnlock() {
-  const d = detailSig();
-  const cur = unlockSig();
-  if (!d.pluginId || !d.postId) return;
-  unlockSig.set({
-    open: true,
-    pluginId: d.pluginId,
-    postId: d.postId,
-    postTitle: d.data?.summary.title ?? cur.postTitle,
-    error: null,
-    busy: false,
-  });
+/** 关闭打开中的提示（加载取消或错误关闭）；浏览列表保持原位。 */
+export function closePostOpen() {
+  postOpenToken++;
+  postOpenSig.set(emptyPostOpen());
 }
 
 export function closeUnlock() {
-  const u = unlockSig();
-  unlockSig.set({ ...u, open: false, busy: false, error: null });
-  // 尚未解锁成功：取消即返回列表。
-  if (detailSig().status !== "ready") {
-    closeDetail();
-  }
+  unlockSig.update((u) => ({ ...u, open: false, busy: false, error: null }));
 }
 
-/** 提交密码解锁；错误时保留对话框与输入并展示原因。 */
+/** 提交密码解锁；成功后直接打开查看器展示解锁后的媒体。 */
 export async function submitUnlock(password: string) {
   const u = unlockSig();
   if (!u.open) return;
@@ -555,12 +551,12 @@ export async function submitUnlock(password: string) {
   try {
     const data = await unlockPost(u.pluginId, u.postId, password);
     const cur = unlockSig();
-    // 用户可能在请求期间取消 / 关闭了密码对话框（或已离开该帖）：忽略过期的解锁结果。
+    // 用户可能在请求期间取消 / 关闭了密码对话框：忽略过期的解锁结果。
     if (!cur.open || cur.pluginId !== u.pluginId || cur.postId !== u.postId) return;
-    detailToken++;
-    detailSig.set({ pluginId: u.pluginId, postId: u.postId, status: "ready", data, error: null, passwordRequired: false });
+    postOpenToken++;
     unlockSig.update((s) => ({ ...s, open: false, busy: false, error: null }));
     toast.success("已解锁");
+    presentPostDetail(u.pluginId, data);
   } catch (e) {
     const cur = unlockSig();
     if (!cur.open || cur.pluginId !== u.pluginId || cur.postId !== u.postId) return;
@@ -577,6 +573,8 @@ export interface ViewerMeta {
   excerpt?: string;
   content?: string;
   sourceUrl?: string;
+  /** 完整帖子详情：供查看器信息面板与「更多」对话框展示下载项、链接与正文。 */
+  detail?: PostDetail;
 }
 
 export interface ViewerState {

@@ -2,6 +2,29 @@
 
 本项目的所有重要变更都记录在此文件。格式参照 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [v0.6.2] - 2027-01-02
+
+**设置页按 Luma 原型精简，图集点击直达查看器（取消独立详情页）**（Issue #36）。v0.6.1 仍保留较多设置噪音与中转详情长页；本版以已确认原型为准：设置页收敛为三组（桌面）/ 四行（移动），高级能力收进「高级设置」对话框；点击作品卡直接打开全屏查看器，完整正文与全部下载项收进「更多」对话框。
+
+### 变更
+
+- **设置页（按原型极简重构）**：桌面主页面只保留外观（主题分段 + 图片圆角 14 px）、下载与存储（保存位置 + 缓存上限）、关于（Vitrine 版本行 + 克制的检查更新按钮）；移动端四行列表（外观 / 下载位置 / 缓存 / 关于 Vitrine，主题在移动端用选择对话框）；版本行改为 `v0.6.2 · NSH 0.12.0`，移除 `build` 展示与界面预览残留；底部仅保留单个 ghost「高级设置」入口。
+- **高级设置对话框**：下载并发（1–4）、桌面媒体缓存统计与清理、代理模式 / 地址校验 / 当前生效提示、数据目录（打开 / 复制 / 打开下载目录）、运行诊断与刷新、产品官网 / GitHub 仓库 / 插件规范 / WIT 协议 / 隐私说明外链全部收进 `settings-advanced-dialog`（`Scroll testID="settings-advanced-scroll"`），支持触控隐藏桌面文件夹动作。
+- **缓存上限与主题对话框**：桌面缓存上限整行点击打开 `cache-limit-dialog` 选择 512 MB–8 GB（当前项带「· 当前」），主题分段 `settings-theme-light/dark/system` 保留；`cache-limit-dialog` / `theme-dialog` 成功后自动关闭。
+- **更新对话框**：关于区「检查更新」打开 `update-dialog`（内部 `Scroll maxHeight 540` 包 `UpdatePanel`），进入设置页时若已发现待安装更新则初始即打开；更新说明 Markdown、下载 / 立即安装 / 退出时安装 / 失败重试保持；修复自动打开更新对话框时在 effect 内写信号的警告。
+- **移除详情页**：删除 `src/pages/DetailPage.tsx` 与 `detail` 路由；`store.ts` 用 `PostOpenState` 替换 `DetailState`，`openPost` 直接拉取详情并在有媒体时 `presentPostDetail` 打开查看器，密码帖解锁成功后同样直达查看器，取消解锁留在浏览页；`ViewerMeta` 增加完整 `detail`。
+- **打开图集兜底**：新建 `src/components/PostOpenNotice.tsx`：加载时显示 `post-open-loading` 轻量浮层；无媒体显示 `post-open-dialog`「没有可展示的媒体」；加载失败显示「详情加载失败」与错误原因，可重试 `post-open-retry` 或返回列表 `post-open-close`。
+- **查看器（常驻信息面板 + 更多对话框）**：删除 `viewer-info-toggle` 与信息抽屉展开状态；桌面常驻 312px 暗色 `viewer-info`（kicker、标题、来源 · 序号、摘要优先 summary.excerpt + 可选正文、分类 chips、类型 / 像素或时长 / 来源元信息，底部固定 `viewer-download-info` 主按钮 + `viewer-open-source` 原帖）；桌面顶部改为 `viewer-download` / `viewer-open-top` / `viewer-more`，移动端顶部仅关闭 / 计数 / 更多；移动端底部信息 sheet 展示标题、来源 / 日期 / 计数、2 行摘要、主按钮与原帖。
+- **查看器「更多」**：新增 `viewer-more-dialog`（关闭 `viewer-more-close`），承载完整正文、`viewer-more-download-current`、`download-album`（图集 >1）、`viewer-copy-source`、图集下载列表（`download-option-${i}` 与解压密码复制 `download-option-password-${i}`）与相关链接 `viewer-link-${i}`；保留既有缩放 / 缩略图 / 滑动 / 键盘导航与视频播放器 `viewer-video-play/seek/mute/volume` 交互。
+- **导航与返回键**：移动端 Dock 仅在 `isCompact() && viewerState() === null && !filterSheetOpen()` 时显示；Android 返回键顺序更新为 查看器 → 解锁框 → `post-open` 提示 → 筛选弹层 → 组件总览 → 其他页面（含 WIT） → 浏览页；`AppNav` 移除 `detail` 路由判断。
+- **版本与文档**：版本号升至 `v0.6.2` / `build 14`（`nsh.json`、`ext/vitrine-native/Cargo.toml`、`src/store.ts`、测试 mock）；README / DESIGN / CHANGELOG / 官网同步；官网与 README 移除详情页截图卡片，展示新设置、查看器「更多」等截图。
+
+### 质量门禁
+
+- `nsh check`、`nsh build`、`node scripts/sync-wit.mjs --check` 全部通过；`nsh test` **75 项**全通过（39 Rust 单测 + 3 Rust e2e + 33 TSX 测试）。新增 / 更新断言：设置页极简三组（含图片圆角 14 px 与原型文案）、桌面下载目录 / 主题 / 缓存上限对话框、高级设置对话框（并发 / 缓存清理 / 代理校验 / 数据目录 / 诊断 / 外链）、更新对话框（启动自动打开与手动检查）、图集直达查看器无详情与信息开关、密码帖解锁直达、视频帖直达、空媒体与加载失败 `post-open-dialog`、查看器「更多」正文 / 下载 / 解压密码 / 链接、移动端四行设置与高级设置复制、窄窗动作差异、版本 `v0.6.2 · NSH 0.12.0`。
+- 真实截图重采（真实 Windows 宿主 + 真实 `vitrine-native` 后端 + 示例插件 `fixture-site`）：`screenshots/luma/` 与 `website/assets/screenshots/luma/` 各 20 张（桌面 1360×900 浅 / 深色 13 张 + 紧凑 390×844 浅色 7 张）；重采设置浅 / 深、移动设置、查看器、移动查看器，新增查看器「更多」与桌面高级设置截图，删除详情页与设置下半旧截图；已人工检查并对照原型。
+- 限制说明：本机无 Android 真机 / 模拟器；紧凑布局与查看器仍由 Windows 宿主 390×844 渲染与无头测试验证。
+
 ## [v0.6.1] - 2027-01-02
 
 **对齐流光 Luma 原型：除浏览 / WIT 主体外的全部页面与壳层按已确认设计重做**（Issue #34）。v0.6.0 的 Luma 落地基本沿用旧 Atelier 结构仅替换配色；本版以 `vitrine-redesign-directions.html` 原型为唯一视觉基准，重做桌面导轨 / 顶栏、来源、下载、设置、详情、查看器，并移除 WIT 页突兀的底部复制按钮。

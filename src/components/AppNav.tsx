@@ -105,7 +105,7 @@ export function DesktopRail() {
         <AppIcon size={36} />
       </View>
       <View class="flex-1 w-full items-center" style={{ gap: 8 }}>
-        <RailItem icon="images" label="浏览" active={r() === "browse" || r() === "detail"} onPress={() => navigate({ name: "browse" })} testID="nav-browse" />
+        <RailItem icon="images" label="浏览" active={r() === "browse"} onPress={() => navigate({ name: "browse" })} testID="nav-browse" />
         <RailItem icon="puzzle" label="来源" active={r() === "plugins"} onPress={() => navigate({ name: "plugins" })} testID="nav-plugins" />
         <RailItem
           icon="download"
@@ -286,7 +286,7 @@ export function MobileDock() {
       testID="mobile-dock"
     >
       <View class="flex-row items-stretch w-full" style={{ height: DOCK_HEIGHT }}>
-        <DockItem icon="images" label="浏览" active={r() === "browse" || r() === "detail"} onPress={() => navigate({ name: "browse" })} testID="nav-browse" />
+        <DockItem icon="images" label="浏览" active={r() === "browse"} onPress={() => navigate({ name: "browse" })} testID="nav-browse" />
         <DockItem icon="puzzle" label="来源" active={r() === "plugins"} onPress={() => navigate({ name: "plugins" })} testID="nav-plugins" />
         <DockItem
           icon="download"
