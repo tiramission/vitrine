@@ -281,7 +281,7 @@ fn ring_provider() -> std::sync::Arc<rustls::crypto::CryptoProvider> {
 /// surfaced as `后台任务失败：task N panicked with message "event loop thread panicked"`.
 /// A bundled root store behaves identically on Windows, Linux and Android and needs no host
 /// integration. ALPN is set explicitly because a preconfigured config bypasses reqwest's defaults.
-fn tls_config() -> Result<rustls::ClientConfig, String> {
+pub(crate) fn tls_config() -> Result<rustls::ClientConfig, String> {
     ensure_crypto_provider();
     let mut roots = rustls::RootCertStore::empty();
     roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());

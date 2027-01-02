@@ -8,6 +8,7 @@ import {
   checkUpdate,
   dismissUpdate,
   downloadUpdatePackage,
+  installInfo,
   installUpdateNow,
   installUpdateOnQuit,
   retryUpdate,
@@ -117,6 +118,7 @@ export function UpdateNotes(props: { notes?: string | null }) {
 
 export function UpdatePanel() {
   const st = () => updateState();
+  const info = () => installInfo();
   const phase = () => st().phase;
   const update = () => st().update;
   const busy = () => phase() === "checking" || phase() === "downloading" || phase() === "installing";
@@ -153,6 +155,17 @@ export function UpdatePanel() {
             onPress={() => void checkUpdate(true)}
             testID="update-check"
           />
+        </If>
+      </View>
+
+      <View class="gap-1" testID="update-install-mode">
+        <Text class={cx("text-muted-foreground", pick("text-[11px]", "text-xs"))} style={{ lineHeight: isTouch() ? 18 : 16 }}>
+          {`当前安装方式：${info().modeLabel} · ${info().strategy}`}
+        </Text>
+        <If when={!!info().manualOnlyReason}>
+          <Text class={cx("text-warning", pick("text-[11px]", "text-xs"))} style={{ lineHeight: isTouch() ? 18 : 16 }}>
+            {info().manualOnlyReason ?? ""}
+          </Text>
         </If>
       </View>
 
@@ -245,7 +258,7 @@ export function UpdatePanel() {
                 </Text>
               </View>
               <ProgressBar value={s.progress} testID="update-progress" />
-              <Text class={cx("text-muted-foreground", pick("text-[11px]", "text-xs"))}>支持断点续传；下载完成后会自动校验安装包。</Text>
+              <Text class={cx("text-muted-foreground", pick("text-[11px]", "text-xs"))}>下载完成后会自动校验安装包。</Text>
             </View>
           );
         }
@@ -272,7 +285,7 @@ export function UpdatePanel() {
                   onPress={() => void installUpdateNow()}
                   testID="update-install"
                 />
-                <If when={isDesktop()}>
+                <If when={isDesktop() && info().supportsInstallOnQuit}>
                   <Button
                     label="退出时安装"
                     size="sm"
@@ -293,7 +306,13 @@ export function UpdatePanel() {
             <View class="flex-row items-center gap-2 py-1" testID="update-installing">
               <Spinner size={15} tone="primary" />
               <Text class="flex-1 text-xs text-muted-foreground" style={{ lineHeight: 18 }}>
-                {isDesktop() ? `正在安装 v${u.version}，应用即将重启…` : `正在准备安装 v${u.version}…`}
+                {info().customBackend
+                  ? `正在运行 ${
+                      info().mode === "msix" ? "MSIX 部署" : "安装程序"
+                    } 安装 v${u.version}，应用即将重启…`
+                  : isDesktop()
+                    ? `正在安装 v${u.version}，应用即将重启…`
+                    : `正在准备安装 v${u.version}…`}
               </Text>
             </View>
           );
@@ -305,6 +324,14 @@ export function UpdatePanel() {
               <Banner tone="danger" icon="circle-alert" message={s.error ?? "更新失败，请重试。"} />
               <View class="flex-row items-center gap-2 flex-wrap">
                 <Button label="重试" size="sm" variant="outline" icon="rotate-ccw" onPress={() => retryUpdate()} testID="update-retry" />
+                <Button
+                  label="前往发布页"
+                  size="sm"
+                  variant="ghost"
+                  icon="external-link"
+                  onPress={() => void openExternal(`${appRepoUrlLabel()}/releases/latest`)}
+                  testID="update-open-release"
+                />
                 <If when={!!u}>
                   <Button label="稍后" size="sm" variant="ghost" onPress={() => dismissUpdate()} testID="update-dismiss" />
                 </If>

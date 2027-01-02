@@ -237,10 +237,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: native-shell/setup-nsh@v1
-        with:
-          version: ${{ env.NSH_VERSION }}
-
       - name: Download Windows package
         uses: actions/download-artifact@v8
         with:
@@ -282,21 +278,23 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          key="$RUNNER_TEMP/update.secret"
-          printf '%s' "$UPDATE_SECRET" > "$key"
-          chmod 600 "$key"
-          trap 'rm -f "$key"' EXIT
           shopt -s nullglob
-          archives=(dist/Vitrine-*-windows-x86_64.zip dist/Vitrine-*-android-aarch64.apk)
-          if [ ${#archives[@]} -eq 0 ]; then
-            echo "没有找到带版本号的更新归档" >&2
+          files=(
+            dist/Vitrine-*-windows-x86_64.zip
+            dist/Vitrine-*-windows-x86_64-setup.exe
+            dist/Vitrine-*-windows-x86_64.msix
+            dist/Vitrine-*-android-aarch64.apk
+          )
+          if [ ${#files[@]} -ne 4 ]; then
+            echo "需要恰好 4 个带版本号的发布资产（portable zip / setup.exe / msix / apk），实际 ${#files[@]} 个" >&2
             exit 1
           fi
-          nsh update-manifest "${archives[@]}" \
+          node scripts/build-update-manifest.mjs \
+            --version "${TAG#v}" \
             --notes release-notes.md \
-            --key "$key" \
             --base-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}" \
-            -o dist
+            --out dist \
+            "${files[@]}"
           ls -lh dist
 
       - name: Publish GitHub Release

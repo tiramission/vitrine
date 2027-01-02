@@ -183,6 +183,39 @@ export interface MockState {
   failUpdateCheck: string | null;
   failUpdateDownload: string | null;
   failUpdateInstall: string | null;
+  /** 当前安装形态（vitrine-native Updater 测试替身）；默认便携版以保持旧版更新流程断言。 */
+  installInfo: MockInstallInfo;
+  customUpdateResult: MockUpdate | null;
+  customUpdateProgress: MockCustomProgress;
+  customUpdateCheckCalls: number;
+  customUpdateDownloadCalls: number;
+  customUpdateInstallCalls: number;
+  customUpdateDismissCalls: number;
+  failCustomUpdateCheck: string | null;
+  failCustomUpdateDownload: string | null;
+  failCustomUpdateInstall: string | null;
+}
+
+export interface MockInstallInfo {
+  platform: string;
+  mode: string;
+  modeLabel: string;
+  strategy: string;
+  supportsInApp: boolean;
+  supportsInstallOnQuit: boolean;
+  customBackend: boolean;
+  manualOnlyReason: string | null;
+}
+
+export interface MockCustomProgress {
+  phase: string;
+  version: string;
+  received: number;
+  total: number;
+  progress: number;
+  filename: string;
+  path: string;
+  error: string;
 }
 
 export interface MockUpdate {
@@ -191,6 +224,11 @@ export interface MockUpdate {
   url: string;
   canInstall: boolean;
   shell: boolean;
+  strategy?: string;
+  assetName?: string;
+  assetSize?: number | null;
+  fallbackUrl?: string;
+  reason?: string | null;
 }
 
 export interface HostOptions {
@@ -202,6 +240,9 @@ export interface HostOptions {
   settings?: Partial<Settings>;
   inspectPreview?: (path: string, existingVersion: string | null) => InstallPreview;
   updateResult?: MockUpdate | null;
+  installInfo?: Partial<MockInstallInfo>;
+  customUpdateResult?: MockUpdate | null;
+  customUpdateProgress?: Partial<MockCustomProgress>;
 }
 
 export function makeState(options?: HostOptions): MockState {
@@ -265,6 +306,36 @@ export function makeState(options?: HostOptions): MockState {
     failUpdateCheck: null,
     failUpdateDownload: null,
     failUpdateInstall: null,
+    installInfo: {
+      platform: "windows",
+      mode: "portable",
+      modeLabel: "便携版",
+      strategy: "下载更新归档，替换程序目录后重启（保留数据与卸载信息）",
+      supportsInApp: true,
+      supportsInstallOnQuit: true,
+      customBackend: false,
+      manualOnlyReason: null,
+      ...(options?.installInfo ?? {}),
+    },
+    customUpdateResult: options?.customUpdateResult ?? null,
+    customUpdateProgress: {
+      phase: "idle",
+      version: "",
+      received: 0,
+      total: 0,
+      progress: 0,
+      filename: "",
+      path: "",
+      error: "",
+      ...(options?.customUpdateProgress ?? {}),
+    },
+    customUpdateCheckCalls: 0,
+    customUpdateDownloadCalls: 0,
+    customUpdateInstallCalls: 0,
+    customUpdateDismissCalls: 0,
+    failCustomUpdateCheck: null,
+    failCustomUpdateDownload: null,
+    failCustomUpdateInstall: null,
   };
 }
 
@@ -863,6 +934,64 @@ export function makeHost(options?: HostOptions): MockHost {
     "FileDialog.openFile": () => state.pickFile,
     "FileDialog.openFolder": () => state.pickFolder,
     "FileDialog.saveFile": () => null,
+  };
+
+  // vitrine-native Updater 测试替身：setup.exe / MSIX 安装方式的自更新流程。
+  native["Updater.installInfo"] = () => json(state.installInfo);
+  native["Updater.check"] = async () => {
+    state.customUpdateCheckCalls += 1;
+    if (state.failCustomUpdateCheck) {
+      const msg = state.failCustomUpdateCheck;
+      state.failCustomUpdateCheck = null;
+      throw new Error(msg);
+    }
+    return state.customUpdateResult ? json(state.customUpdateResult) : "null";
+  };
+  native["Updater.download"] = async () => {
+    state.customUpdateDownloadCalls += 1;
+    if (state.failCustomUpdateDownload) {
+      const msg = state.failCustomUpdateDownload;
+      state.failCustomUpdateDownload = null;
+      throw new Error(msg);
+    }
+    const version = state.customUpdateResult?.version ?? "";
+    const filename = state.customUpdateResult?.assetName ?? "Vitrine-update.bin";
+    state.customUpdateProgress = {
+      phase: "ready",
+      version,
+      received: 100,
+      total: 100,
+      progress: 100,
+      filename,
+      path: `C:\\Users\\mock\\AppData\\Vitrine\\cache\\updates\\v${version}\\${filename}`,
+      error: "",
+    };
+    return json(state.customUpdateProgress);
+  };
+  native["Updater.progress"] = () => json(state.customUpdateProgress);
+  native["Updater.install"] = async () => {
+    state.customUpdateInstallCalls += 1;
+    if (state.failCustomUpdateInstall) {
+      const msg = state.failCustomUpdateInstall;
+      state.failCustomUpdateInstall = null;
+      throw new Error(msg);
+    }
+    state.customUpdateProgress = { ...state.customUpdateProgress, phase: "installing" };
+    return "installing";
+  };
+  native["Updater.dismiss"] = () => {
+    state.customUpdateDismissCalls += 1;
+    state.customUpdateProgress = {
+      phase: "idle",
+      version: "",
+      received: 0,
+      total: 0,
+      progress: 0,
+      filename: "",
+      path: "",
+      error: "",
+    };
+    return "ok";
   };
 
   // nsh/updater 测试替身：验证检查 → 下载 → 安装 / 退出时安装 / 前往发布页的完整流程。
