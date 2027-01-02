@@ -1,5 +1,5 @@
 // vitrine-native（Rust nshm）的类型化薄封装：解析 JSON 字符串、规整错误对象。
-import { AppInfo, Downloads, Plugins, SettingsApi, Site } from "vitrine-native";
+import { AppInfo, Downloads, Plugins, SettingsApi, Site, Updater } from "vitrine-native";
 import type {
   CacheStats,
   Category,
@@ -43,6 +43,80 @@ function json<T>(text: string): T {
 export const appVersion = (): string => AppInfo.version();
 export const appRepoUrl = (): string => AppInfo.repoUrl();
 export const appDataDir = (): string => AppInfo.dataDir();
+
+// ---- 应用内自更新（按安装方式） ------------------------------------------------
+
+/** 当前安装形态与更新策略（`vitrine-native` Updater.installInfo）。 */
+export interface InstallInfo {
+  platform: string;
+  mode: string;
+  modeLabel: string;
+  strategy: string;
+  supportsInApp: boolean;
+  supportsInstallOnQuit: boolean;
+  customBackend: boolean;
+  manualOnlyReason: string | null;
+}
+
+/** setup / MSIX 自更新后端返回的更新描述（字段兼容 `nsh/updater` 的 AppUpdate）。 */
+export interface CustomUpdate {
+  version: string;
+  notes: string;
+  url: string;
+  canInstall: boolean;
+  shell: boolean;
+  strategy: string;
+  assetName: string;
+  assetSize: number | null;
+  fallbackUrl: string;
+  reason: string | null;
+}
+
+/** setup / MSIX 自更新后端的下载进度。 */
+export interface CustomUpdateProgress {
+  phase: string;
+  version: string;
+  received: number;
+  total: number;
+  progress: number;
+  filename: string;
+  path: string;
+  error: string;
+}
+
+export async function updaterInstallInfo(): Promise<InstallInfo> {
+  return json<InstallInfo>(await Updater.installInfo());
+}
+
+export async function updaterCheck(): Promise<CustomUpdate | null> {
+  const text = await Updater.check();
+  if (!text || text === "null") return null;
+  return json<CustomUpdate>(text);
+}
+
+export async function updaterDownload(): Promise<CustomUpdateProgress> {
+  return json<CustomUpdateProgress>(await Updater.download());
+}
+
+export async function updaterProgress(): Promise<CustomUpdateProgress | null> {
+  try {
+    return json<CustomUpdateProgress>(await Updater.progress());
+  } catch {
+    return null;
+  }
+}
+
+export async function updaterInstall(): Promise<void> {
+  await Updater.install();
+}
+
+export function updaterDismiss(): void {
+  try {
+    Updater.dismiss();
+  } catch {
+    // 清理失败不影响界面回到初始状态。
+  }
+}
 
 // ---- 站点与浏览 --------------------------------------------------------------
 

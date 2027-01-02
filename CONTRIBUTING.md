@@ -207,7 +207,7 @@ Closes #N
 4. `.github/workflows/release.yml` 由 `v*` 标签触发（也支持 `workflow_dispatch` 仅打包验证）：
    - `package-windows`：构建 Windows 便携包、安装器、更新归档与自签名 MSIX；
    - `package-android`：在 `ubuntu-latest` 上构建 arm64 APK；
-   - `release`：从 `CHANGELOG.md` 提取当前 tag 章节，生成并签名 `latest.json` / `latest.json.sig`，发布 GitHub Release 与 `Vitrine-msix-sign.cer`。
+   - `release`：从 `CHANGELOG.md` 提取当前 tag 章节，运行 `scripts/build-update-manifest.mjs` 生成并签名含 `variants`（portable / setup / msix）的 `latest.json` / `latest.json.sig`，发布 GitHub Release 与 `Vitrine-msix-sign.cer`。
 5. 发布后核对 Release 资产命名 `Vitrine-<版本>-<平台>-<架构>...`、更新清单签名、应用内「检查更新」与公开证书下载。
 
 发布密钥与 Secrets：

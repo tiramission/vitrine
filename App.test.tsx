@@ -1267,6 +1267,130 @@ test("应用内更新：已是最新、手动检查、前往发布页与失败�
   await app.press("id:update-retry");
   await app.waitFor("id:update-latest");
 });
+
+test("应用内更新（#38）：安装程序版走 setup.exe 静默升级，不提供退出时安装", async () => {
+  const host = makeHost({
+    installInfo: {
+      platform: "windows",
+      mode: "setup",
+      modeLabel: "安装程序安装",
+      strategy: "下载安装包后静默运行 setup.exe 覆盖升级，并自动重启",
+      supportsInApp: true,
+      supportsInstallOnQuit: false,
+      customBackend: true,
+      manualOnlyReason: null,
+    },
+    customUpdateResult: {
+      version: "0.8.0",
+      notes: "## 更新内容\n\n- 按安装方式自更新",
+      url: "https://github.com/tiramission/vitrine/releases/download/v0.8.0/Vitrine-0.8.0-windows-x86_64-setup.exe",
+      canInstall: true,
+      shell: true,
+      strategy: "下载安装包后静默运行 setup.exe 覆盖升级，并自动重启",
+      assetName: "Vitrine-0.8.0-windows-x86_64-setup.exe",
+      assetSize: 100,
+      fallbackUrl: "https://github.com/tiramission/vitrine/releases/latest",
+      reason: null,
+    },
+  });
+  const app = await openApp(host);
+  await app.waitFor("id:browse-page");
+  await app.wait(80);
+  expect([host.state.updateCheckCalls, host.state.customUpdateCheckCalls]).toEqual([0, 1]);
+  await app.waitFor("id:sidebar-update");
+  // setup 模式不再触发 nsh/updater 的便携归档检查，而是走按安装方式的 Updater 后端。
+  expect(host.state.updateCheckCalls).toBe(0);
+  expect(host.state.customUpdateCheckCalls).toBe(1);
+
+  await app.press("id:nav-settings");
+  await app.waitFor("id:update-available");
+  const panel = joined(app, "id:update-panel");
+  expect(joined(app, "id:update-install-mode")).toContain("当前安装方式：安装程序安装");
+  expect(panel).toContain("setup.exe");
+  expect(panel).toContain("发现新版本 v0.8.0");
+  expect(panel).not.toContain("## 更新内容");
+
+  await app.press("id:update-download");
+  await app.waitFor("id:update-ready-banner");
+  expect(host.state.customUpdateDownloadCalls).toBe(1);
+  expect(app.shows("id:update-on-quit")).toBe(false);
+
+  await app.press("id:update-install");
+  await app.wait(40);
+  expect(host.state.customUpdateInstallCalls).toBe(1);
+  expect(joined(app, "id:update-notice")).toContain("安装程序已启动");
+  expect(host.state.updateInstallCalls).toBe(0);
+});
+
+test("应用内更新（#38）：MSIX 缺失更新包回退发布页，部署失败可重试并打开发布页", async () => {
+  const host = makeHost({
+    installInfo: {
+      platform: "windows",
+      mode: "msix",
+      modeLabel: "MSIX 应用包",
+      strategy: "下载 MSIX 包，通过 Windows 应用包管理器就地升级并重启",
+      supportsInApp: true,
+      supportsInstallOnQuit: false,
+      customBackend: true,
+      manualOnlyReason: null,
+    },
+    customUpdateResult: {
+      version: "0.8.0",
+      notes: "MSIX 更新",
+      url: "https://github.com/tiramission/vitrine/releases/latest",
+      canInstall: false,
+      shell: true,
+      strategy: "下载 MSIX 包，通过 Windows 应用包管理器就地升级并重启",
+      assetName: "",
+      assetSize: null,
+      fallbackUrl: "https://github.com/tiramission/vitrine/releases/latest",
+      reason: "更新清单尚未提供「MSIX 应用包」安装方式的更新包，请前往发布页手动下载。",
+    },
+  });
+  const app = await openApp(host);
+  await app.waitFor("id:sidebar-update");
+  await app.press("id:nav-settings");
+  await app.waitFor("id:update-available");
+  expect(joined(app, "id:update-install-mode")).toContain("当前安装方式：MSIX 应用包");
+  expect(app.shows("id:update-download")).toBe(false);
+  await app.press("id:update-open-url");
+  await app.wait(30);
+  expect(app.openedUrls()).toContain("https://github.com/tiramission/vitrine/releases/latest");
+  await app.press("id:update-dismiss");
+  await app.wait(30);
+
+  host.state.customUpdateResult = {
+    version: "0.8.0",
+    notes: "- MSIX 更新",
+    shell: true,
+    url: "https://github.com/tiramission/vitrine/releases/download/v0.8.0/Vitrine-0.8.0-windows-x86_64.msix",
+    canInstall: true,
+    strategy: "下载 MSIX 包，通过 Windows 应用包管理器就地升级并重启",
+    assetName: "Vitrine-0.8.0-windows-x86_64.msix",
+    assetSize: 200,
+    fallbackUrl: "https://github.com/tiramission/vitrine/releases/latest",
+    reason: null,
+  };
+  await app.press("id:update-check");
+  await app.waitFor("id:update-available");
+  await app.press("id:update-download");
+  await app.waitFor("id:update-ready-banner");
+  expect(app.shows("id:update-on-quit")).toBe(false);
+
+  host.state.failCustomUpdateInstall = JSON.stringify({ code: "ERR_UPDATE_INSTALL", message: "MSIX 更新失败：部署被拒绝" });
+  await app.press("id:update-install");
+  await app.waitFor("id:update-error");
+  expect(joined(app, "id:update-error")).toContain("MSIX 更新失败：部署被拒绝");
+  expect(app.shows("id:update-open-release")).toBe(true);
+  await app.press("id:update-open-release");
+  await app.wait(30);
+  expect(app.openedUrls()).toContain("https://github.com/tiramission/vitrine/releases/latest");
+
+  await app.press("id:update-retry");
+  await app.waitFor("id:update-notice");
+  expect(host.state.customUpdateInstallCalls).toBe(2);
+  expect(joined(app, "id:update-notice")).toContain("应用即将重启");
+});
 // ---------------------------------------------------------------------------
 // 移动端（Android）：紧凑布局、抽屉、系统返回键、灯箱手势、文件选择器与设置
 // ---------------------------------------------------------------------------
@@ -1636,6 +1760,16 @@ test("移动端：设置页避让系统状态栏，行式控件保持紧凑协�
 
 test("移动端：更新面板下载后显示「安装更新」，不提供退出时安装", async () => {
   const host = makeHost({
+    installInfo: {
+      platform: "android",
+      mode: "android-apk",
+      modeLabel: "Android APK",
+      strategy: "下载 APK 后交给系统安装器；需允许「安装未知应用」",
+      supportsInApp: true,
+      supportsInstallOnQuit: false,
+      customBackend: false,
+      manualOnlyReason: null,
+    },
     updateResult: {
       version: "0.5.0",
       notes: "移动端更新",
@@ -1650,6 +1784,8 @@ test("移动端：更新面板下载后显示「安装更新」，不提供退�
   await app.press("id:sidebar-update");
   await app.waitFor("id:update-available");
   expect(app.shows("id:settings-page")).toBe(true);
+  expect(joined(app, "id:update-install-mode")).toContain("当前安装方式：Android APK");
+  expect(joined(app, "id:update-install-mode")).toContain("安装未知应用");
   await app.press("id:update-download");
   await app.waitFor("id:update-ready-banner");
   expect(app.shows("id:update-on-quit")).toBe(false);
@@ -1660,6 +1796,33 @@ test("移动端：更新面板下载后显示「安装更新」，不提供退�
   await app.wait(30);
   expect(joined(app, "id:update-notice")).toContain("安装程序已打开");
   expect(host.state.updateInstallCalls).toBe(1);
+});
+
+test("移动端：APK 更新权限错误给出「安装未知应用」中文指引", async () => {
+  const host = makeHost({
+    installInfo: {
+      platform: "android",
+      mode: "android-apk",
+      modeLabel: "Android APK",
+      strategy: "下载 APK 后交给系统安装器；需允许「安装未知应用」",
+      supportsInApp: true,
+      supportsInstallOnQuit: false,
+      customBackend: false,
+      manualOnlyReason: null,
+    },
+  });
+  const app = await openApp(host, PHONE);
+  await app.waitFor("id:browse-page");
+  await app.wait(60);
+  host.state.failUpdateCheck = "ERR_NSH_UPDATE_PERMISSION_REQUIRED";
+  await app.press("id:nav-settings");
+  await app.waitFor("id:settings-page");
+  await app.scroll("id:settings-scroll", 1400);
+  await app.wait(60);
+  await app.press("id:settings-check-update");
+  await app.waitFor("id:update-error");
+  expect(joined(app, "id:update-error")).toContain("安装未知应用");
+  expect(joined(app, "id:update-install-mode")).toContain("当前安装方式：Android APK");
 });
 
 test("桌面窄窗：同样进入紧凑布局，但保留触控不相关的桌面动作", async () => {
@@ -1939,5 +2102,8 @@ test("移动端：侧栏长标签组默认收起，展开后可收起且保留�
   await app.press(`id:tags-toggle-${SITE_ID}`);
   await app.waitFor(`id:cat-${SITE_ID}-tag-extra-8`);
 });
+
+
+
 
 

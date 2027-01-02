@@ -505,7 +505,7 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
             </div>
             <h3>应用内自更新</h3>
-            <p>启动时静默检查新版本，设置页「检查更新」打开更新对话框，展示更新说明、下载进度与安装动作。桌面端可「立即安装并重启」或「退出时安装」；Android 下载 APK 后交给系统安装器。更新清单由私钥签名，客户端用内置公钥校验。</p>
+            <p>启动时静默检查新版本，设置页「检查更新」打开更新对话框，展示当前安装方式、升级策略、更新说明与下载进度。便携版与 Android 走 NSH 更新通道（Android 下载 APK 后交给系统安装器，便携版支持「立即安装并重启」/「退出时安装」）；Windows 安装程序版通过隐藏 PowerShell 等待旧进程退出后静默运行 Inno 安装包升级并重启；MSIX 通过 Windows 包管理器部署新包并重启应用。更新清单由私钥签名，客户端用内置公钥校验。</p>
           </article>
         </div>
       </div>
@@ -672,7 +672,7 @@
                 <h3>Windows x64 <small>Windows 10 1809 及以上</small></h3>
               </div>
             </div>
-            <p>三种分发形式，任选其一。桌面端使用自绘标题栏，设置里可检查更新、下载并在重启时安装新版本。</p>
+            <p>三种分发形式，任选其一。桌面端使用自绘标题栏，设置里可按当前安装方式检查更新、下载并安装新版本（安装版 / MSIX 应用内升级，便携版立即或退出时安装）。</p>
             <div class="dl-actions">
               <a class="btn btn-primary" href="https://github.com/tiramission/vitrine/releases/latest" data-asset-suffix="-windows-x86_64-setup.exe">
                 下载安装包 <span style="font-weight:500;opacity:.75">.exe</span>
@@ -809,7 +809,7 @@
             <ol class="flow">
               <li>启动后在后台静默检查一次；失败不打扰，也可在「设置 → 关于与更新」手动检查。</li>
               <li>发现新版本展示版本号与更新说明；下载时显示字节数、总量与进度条，可随时取消或重试。</li>
-              <li>桌面端选择「立即安装并重启」或「退出时安装」；Android 下载 APK 后拉起系统安装器并提示「安装程序已打开」。</li>
+              <li>按安装方式分流：便携版与 Android 走 NSH Updater；Windows 安装程序版静默升级，MSIX 使用系统包管理器部署并重启。</li>
               <li>顶栏 / 紧凑头部的更新提示与设置页同步提示待安装版本；版本状态由单一状态机管理，错误有中文原因与重试入口。</li>
             </ol>
             <div class="panel-links">

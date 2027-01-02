@@ -4,6 +4,10 @@
 
 ## [未发布]
 
+### 新增
+
+- **按安装方式的应用内自更新（Issue #38）**：更新面板显示当前安装形态与升级策略（安装程序版 / 便携版 / MSIX / Android APK / 开发环境）。便携版与 Android 继续使用 NSH Updater（`platforms` 保持原 schema：Android 下载 APK 拉起系统安装器，便携版支持立即安装或退出时安装）；Windows 安装程序版与 MSIX 改由 `vitrine-native` 的 `Updater` 后端读取同一份签名 `latest.json` / `latest.json.sig`，按发行版新增的 `variants.windows-x86_64.{setup,msix}` 选择安装包并校验大小与 SHA-256：安装程序版通过 UTF-8 BOM PowerShell 隐藏脚本等待旧进程退出后静默运行 `setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /DIR=<安装目录>` 并写结果、成功后重启；MSIX 通过 Windows `PackageManager.AddPackageByUriAsync` + `ForceTargetAppShutdown` + `RegisterApplicationRestart` 完成部署与重启。下载支持进度轮询、取消与 `.partial` 恢复；安装形态探测覆盖 Android、MSIX 包身份、`portable.flag`、Inno uninstaller / 注册表安装位置、`nsh/app.json` 与开发环境。`scripts/build-update-manifest.mjs` 统一生成并 Ed25519 签名含 `variants` 的 superset 清单，发布流水线改为直接调用该脚本并校验恰好 4 个资产；`UpdatePanel` 对安装版 / MSIX 隐藏「退出时安装」，错误态提供前往发布页入口，Android 安装未知应用权限错误给出中文设置指引。新增 Rust updater 单测与 TSX 安装方式 / 回退 / 权限错误测试。
+
 ### 修复
 
 - **移动端设置页状态栏避让与控件密度（Issue #46）**：`SettingsPage` 内容列顶部内边距叠加 `safeInsets().top`，左右叠加 `safeInsets().left/right`，Android 状态栏不再压住「设置」标题；紧凑端标题收紧为 21px / 26 行高；`SettingRow` 紧凑端由上下堆叠改回左标题说明 + 右控件的水平行（仅「关于」等宽内容用 `stackOnCompact` 堆叠），分段控件不再 `w-full` 铺满整行；缓存上限 `Select` 在紧凑端固定 `w-24`。`Button` / `IconButton` / `Segmented` / `Select` / `Input` / `SearchInput` 触控高度与字号整体收敛（按钮 36–44dp、输入与下拉 40dp、分段 36dp / 13px、输入 15px），`Select` 只在调用方未传 `class` 时使用默认 `min-w-36`。`App.test.tsx` 新增 Android 390×844 + 安全区 32/24 设置页用例，断言标题位于安全区下方、控件高度与宽度收敛且交互正常。

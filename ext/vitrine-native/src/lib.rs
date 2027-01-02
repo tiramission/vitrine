@@ -12,6 +12,7 @@ pub mod media_cache;
 pub mod model;
 pub mod runtime;
 pub mod settings;
+pub mod updater;
 pub mod util;
 pub mod wasm_host;
 
@@ -538,6 +539,62 @@ impl SettingsApi {
     }
 }
 
+/// Per-install-mode self-update for the Windows setup.exe / MSIX channels. Portable builds and
+/// Android APKs continue to use `nsh/updater`; this module supplies the install-mode descriptor
+/// shown in the update panel for every platform and implements signed manifest handling for the
+/// two Windows package formats that cannot swap the portable archive.
+#[module]
+pub struct Updater;
+
+#[allow(non_snake_case)]
+#[module]
+impl Updater {
+    /// Detected install form and update strategy as JSON `InstallInfo`.
+    pub async fn installInfo() -> String {
+        offload(|| to_json(&crate::updater::current_install_info()))
+            .await
+            .unwrap_or_else(|e| e)
+    }
+
+    /// Checks the signed release manifest for the current install mode. Returns a JSON
+    /// `UpdateDescriptor` or the string `null` when already up to date.
+    pub async fn check() -> Result<String, String> {
+        offload(|| match crate::updater::check_for_update()? {
+            Some(update) => to_json(&update),
+            None => Ok("null".to_string()),
+        })
+        .await
+    }
+
+    /// Downloads the asset selected by the last `check`, verifies its SHA-256, and returns the
+    /// resulting JSON `DownloadState`.
+    pub async fn download() -> Result<String, String> {
+        offload(|| {
+            let state = crate::updater::download_update()?;
+            to_json(&state)
+        })
+        .await
+    }
+
+    /// Current download / install progress as JSON `DownloadState`.
+    pub async fn progress() -> String {
+        offload(|| Ok(crate::updater::download_state_json()))
+            .await
+            .unwrap_or_else(|e| e)
+    }
+
+    /// Applies the staged update according to the detected install mode (silently runs
+    /// setup.exe or deploys the MSIX in-process). The process exits on success.
+    pub async fn install() -> Result<String, String> {
+        offload(crate::updater::install_update).await
+    }
+
+    /// Clears checked-update and download state.
+    pub fn dismiss() -> String {
+        crate::updater::dismiss_update()
+    }
+}
+
 /// The crate's UI set: what `App.tsx` imports from `vitrine-native`.
 #[native_module("vitrine-native")]
 fn native(registry: &mut Registry) {
@@ -546,7 +603,8 @@ fn native(registry: &mut Registry) {
         .module::<Site>()
         .module::<Plugins>()
         .module::<Downloads>()
-        .module::<SettingsApi>();
+        .module::<SettingsApi>()
+        .module::<Updater>();
 }
 
 /// Convenience for tests: install a host rooted at `root` as the process-wide host.

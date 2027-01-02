@@ -1,8 +1,18 @@
-// 应用内更新状态机：检查签名清单 → 下载（可恢复）→ 安装并重启 / 退出时安装。
-// 更新源与公钥由 nsh.json 的 updater 配置决定（GitHub Releases + 内置公钥校验）。
+// 应用内更新状态机：检查签名清单 → 下载（可恢复）→ 按安装方式安装并重启 / 退出时安装。
+// 便携版与 Android 使用 NSH updater 宿主（nsh/updater）；Windows 安装程序版（setup.exe）与
+// MSIX 使用 vitrine-native 的 Updater 后端（读取同一份签名清单，选择对应安装包）。
 import { signal } from "nsh";
 import { checkForUpdate, downloadUpdate, installAndRestart, installOnQuit, shellInfo, type AppUpdate, type ShellInfo } from "nsh/updater";
-import { parseError } from "./api";
+import {
+  parseError,
+  updaterCheck,
+  updaterDismiss,
+  updaterDownload,
+  updaterInstall,
+  updaterInstallInfo,
+  updaterProgress,
+  type InstallInfo,
+} from "./api";
 import { errorText } from "./format";
 
 export type UpdatePhase =
@@ -40,10 +50,46 @@ const INITIAL: UpdateState = {
   failedAction: null,
 };
 
+/** 原生宿主不可用时的安全默认值（保持旧版便携流程）。 */
+const DEFAULT_INSTALL_INFO: InstallInfo = {
+  platform: "windows",
+  mode: "portable",
+  modeLabel: "便携版",
+  strategy: "下载更新归档，替换程序目录后重启（保留数据与卸载信息）",
+  supportsInApp: true,
+  supportsInstallOnQuit: true,
+  customBackend: false,
+  manualOnlyReason: null,
+};
+
 const stateSig = signal<UpdateState>(INITIAL);
+const installInfoSig = signal<InstallInfo>(DEFAULT_INSTALL_INFO);
+let installInfoPromise: Promise<InstallInfo> | null = null;
 
 /** 当前更新状态（响应式）。 */
 export const updateState = () => stateSig();
+
+/** 当前安装方式与更新策略（响应式）。 */
+export const installInfo = () => installInfoSig();
+
+/** 读取当前安装方式；首次调用时访问原生宿主，之后复用结果。 */
+export async function ensureInstallInfo(): Promise<InstallInfo> {
+  if (!installInfoPromise) {
+    installInfoPromise = (async () => {
+      try {
+        const info = await updaterInstallInfo();
+        if (info && typeof info.mode === "string") {
+          installInfoSig.set(info);
+          return info;
+        }
+      } catch {
+        // 保留默认便携流程，不因诊断接口失败阻塞启动。
+      }
+      return DEFAULT_INSTALL_INFO;
+    })();
+  }
+  return await installInfoPromise;
+}
 
 /** 当前是否有一个已发现（或正在处理）的更新，供侧栏提示使用。 */
 export function hasPendingUpdate(): boolean {
@@ -67,6 +113,9 @@ function updateErrorText(error: unknown): string {
   }
   if (raw.includes("ERR_FEATURE_UNAVAILABLE_ON_PLATFORM")) {
     return "当前运行方式不支持应用内安装（开发运行或商店版本），请前往发布页手动下载。";
+  }
+  if (parsed.code.startsWith("ERR_UPDATE_") && raw) {
+    return raw;
   }
   return errorText(parsed);
 }
@@ -101,7 +150,10 @@ export async function checkUpdate(manual = true) {
   if (cur.phase === "checking" || cur.phase === "downloading" || cur.phase === "installing") return;
   patch({ phase: "checking", error: null, notice: null, failedAction: null, progress: null, received: 0, total: null });
   try {
-    const update = await checkForUpdate({ locale: "zh-CN" });
+    const info = await ensureInstallInfo();
+    const update = info.customBackend
+      ? ((await updaterCheck()) as unknown as AppUpdate | null)
+      : await checkForUpdate({ locale: "zh-CN" });
     if (update) {
       patch({ phase: "available", update, progress: null, error: null, notice: null, failedAction: null });
     } else {
@@ -123,6 +175,13 @@ export async function checkUpdate(manual = true) {
   }
 }
 
+function applyCustomProgress(p: { received: number; total: number | null } | null) {
+  if (!p) return;
+  const totalN = p.total != null && p.total > 0 ? p.total : null;
+  const ratio = totalN ? Math.max(0, Math.min(1, p.received / totalN)) : null;
+  patch({ received: p.received, total: totalN, progress: ratio });
+}
+
 /** 下载更新包并等待宿主校验；进度写入响应式状态。 */
 export async function downloadUpdatePackage() {
   const cur = stateSig();
@@ -137,12 +196,36 @@ export async function downloadUpdatePackage() {
     total: null,
   });
   try {
-    await downloadUpdate(({ received, total }) => {
-      const totalN = total != null && total > 0 ? total : null;
-      const ratio = totalN ? Math.max(0, Math.min(1, received / totalN)) : null;
-      patch({ received, total: totalN, progress: ratio });
-    });
-    patch({ phase: "ready", progress: 1, received: stateSig().total ?? stateSig().received, notice: null });
+    const info = await ensureInstallInfo();
+    if (info.customBackend) {
+      const timer = setInterval(() => {
+        void updaterProgress().then((p) => {
+          if (p && p.phase === "downloading") {
+            applyCustomProgress({ received: p.received, total: p.total > 0 ? p.total : null });
+          }
+        });
+      }, 120);
+      try {
+        const result = await updaterDownload();
+        const totalN = result.total > 0 ? result.total : null;
+        patch({
+          phase: "ready",
+          progress: 1,
+          received: totalN ?? result.received,
+          total: totalN,
+          notice: null,
+        });
+      } finally {
+        clearInterval(timer);
+      }
+    } else {
+      await downloadUpdate(({ received, total }) => {
+        const totalN = total != null && total > 0 ? total : null;
+        const ratio = totalN ? Math.max(0, Math.min(1, received / totalN)) : null;
+        patch({ received, total: totalN, progress: ratio });
+      });
+      patch({ phase: "ready", progress: 1, received: stateSig().total ?? stateSig().received, notice: null });
+    }
   } catch (e) {
     patch({ phase: "error", error: updateErrorText(e), failedAction: "download" });
   }
@@ -154,15 +237,34 @@ export async function installUpdateNow() {
   if (!cur.update || cur.phase === "installing") return;
   patch({ phase: "installing", error: null, notice: null, failedAction: null });
   try {
-    await installAndRestart();
-    patch({ phase: "ready", notice: "安装程序已打开，请按系统提示完成更新。" });
+    const info = await ensureInstallInfo();
+    if (info.customBackend) {
+      await updaterInstall();
+      patch({
+        phase: "ready",
+        notice: "安装程序已启动，应用即将重启完成更新。",
+      });
+    } else {
+      await installAndRestart();
+      patch({ phase: "ready", notice: "安装程序已打开，请按系统提示完成更新。" });
+    }
   } catch (e) {
     patch({ phase: "error", error: updateErrorText(e), failedAction: "install" });
   }
 }
 
-/** 桌面端：退出应用时安装更新，下次启动即为新版本。 */
+/** 桌面端便携版：退出应用时安装更新，下次启动即为新版本。 */
 export async function installUpdateOnQuit() {
+  const info = await ensureInstallInfo();
+  if (!info.supportsInstallOnQuit) {
+    patch({
+      phase: stateSig().update ? "ready" : "idle",
+      error: null,
+      notice: "当前安装方式将在确认后立即完成更新并重启，请使用「立即安装并重启」。",
+      failedAction: null,
+    });
+    return;
+  }
   const cur = stateSig();
   if (!cur.update || cur.phase === "installing") return;
   patch({ phase: "installing", error: null, notice: null, failedAction: null });
@@ -190,5 +292,8 @@ export function retryUpdate() {
 
 /** 暂不更新：回到初始状态（不保留本次检查结果）。 */
 export function dismissUpdate() {
+  if (installInfoSig().customBackend) {
+    updaterDismiss();
+  }
   stateSig.set(INITIAL);
 }
