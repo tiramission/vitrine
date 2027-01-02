@@ -2,6 +2,25 @@
 
 本项目的所有重要变更都记录在此文件。格式参照 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [Unreleased]
+
+**全界面按流光 Luma 原型重做（Issue #39，未合并 / 未发布，待实机截图确认）**。v0.6.2 仍存在工具条 / 筛选 chip 噪音、来源行堆叠低频信息、查看器常驻文章式面板与全宽白按钮、设置藏进高级设置弹窗等问题；本分支彻底重做页面结构，不改协议与数据层。
+
+### 变更
+
+- **浏览页**：删除桌面 / 移动 `BrowseToolbar`、`CompactToolbar`、`FilterChip / ClearAllChips / ActiveFilterChips`；`BrowseHead` 改为左侧大标题 + 数量副标题 + 右侧纯文字分类 tabs（`browse-categories` / `browse-category-all` / `browse-category-<catId>`，选中项墨色下划线）+ 筛选 / 刷新图标；卡片移除黑色播放 / 锁角标；移动端 `CompactHeader` 为 Vitrine 品牌 + 来源名 + 搜索切换（默认收起）+ 筛选 / 设置图标 + 横向分类 tabs。
+- **来源页**：`PluginRow` 收敛为极简来源行（首字母块、名称 + 等宽版本、描述、`id / wasm32-wasi`、开关 + 状态、chevron）；权限 / 功能 / 域名 / Referer / 刷新 / 配额 / 安装信息 / SHA-256 与日志、卸载全部收进单一 `plugin-details-dialog`（`plugin-details-close`，内部保留 `plugin-permissions-*` / `plugin-logs-*` / `plugin-uninstall-*`）。
+- **查看器与作品详情**：桌面右侧信息抽屉改为 `viewer-info-toggle` 默认收起、宽 `328px`；删除底部全宽白色大按钮与文章式常驻栏；抽屉与 `viewer-more-dialog`（作品详情对话框）共用同一套信息层级：标题 / 来源日期页码 → 暗色细描边快捷操作（下载原图 / 本地打包 / 原帖，不再使用亮色大按钮）→ 摘要与默认折叠 4 行、可「展开全文」的正文 → 规格与分类单行元信息 → 「附加下载」列表（含解压密码复制）→ 去重后的相关链接；移动端顶部移除重复的省略号按钮（信息按钮直接打开作品详情对话框），底部保留约 64px 极简信息条；`chrome()` / `fitZoom()` 按抽屉开合重算。
+- **设置页**：重写为 680px 单列安静行式页面，六组（外观 / 下载与存储 / 网络 / 数据与诊断 / 关于 / 开源与协议）全部直接可见；删除 `settings-advanced-dialog`、`theme-dialog`、`cache-limit-dialog`；移除只读的「图片圆角」伪设置行与冗余标语，缓存上限与媒体缓存用量合并为单行并内联清理按钮，代理地址仅在自定义模式展开（切换自定义即显示输入框，无效地址禁用保存并内联报错），外链压成可换行的一行轻量链接（移除 WIT 协议入口），运行诊断简化为一行；移动端主题 / 并发分段全宽、间距收紧，页面从三屏收敛为约两屏；更新对话框保留。
+- **移除 WIT 页面**：删除 `WitPage`、路由 `wit`、桌面导轨 / 移动 Dock 的 WIT 入口与设置页 WIT 协议链接；删除 `src/wit-source.ts`、`scripts/sync-wit.mjs` 与 CI 同步检查，桌面与移动导航均收敛为 4 项（浏览 / 来源 / 下载 / 设置）；`wit/site-plugin.wit` 与 `ext/vitrine-native/wit/site-plugin.wit` 契约副本继续保留，CI 改为校验两份契约文件哈希一致。
+- **Switch**：滑块开启态改用 `bg-primary-foreground`、关闭态 `bg-foreground`，修复深色主题开启态白钮叠白轨不可见。
+- **查看器手势与视频全屏（Issue #39 追加）**：`ViewerOverlay` 舞台改为三页滑动轨道，左右相邻媒体（图片本体 / 视频海报）随手指露出，滑动偏移改用原生 `AnimatedValue` 逐帧跟手，松手按 170ms 缓动滑出整页后再切换并复位，避免原先无邻图预览、瞬时跳变与 8px 起始死区；图片与视频共用横向手势（放大图片仍为平移），视频画面横滑切媒体而不抢进度条。`VideoPlayer` 控制条新增全屏按钮（`viewer-video-fullscreen`，图标 `maximize` / `minimize`），全屏时隐藏查看器顶栏、缩略图与移动信息条并让播放器铺满窗口，桌面 Esc / Android 系统返回键先退出全屏再关闭查看器（`viewerFullscreen` 状态收口到 `store.ts` 与 `App.tsx` BackHandler）；切换媒体或关闭查看器自动退出全屏。
+- **文档与测试**：`CONTRIBUTING.md` 移除 Node.js / `sync-wit.mjs` 流程，补充双 WIT 契约副本维护、CI 校验、4 栏导航与设置 / 查看器设计约束；`App.test.tsx` 更新为 34 条新界面断言（新增 WIT 页面移除、查看器邻图滑动动画等待与移动端视频全屏 / 视频横滑切换用例，更新设置页、查看器详情与代理交互断言）；`DESIGN.md` 与 `README.md` 同步当前页面规范、验证记录与命令；本分支不升版本号、不改 `nsh.json`、不发布。
+
+### 质量门禁
+
+- `nsh check`、`nsh build` 通过；全量 `nsh test` **76/76** 通过（39 Rust 单测 + 3 Rust e2e + 34 TSX）；两份 WIT 契约副本哈希一致；临时截图脚本、fixture HTTP 服务与 `nsh.json` 窗口最小尺寸临时改动均已清理 / 还原。
+
 ## [v0.6.2] - 2027-01-02
 
 **设置页按 Luma 原型精简，图集点击直达查看器（取消独立详情页）**（Issue #36）。v0.6.1 仍保留较多设置噪音与中转详情长页；本版以已确认原型为准：设置页收敛为三组（桌面）/ 四行（移动），高级能力收进「高级设置」对话框；点击作品卡直接打开全屏查看器，完整正文与全部下载项收进「更多」对话框。

@@ -1,7 +1,7 @@
 // 灯箱查看器（覆盖全窗口）：图片缩放/平移、视频播放、前后切换、下载当前媒体；Esc 关闭、←/→ 切换。
 // 触屏（Android）：原生双指捏合缩放（pinch={{ scale }} 绑定 AnimatedValue，跟手无跳变）、
 // 双击在触点处放大/还原、放大后单指拖动平移、未放大时左右滑动切换、邻图预取与尺寸记忆避免切图白屏。
-import { createAnimatedValue, effect, Image, keymap, Scroll, signal, Text, token, untracked, View, windowSize } from "nsh";
+import { createAnimatedValue, Easing, effect, Image, keymap, Scroll, signal, Text, token, untracked, View, windowSize } from "nsh";
 import type { AnimatedValue } from "nsh";
 import { clamp, errorText, formatBytes, formatDuration } from "../format";
 import {
@@ -18,6 +18,8 @@ import {
   queueExternal,
   queueSingle,
   retryMedia,
+  setViewerFullscreen,
+  viewerFullscreen,
   viewerJump,
   viewerMove,
   viewerState,
@@ -31,16 +33,16 @@ import { Dialog } from "../ui/Dialog";
 import { Spinner } from "../ui/Feedback";
 import { cx, RADIUS } from "../ui/tokens";
 import { motionClass } from "../ui/motion";
-import { isCompact, isTouch, safeInsets } from "../ui/responsive";
+import { isCompact, isDesktop, isTouch, safeInsets } from "../ui/responsive";
 
 const MIN_ZOOM = 0.05;
 const MAX_ZOOM = 8;
 /** 紧凑布局顶部查看器信息栏高度（不含状态栏安全区）。 */
 const COMPACT_HEADER = 48;
-/** 紧凑布局底部常驻作品信息 sheet 的估算高度（含内边距，不含手势安全区）。 */
-const COMPACT_SHEET_HEIGHT = 178;
-/** 桌面右侧暗色信息抽屉宽度（对齐 Luma 原型 312px）。 */
-const INFO_PANEL_WIDTH = 312;
+/** 紧凑布局底部常驻作品信息条的估算高度（含内边距，不含手势安全区）。 */
+const COMPACT_SHEET_HEIGHT = 64;
+/** 桌面右侧可呼出的暗色信息抽屉宽度（默认收起，不占用媒体舞台）。 */
+const INFO_PANEL_WIDTH = 328;
 /** 桌面舞台下方缩略图行高度（含间距）。 */
 const THUMB_STRIP_HEIGHT = 58;
 
@@ -111,7 +113,6 @@ function ViewerImageStage(props: {
   zoomNow: () => number;
   panX: () => number;
   panY: () => number;
-  swipeX: () => number;
   pinchScale: AnimatedValue;
   imageFailed: () => boolean;
   setImageFailed: (failed: boolean) => void;
@@ -137,7 +138,7 @@ function ViewerImageStage(props: {
   };
   const transformStyle = () => ({
     transform: [
-      { translateX: props.panX() + props.swipeX() },
+      { translateX: props.panX() },
       { translateY: props.panY() },
       { scale: props.pinchScale },
     ],
@@ -218,16 +219,58 @@ function ViewerImageStage(props: {
   );
 }
 
+/**
+ * 左右滑动时露出的相邻媒体预览：图片直接显示本地缓存，视频只显示海报与播放图标，
+ * 避免为了预览去下载整段视频；未缓存完成时保留暗房底色，不阻塞当前手势。
+ */
+function SwipePreview(props: { pluginId: string; item: MediaItem }) {
+  const src = () => (props.item.kind === "video" ? (props.item.thumb ?? null) : props.item.url);
+  const path = () => {
+    const u = src();
+    if (!u) return null;
+    const e = mediaStates()[mediaKey(props.pluginId, u)];
+    return e && e.status === "ready" ? (e.path ?? null) : null;
+  };
+  return (
+    <View class="relative w-full h-full items-center justify-center bg-viewer">
+      <If when={path()}>
+        {(p) => (
+          <Image
+            src={p()}
+            class="w-full h-full"
+            fadeDuration={0}
+            style={{ objectFit: "contain", opacity: props.item.kind === "video" ? 0.85 : 1 }}
+          />
+        )}
+      </If>
+      <If when={props.item.kind === "video"}>
+        <View class="absolute inset-0 items-center justify-center" style={{ pointerEvents: "none" }}>
+          <View class="items-center justify-center rounded-full bg-viewer/70 size-12">
+            <Icon name="play" size={20} tone="onMedia" />
+          </View>
+        </View>
+      </If>
+    </View>
+  );
+}
+
 export function ViewerOverlay() {
   const natural = signal<{ w: number; h: number } | null>(null);
   const zoomMode = signal<"fit" | "manual">("fit");
   const manualZoom = signal(1);
   const panX = signal(0);
   const panY = signal(0);
-  const swipeX = signal(0);
+  /** 滑动轨道偏移（原生动画值，逐帧跟手不触发 JS 重渲染）。 */
+  const swipeX = createAnimatedValue(0);
+  /** 当前舞台宽度（点）：相邻页面按它左右排布，松手时滑到整页宽度再切换媒体。 */
+  const stageW = signal(0);
   const imageFailed = signal(false);
   /** 「更多」对话框：收纳完整正文、图集下载与相关链接，保持主查看器安静。 */
   const moreOpen = signal(false);
+  /** 桌面右侧信息抽屉：默认收起，媒体优先；用户点「信息」时再呼出。 */
+  const infoOpen = signal(false);
+  /** 信息抽屉里的正文是否展开全文（默认折叠为 4 行，避免长文占满抽屉）。 */
+  const bodyExpanded = signal(false);
   /** 原生双指捏合的实时倍率：Android 在 UI 线程直接驱动它，松手时再提交到 zoom 状态。 */
   const pinchScale = createAnimatedValue(1);
 
@@ -236,6 +279,13 @@ export function ViewerOverlay() {
   let dragStartY = 0;
   let dragPanX = 0;
   let dragPanY = 0;
+  let touchStartX = 0;
+  let touchStartY = 0;
+  let hasTouchStart = false;
+  let lastMoveX = 0;
+  let lastMoveAt = 0;
+  /** 递增令牌用于取消过期的滑出动画，避免快速连续切换时串页。 */
+  let swipeToken = 0;
   let pinching = false;
   let pinchBase = 1;
   let pinchWasFit = true;
@@ -267,8 +317,11 @@ export function ViewerOverlay() {
       manualZoom.set(1);
       panX.set(0);
       panY.set(0);
+      swipeToken++;
       swipeX.set(0);
+      setViewerFullscreen(false);
       imageFailed.set(false);
+      bodyExpanded.set(false);
       const v = viewerState();
       const it = current();
       if (v && it && it.kind !== "video") {
@@ -294,24 +347,43 @@ export function ViewerOverlay() {
       if (it.kind !== "video" && (!cur || cur.status === "error")) {
         void ensureMedia(id, it.url);
       }
-      for (const offset of [-1, 1]) {
-        const nb = list[idx + offset];
-        if (!nb || nb.kind === "video") continue;
-        const st = mediaStates()[mediaKey(id, nb.url)];
-        if (!st) void ensureMedia(id, nb.url);
+      const n = list.length;
+      if (n > 1) {
+        for (const offset of [-1, 1]) {
+          const nb = list[((idx + offset) % n + n) % n];
+          if (!nb) continue;
+          const src = nb.kind === "video" ? nb.thumb : nb.url;
+          if (!src) continue;
+          const st = mediaStates()[mediaKey(id, src)];
+          if (!st) void ensureMedia(id, src);
+        }
       }
     });
   });
 
   keymap.bind("arrowleft", () => viewerMove(-1));
   keymap.bind("arrowright", () => viewerMove(1));
-  keymap.bind("escape", () => closeViewer());
+  keymap.bind("escape", () => {
+    if (viewerFullscreen()) {
+      setViewerFullscreen(false);
+      return;
+    }
+    closeViewer();
+  });
   keymap.bind("mod+0", () => fitToScreen());
   keymap.bind("mod+1", () => actualSize());
 
   const isImage = () => {
     const it = current();
     return !!it && it.kind !== "video";
+  };
+  /** 当前是否真的处于视频全屏（切到图片或关闭查看器时立即失效）。 */
+  const fullscreenNow = () => viewerFullscreen() && current()?.kind === "video";
+  const neighborItem = (delta: number): MediaItem | null => {
+    const list = items();
+    if (list.length < 2) return null;
+    const n = list.length;
+    return list[((index() + delta) % n + n) % n] ?? null;
   };
 
   /** 查看器四周被界面占去的尺寸（点）：顶栏、底部缩略图行/信息 sheet 与系统安全区。 */
@@ -325,7 +397,7 @@ export function ViewerOverlay() {
       };
     }
     return {
-      side: 104 + INFO_PANEL_WIDTH,
+      side: 88 + (infoOpen() ? INFO_PANEL_WIDTH : 0),
       top: 54,
       bottom: 24 + THUMB_STRIP_HEIGHT,
     };
@@ -447,25 +519,16 @@ export function ViewerOverlay() {
 
   const ins = () => safeInsets();
   const headerPadX = () => (isCompact() ? 12 : 16) + Math.max(0, ins().left);
-  const headerPadRight = () => (isCompact() ? 12 : 16) + Math.max(0, ins().right);
+  // 桌面宿主（含窄窗）窗口右上角有系统最小化/最大化/关闭按钮；查看器覆盖全窗时必须为其留出位置，避免压住信息/更多图标。
+  const headerPadRight = () => (isCompact() ? 12 : 16) + Math.max(0, ins().right) + (isDesktop() ? 100 : 0);
 
-  const postDetail = () => viewerState()?.meta?.detail ?? null;
-  const summary = () => postDetail()?.summary ?? null;
-  const downloads = () => postDetail()?.downloads ?? [];
-  const links = () => postDetail()?.links ?? [];
-  const excerptText = () => {
-    const postExcerpt = (postDetail()?.summary.excerpt || viewerState()?.meta?.excerpt || "").trim();
-    return postExcerpt || (current()?.caption ?? "").trim();
-  };
-  const bodyText = () => (postDetail()?.content || viewerState()?.meta?.content || "").trim();
   const categoryNames = () => {
-    const d = postDetail();
+    const d = viewerState()?.meta?.detail;
     if (!d || d.summary.categoryIds.length === 0) return [];
     const cats = categoryStateFor(pluginId()).items;
     return d.summary.categoryIds.map((id) => cats.find((c) => c.id === id)?.name ?? id).filter(Boolean);
   };
   const downloadLabel = () => (current()?.kind === "video" ? "下载视频" : "下载原图");
-  const kindName = () => (current()?.kind === "video" ? "视频" : "图片");
   const sourceName = () => activeSite()?.name ?? "";
   const dimsText = () => {
     const it = current();
@@ -474,19 +537,26 @@ export function ViewerOverlay() {
     if (n) return `${n.w} × ${n.h}`;
     return it.width && it.height ? `${it.width} × ${it.height}` : "";
   };
+  const detailSpecText = () => {
+    const it = current();
+    if (!it) return "";
+    const kind = it.kind === "video" ? "视频" : "图片";
+    return [kind, dimsText(), ...categoryNames()].filter(Boolean).join(" · ");
+  };
 
   return (
     <View class="absolute inset-0 z-40 flex flex-col bg-viewer" testID="viewer">
-      <View
-        class="flex-row items-center shrink-0"
-        style={{
-          height: (isCompact() ? COMPACT_HEADER : 54) + ins().top,
-          paddingTop: ins().top,
-          paddingLeft: headerPadX(),
-          paddingRight: headerPadRight(),
-          gap: isCompact() ? 2 : 4,
-        }}
-      >
+      <If when={!fullscreenNow()}>
+        <View
+          class="flex-row items-center shrink-0"
+          style={{
+            height: (isCompact() ? COMPACT_HEADER : 54) + ins().top,
+            paddingTop: ins().top,
+            paddingLeft: headerPadX(),
+            paddingRight: headerPadRight(),
+            gap: isCompact() ? 2 : 4,
+          }}
+        >
         <MediaButton
           icon="x"
           label="关闭查看器 (Esc)"
@@ -512,29 +582,33 @@ export function ViewerOverlay() {
             testID="viewer-download"
             class="size-9"
           />
-          <If when={!!viewerState()?.meta?.sourceUrl}>
-            <MediaButton
-              icon="external-link"
-              label="打开原帖"
-              onPress={() => void openExternal(viewerState()?.meta?.sourceUrl ?? "")}
-              testID="viewer-open-top"
-              class="size-9"
-            />
-          </If>
         </If>
         <MediaButton
-          icon="ellipsis"
-          label="更多操作与下载"
-          onPress={() => moreOpen.set(true)}
-          testID="viewer-more"
-          class={isCompact() ? "size-10" : "size-9"}
+          icon="info"
+          label={isCompact() ? "查看作品详情与下载" : infoOpen() ? "收起作品信息" : "展开作品信息"}
+          onPress={() => {
+            if (isCompact()) moreOpen.set(true);
+            else infoOpen.set(!infoOpen());
+          }}
+          testID="viewer-info-toggle"
+          class={isCompact() ? "size-10" : cx("size-9", infoOpen() && "bg-on-media/15")}
         />
+        <If when={!isCompact()}>
+          <MediaButton
+            icon="ellipsis"
+            label="更多操作与下载"
+            onPress={() => moreOpen.set(true)}
+            testID="viewer-more"
+            class="size-9"
+          />
+        </If>
       </View>
+      </If>
 
       <View class={isCompact() ? "flex-1 flex-col min-h-0" : "flex-1 flex-row min-h-0"}>
         <View class={isCompact() ? "flex-1 flex-col min-h-0 relative" : "flex-1 flex-col min-h-0"}>
           <View class="flex-1 flex-row items-center min-h-0">
-            <If when={!isCompact()}>
+            <If when={!isCompact() && !fullscreenNow()}>
               <MediaButton
                 icon="chevron-left"
                 label="上一项"
@@ -547,6 +621,10 @@ export function ViewerOverlay() {
             <View
               class="flex-1 self-stretch overflow-hidden items-center justify-center"
               pinch={{ scale: pinchScale }}
+              onLayout={(e) => {
+                const w = Math.round(e.bounds.size.width);
+                if (w > 0 && w !== stageW()) stageW.set(w);
+              }}
               onWheel={(e) => {
                 if (!isImage()) return;
                 if (e.modifiers.control || e.modifiers.platform) {
@@ -600,91 +678,183 @@ export function ViewerOverlay() {
                   lastTapAt = now;
                 }
               }}
-              onMoveShouldSetResponder={(_e, g) =>
-                isTouch() &&
-                isImage() &&
-                !pinching &&
-                Date.now() - lastPinchEndAt > 120 &&
-                g.numberActiveTouches <= 1 &&
-                (Math.abs(g.dx) > 8 || Math.abs(g.dy) > 8)
-              }
+              onTouchStartCapture={(e) => {
+                touchStartX = e.pageX;
+                touchStartY = e.pageY;
+                hasTouchStart = true;
+              }}
+              onMoveShouldSetResponder={(_e, g) => {
+                if (
+                  !isTouch() ||
+                  pinching ||
+                  fullscreenNow() ||
+                  Date.now() - lastPinchEndAt <= 120 ||
+                  g.numberActiveTouches > 1
+                ) {
+                  return false;
+                }
+                const zoomed = isImage() && isZoomed();
+                if (zoomed) return Math.abs(g.dx) > 3 || Math.abs(g.dy) > 3;
+                // 图片与视频都只在横向主导时接管：视频上的横向滑动切媒体，纵向/控制条交互不被抢走。
+                return items().length > 1 && Math.abs(g.dx) > 3 && Math.abs(g.dx) > Math.abs(g.dy) * 0.9;
+              }}
               onResponderGrant={(e) => {
-                dragStartX = e.pageX;
-                dragStartY = e.pageY;
+                dragStartX = hasTouchStart ? touchStartX : e.pageX;
+                dragStartY = hasTouchStart ? touchStartY : e.pageY;
+                hasTouchStart = false;
                 dragPanX = panX();
                 dragPanY = panY();
+                lastMoveX = dragStartX;
+                lastMoveAt = Date.now();
+                swipeToken++;
                 swipeX.set(0);
               }}
               onResponderMove={(e) => {
-                if (!isImage() || pinching) return;
+                if (pinching) return;
                 const dx = e.pageX - dragStartX;
                 const dy = e.pageY - dragStartY;
-                if (isZoomed()) {
+                if (isImage() && isZoomed()) {
                   panTo(dragPanX + dx, dragPanY + dy);
-                } else if (items().length > 1) {
+                  return;
+                }
+                if (fullscreenNow()) return;
+                if (items().length > 1) {
                   swipeX.set(dx);
+                  lastMoveX = e.pageX;
+                  lastMoveAt = Date.now();
                 }
               }}
               onResponderRelease={(e) => {
-                if (!isImage() || pinching) {
+                hasTouchStart = false;
+                if (pinching || (isImage() && isZoomed())) {
+                  swipeToken++;
                   swipeX.set(0);
                   return;
                 }
                 const dx = e.pageX - dragStartX;
                 const dy = e.pageY - dragStartY;
-                swipeX.set(0);
-                const threshold = Math.min(84, Math.max(56, windowSize().width * 0.18));
-                if (!isZoomed() && items().length > 1 && Math.abs(dx) > threshold && Math.abs(dx) > Math.abs(dy) * 1.2) {
-                  viewerMove(dx < 0 ? 1 : -1);
+                const now = Date.now();
+                const vx = now - lastMoveAt > 0 ? (e.pageX - lastMoveX) / (now - lastMoveAt) : 0;
+                if (fullscreenNow() || items().length < 2) {
+                  swipeToken++;
+                  swipeX.set(0);
+                  return;
                 }
+                const w = stageW() || windowSize().width;
+                const threshold = Math.min(96, Math.max(52, w * 0.22));
+                const horizontal = Math.abs(dx) > Math.abs(dy) * 1.2;
+                const fling = Math.abs(vx) > 0.35 && Math.abs(dx) > 20;
+                if (horizontal && (Math.abs(dx) > threshold || fling)) {
+                  const dir = dx < 0 ? 1 : -1;
+                  const target = dir === 1 ? -w : w;
+                  const token = ++swipeToken;
+                  void swipeX.timing(target, { duration: 170, easing: Easing.out(Easing.cubic) }).then(({ finished }) => {
+                    if (!finished || token !== swipeToken) return;
+                    viewerMove(dir);
+                  });
+                  return;
+                }
+                swipeToken++;
+                void swipeX.timing(0, { duration: 150, easing: Easing.out(Easing.cubic) });
               }}
-              onResponderTerminate={() => swipeX.set(0)}
+              onResponderTerminate={() => {
+                hasTouchStart = false;
+                swipeToken++;
+                swipeX.set(0);
+              }}
               onResponderTerminationRequest={() => false}
               testID="viewer-stage"
             >
-              {() => {
-                const it = current();
-                if (!it) return null;
-                if (it.kind === "video") {
+              <If when={stageW() > 0 && items().length > 1}>
+                <View
+                  class="absolute top-0 bottom-0 overflow-hidden"
+                  style={{
+                    left: -stageW(),
+                    width: stageW(),
+                    transform: [{ translateX: swipeX }],
+                  }}
+                  testID="viewer-swipe-prev"
+                >
+                  {() => {
+                    const it = neighborItem(-1);
+                    return it ? <SwipePreview pluginId={pluginId()} item={it} /> : null;
+                  }}
+                </View>
+              </If>
+              <If when={stageW() > 0 && items().length > 1}>
+                <View
+                  class="absolute top-0 bottom-0 overflow-hidden"
+                  style={{
+                    left: stageW(),
+                    width: stageW(),
+                    transform: [{ translateX: swipeX }],
+                  }}
+                  testID="viewer-swipe-next"
+                >
+                  {() => {
+                    const it = neighborItem(1);
+                    return it ? <SwipePreview pluginId={pluginId()} item={it} /> : null;
+                  }}
+                </View>
+              </If>
+              <View
+                class="absolute inset-0 items-center justify-center"
+                style={{ transform: [{ translateX: swipeX }] }}
+              >
+                {() => {
+                  const it = current();
+                  if (!it) return null;
+                  if (it.kind === "video") {
+                    return (
+                      <Each of={[it]} key={(m) => m.url}>
+                        {(m) => (
+                          <View
+                            class={
+                              fullscreenNow()
+                                ? "flex-1 w-full"
+                                : isCompact()
+                                  ? "flex-1 w-full px-3 pt-2"
+                                  : "flex-1 w-full px-6 py-5"
+                            }
+                            style={fullscreenNow() ? { paddingBottom: ins().bottom } : undefined}
+                          >
+                            <VideoPlayer
+                              pluginId={pluginId()}
+                              url={m().url}
+                              poster={m().thumb ?? null}
+                              fallbackDurationMs={m().durationMs ?? null}
+                              class="flex-1 w-full"
+                              testID="viewer-video"
+                              fullscreen={fullscreenNow}
+                              onToggleFullscreen={() => setViewerFullscreen(!viewerFullscreen())}
+                            />
+                          </View>
+                        )}
+                      </Each>
+                    );
+                  }
                   return (
                     <Each of={[it]} key={(m) => m.url}>
                       {(m) => (
-                        <View class={isCompact() ? "flex-1 w-full px-3 pt-2" : "flex-1 w-full px-6 py-5"}>
-                          <VideoPlayer
-                            pluginId={pluginId()}
-                            url={m().url}
-                            poster={m().thumb ?? null}
-                            fallbackDurationMs={m().durationMs ?? null}
-                            class="flex-1 w-full"
-                            testID="viewer-video"
-                          />
-                        </View>
+                        <ViewerImageStage
+                          pluginId={pluginId()}
+                          item={m()}
+                          natural={natural}
+                          setNatural={(dims) => natural.set(dims)}
+                          zoomNow={zoomNow}
+                          panX={panX}
+                          panY={panY}
+                          pinchScale={pinchScale}
+                          imageFailed={imageFailed}
+                          setImageFailed={(failed) => imageFailed.set(failed)}
+                        />
                       )}
                     </Each>
                   );
-                }
-                return (
-                  <Each of={[it]} key={(m) => m.url}>
-                    {(m) => (
-                      <ViewerImageStage
-                        pluginId={pluginId()}
-                        item={m()}
-                        natural={natural}
-                        setNatural={(dims) => natural.set(dims)}
-                        zoomNow={zoomNow}
-                        panX={panX}
-                        panY={panY}
-                        swipeX={swipeX}
-                        pinchScale={pinchScale}
-                        imageFailed={imageFailed}
-                        setImageFailed={(failed) => imageFailed.set(failed)}
-                      />
-                    )}
-                  </Each>
-                );
-              }}
+                }}
+              </View>
             </View>
-            <If when={!isCompact()}>
+            <If when={!isCompact() && !fullscreenNow()}>
               <MediaButton
                 icon="chevron-right"
                 label="下一项"
@@ -697,7 +867,7 @@ export function ViewerOverlay() {
           </View>
 
           {/* 桌面：舞台内图片下方缩略图行 + 克制的无底色缩放控件 */}
-          <If when={!isCompact() && items().length > 0}>
+          <If when={!isCompact() && !fullscreenNow() && items().length > 0}>
             <View
               class="relative shrink-0 items-center justify-center"
               style={{ height: THUMB_STRIP_HEIGHT, paddingBottom: 6 }}
@@ -820,159 +990,64 @@ export function ViewerOverlay() {
           </If>
         </View>
 
-        {/* 桌面右侧 312px 暗色信息抽屉（对齐 Luma 原型：常驻、无底色开关） */}
-        <If when={!isCompact()}>
+        {/* 桌面右侧可呼出的信息抽屉：默认收起，媒体优先；操作前置、正文可折叠、附加下载可复制密码 */}
+        <If when={!isCompact() && infoOpen() && !fullscreenNow()}>
           <View
             class="flex-col shrink-0 border-l border-viewer-panel-border bg-viewer-panel"
             style={{ width: INFO_PANEL_WIDTH }}
             testID="viewer-info"
           >
-            <Scroll class="flex-1">
-              <View class="gap-3.5" style={{ paddingLeft: 22, paddingRight: 22, paddingTop: 22, paddingBottom: 18 }}>
-                <View class="gap-1.5">
-                  <Text
-                    class="text-[10px] font-medium text-viewer-panel-muted"
-                    style={{ letterSpacing: 1, fontFamily: token("font-mono") }}
-                  >
-                    {`${kindName()}${viewerState()?.meta?.date ? ` · ${viewerState()?.meta?.date}` : ""}`}
-                  </Text>
-                  <Text
-                    class="text-[21px] font-bold text-viewer-panel-foreground"
-                    style={{ lineHeight: 27, letterSpacing: -0.4 }}
-                    testID="viewer-title"
-                  >
-                    {viewerState()?.title ?? ""}
-                  </Text>
-                  <Text class="text-[11.5px] text-viewer-panel-muted" style={{ numberOfLines: 1 }}>
-                    {[sourceName(), `${index() + 1} / ${items().length}`].filter(Boolean).join(" · ")}
-                  </Text>
-                </View>
-
-                <If when={!!excerptText()}>
-                  <Text class="text-[12.5px] text-viewer-panel-foreground/80" style={{ lineHeight: 20, numberOfLines: 6 }}>
-                    {excerptText()}
-                  </Text>
-                </If>
-                <If when={!!bodyText() && bodyText() !== excerptText()}>
-                  <View selectable>
-                    <Text class="text-[12.5px] text-viewer-panel-foreground/75" style={{ lineHeight: 20, numberOfLines: 8 }}>
-                      {bodyText()}
-                    </Text>
-                  </View>
-                </If>
-
-                <If when={categoryNames().length > 0}>
-                  <View class="flex-row flex-wrap" style={{ gap: 6 }}>
-                    <Each of={categoryNames()} key={(name) => name}>
-                      {(name) => (
-                        <View
-                          class="bg-on-media/10"
-                          style={{ borderRadius: 5, paddingLeft: 7, paddingRight: 7, paddingTop: 3, paddingBottom: 3 }}
-                        >
-                          <Text class="text-[10.5px] text-viewer-panel-foreground/85">{name()}</Text>
-                        </View>
-                      )}
-                    </Each>
-                  </View>
-                </If>
-
-                <View class="border-t border-viewer-panel-border" style={{ paddingTop: 12, gap: 9 }}>
-                  <View class="flex-row items-center justify-between gap-3">
-                    <Text class="text-[11.5px] text-viewer-panel-muted">类型</Text>
-                    <Text class="text-[11.5px] text-viewer-panel-foreground">{`${kindName()} · ${index() + 1} / ${items().length}`}</Text>
-                  </View>
-                  <If when={!!dimsText()}>
-                    <View class="flex-row items-center justify-between gap-3">
-                      <Text class="text-[11.5px] text-viewer-panel-muted">{current()?.kind === "video" ? "时长" : "像素"}</Text>
-                      <Text class="text-[11.5px] text-viewer-panel-foreground" style={{ fontVariant: ["tabular-nums"] }}>{dimsText()}</Text>
-                    </View>
-                  </If>
-                  <If when={!!sourceName()}>
-                    <View class="flex-row items-center justify-between gap-3">
-                      <Text class="text-[11.5px] text-viewer-panel-muted">来源</Text>
-                      <Text class="text-[11.5px] text-viewer-panel-foreground" style={{ numberOfLines: 1 }}>{sourceName()}</Text>
-                    </View>
-                  </If>
-                </View>
+            <View class="flex-row items-center justify-between shrink-0" style={{ paddingLeft: 20, paddingRight: 10, height: 46 }}>
+              <Text class="text-[10.5px] font-medium text-viewer-panel-muted" style={{ letterSpacing: 1, fontFamily: token("font-mono") }}>
+                作品信息
+              </Text>
+              <MediaButton icon="x" label="收起作品信息" onPress={() => infoOpen.set(false)} testID="viewer-info-close" class="size-8" />
+            </View>
+            <Scroll class="flex-1" testID="viewer-info-scroll">
+              <View style={{ paddingLeft: 20, paddingRight: 20, paddingTop: 2, paddingBottom: 24 }}>
+                <ViewerDetails
+                  variant="drawer"
+                  bodyExpanded={bodyExpanded}
+                  onToggleBody={() => bodyExpanded.set(!bodyExpanded())}
+                  onDownloadCurrent={downloadCurrent}
+                  specText={detailSpecText}
+                />
               </View>
             </Scroll>
-
-            {/* 底部主操作区：始终可见，主按钮 + 原帖链接，与原型一致 */}
-            <View
-              class="shrink-0 gap-2 border-t border-viewer-panel-border"
-              style={{ paddingLeft: 22, paddingRight: 22, paddingTop: 12, paddingBottom: 20 }}
-            >
-              <Button
-                label={downloadLabel()}
-                icon="download"
-                variant="plate"
-                size="md"
-                class="w-full"
-                onPress={() => downloadCurrent()}
-                testID="viewer-download-info"
-              />
-              <If when={!!viewerState()?.meta?.sourceUrl}>
-                <MediaButton
-                  icon="external-link"
-                  text="打开原帖"
-                  label="打开原帖"
-                  onPress={() => void openExternal(viewerState()?.meta?.sourceUrl ?? "")}
-                  testID="viewer-open-source"
-                  class="w-full h-9"
-                />
-              </If>
-            </View>
           </View>
         </If>
 
-        {/* 移动端底部常驻暗色信息 sheet（对齐 Luma 原型：标题、摘要与主操作） */}
-        <If when={isCompact()}>
+        {/* 移动端底部极简信息条：只留标题、页码与下载 / 原帖小图标；详情与下载列表在「信息 / 更多」对话框 */}
+        <If when={isCompact() && !fullscreenNow()}>
           <View
-            class="shrink-0 border-t border-viewer-panel-border bg-viewer-panel"
+            class="shrink-0 flex-row items-center gap-2 border-t border-viewer-panel-border bg-viewer-panel"
             style={{
               paddingLeft: 16 + Math.max(0, ins().left),
-              paddingRight: 16 + Math.max(0, ins().right),
-              paddingTop: 13,
-              paddingBottom: 12 + ins().bottom,
+              paddingRight: 10 + Math.max(0, ins().right),
+              paddingTop: 10,
+              paddingBottom: 10 + ins().bottom,
+              minHeight: COMPACT_SHEET_HEIGHT + ins().bottom,
             }}
             testID="viewer-info"
           >
-            <View class="gap-2.5">
-              <View class="gap-0.5">
-                <Text class="text-[19px] font-bold text-viewer-panel-foreground" style={{ numberOfLines: 1, letterSpacing: -0.3 }}>
-                  {viewerState()?.title ?? ""}
-                </Text>
-                <Text class="text-[10.5px] text-viewer-panel-muted" style={{ numberOfLines: 1 }}>
-                  {[sourceName(), viewerState()?.meta?.date, `${index() + 1} / ${items().length}`].filter(Boolean).join(" · ")}
-                </Text>
-              </View>
-              <If when={!!excerptText()}>
-                <Text class="text-[12px] text-viewer-panel-foreground/80" style={{ lineHeight: 18, numberOfLines: 2 }}>
-                  {excerptText()}
-                </Text>
-              </If>
-              <View class="flex-row items-center gap-2 pt-0.5">
-                <Button
-                  label={downloadLabel()}
-                  icon="download"
-                  variant="plate"
-                  size="sm"
-                  class="flex-1"
-                  onPress={() => downloadCurrent()}
-                  testID="viewer-download-info"
-                />
-                <If when={!!viewerState()?.meta?.sourceUrl}>
-                  <MediaButton
-                    icon="external-link"
-                    text="原帖"
-                    label="打开原帖"
-                    onPress={() => void openExternal(viewerState()?.meta?.sourceUrl ?? "")}
-                    testID="viewer-open-source"
-                    class="h-9 px-3 border border-viewer-panel-border"
-                  />
-                </If>
-              </View>
+            <View class="flex-1 min-w-0 gap-0.5">
+              <Text class="text-[14px] font-semibold text-viewer-panel-foreground" style={{ numberOfLines: 1 }}>
+                {viewerState()?.title ?? ""}
+              </Text>
+              <Text class="text-[10.5px] text-viewer-panel-muted" style={{ numberOfLines: 1 }}>
+                {[sourceName(), `${index() + 1} / ${items().length}`].filter(Boolean).join(" · ")}
+              </Text>
             </View>
+            <MediaButton icon="download" label={downloadLabel()} onPress={() => downloadCurrent()} testID="viewer-download-info" class="size-10" />
+            <If when={!!viewerState()?.meta?.sourceUrl}>
+              <MediaButton
+                icon="external-link"
+                label="打开原帖"
+                onPress={() => void openExternal(viewerState()?.meta?.sourceUrl ?? "")}
+                testID="viewer-open-source"
+                class="size-10"
+              />
+            </If>
           </View>
         </If>
       </View>
@@ -980,6 +1055,7 @@ export function ViewerOverlay() {
         open={moreOpen}
         onOpenChange={(open) => moreOpen.set(open)}
         onDownloadCurrent={downloadCurrent}
+        specText={detailSpecText}
       />
     </View>
   );
@@ -996,81 +1072,274 @@ function ViewerMoreDialog(props: {
   open: () => boolean;
   onOpenChange: (open: boolean) => void;
   onDownloadCurrent: () => void;
+  specText: () => string;
 }) {
   const v = () => viewerState();
   const detail = () => v()?.meta?.detail ?? null;
   const summary = () => detail()?.summary ?? null;
-  const downloads = () => detail()?.downloads ?? [];
-  const links = () => detail()?.links ?? [];
-  const body = () => (detail()?.content || v()?.meta?.content || "").trim();
-  const sourceUrl = () => v()?.meta?.sourceUrl ?? detail()?.summary.sourceUrl ?? "";
+  const excerpt = () => (summary()?.excerpt || v()?.meta?.excerpt || "").trim();
 
   return (
     <Dialog
       open={props.open()}
       onOpenChange={props.onOpenChange}
-      title={v()?.title ?? "更多"}
-      description={summary()?.excerpt ?? undefined}
+      title={v()?.title ?? "作品详情"}
+      description={excerpt() || undefined}
       widthClass="w-[500px]"
       testID="viewer-more-dialog"
       footer={
         <Button label="关闭" variant="outline" size="sm" onPress={() => props.onOpenChange(false)} testID="viewer-more-close" />
       }
     >
-      <View class="gap-4">
-        <If when={!!body() && body() !== (summary()?.excerpt ?? "").trim()}>
+      <ViewerDetails
+        variant="dialog"
+        onDownloadCurrent={props.onDownloadCurrent}
+        specText={props.specText}
+      />
+    </Dialog>
+  );
+}
+
+/**
+ * 作品详情内容：桌面右侧抽屉与「作品详情」对话框共用同一套信息层级。
+ * 画廊优先：标题与元信息 → 便捷操作 → 可折叠正文 → 规格 / 分类 → 附加下载（含解压密码复制）→ 相关链接。
+ * 原帖链接只出现一次（快捷操作），相关链接里重复的 sourceUrl 会被过滤掉。
+ */
+function ViewerDetails(props: {
+  variant: "drawer" | "dialog";
+  bodyExpanded?: () => boolean;
+  onToggleBody?: () => void;
+  onDownloadCurrent: () => void;
+  specText: () => string;
+}) {
+  const drawer = () => props.variant === "drawer";
+  const v = () => viewerState();
+  const pluginId = () => v()?.pluginId ?? "";
+  const it = (): MediaItem | null => {
+    const cur = v();
+    if (!cur) return null;
+    return cur.items[cur.index] ?? null;
+  };
+  const detail = (): PostDetail | null => v()?.meta?.detail ?? null;
+  const summary = () => detail()?.summary ?? null;
+  const downloads = () => detail()?.downloads ?? [];
+  const sourceUrl = () => v()?.meta?.sourceUrl ?? detail()?.summary.sourceUrl ?? "";
+  const links = () => (detail()?.links ?? []).map((l, i) => ({ l, i })).filter((x) => x.l.url !== sourceUrl());
+  const excerpt = () => {
+    const ex = (summary()?.excerpt || v()?.meta?.excerpt || "").trim();
+    return ex || (it()?.caption ?? "").trim();
+  };
+  const body = () => (detail()?.content || v()?.meta?.content || "").trim();
+  const metaLine = () => {
+    const cur = v();
+    if (!cur) return "";
+    return [activeSite()?.name ?? "", cur.meta?.date, `${cur.index + 1} / ${cur.items.length}`].filter(Boolean).join(" · ");
+  };
+  const downloadLabel = () => (it()?.kind === "video" ? "下载视频" : "下载原图");
+  const canExpandBody = () => body().length > 48 || body().includes("\n");
+  const expanded = () => (props.bodyExpanded ? props.bodyExpanded() : false);
+  const openSource = () => {
+    const url = sourceUrl();
+    if (url) void openExternal(url);
+  };
+  const downloadAlbum = () => {
+    const cur = v();
+    const d = summary();
+    if (cur && d) void queueAlbum(cur.pluginId, d, cur.items);
+  };
+  const downloadOption = (opt: DownloadOption) => {
+    const cur = v();
+    const s = summary();
+    if (cur && s) void queueExternal(cur.pluginId, s, opt);
+  };
+
+  const fg = () => (drawer() ? "text-viewer-panel-foreground" : "text-foreground");
+  const muted = () => (drawer() ? "text-viewer-panel-muted" : "text-muted-foreground");
+  const divider = () => (drawer() ? "border-viewer-panel-border" : "border-border");
+  const iconTone = (): "onMedia" | "muted" => (drawer() ? "onMedia" : "muted");
+  const sectionLabel = () =>
+    drawer() ? "text-[10.5px] font-medium text-viewer-panel-muted" : "text-[12px] font-semibold text-muted-foreground";
+
+  return (
+    <View class={drawer() ? "gap-4" : "gap-4"}>
+      <If when={drawer()}>
+        <View class="gap-1">
+          <Text class="text-[18px] font-bold text-viewer-panel-foreground" style={{ lineHeight: 24, letterSpacing: -0.3 }} testID="viewer-title">
+            {v()?.title ?? ""}
+          </Text>
+          <Text class="text-[11px] text-viewer-panel-muted" style={{ numberOfLines: 1 }}>
+            {metaLine()}
+          </Text>
+        </View>
+      </If>
+
+      <If when={drawer()}>
+        <View class="flex-row items-center gap-1.5 flex-wrap">
+          <MediaButton
+            icon="download"
+            text={downloadLabel()}
+            label={downloadLabel()}
+            onPress={() => props.onDownloadCurrent()}
+            testID="viewer-download-info"
+            class="h-8 px-2.5 border border-viewer-panel-border"
+          />
+          <If when={(v()?.items.length ?? 0) > 1}>
+            <MediaButton
+              icon="archive"
+              text="本地打包"
+              label="本地打包下载 ZIP"
+              onPress={downloadAlbum}
+              testID="viewer-drawer-album"
+              class="h-8 px-2.5 border border-viewer-panel-border"
+            />
+          </If>
+          <If when={!!sourceUrl()}>
+            <MediaButton
+              icon="external-link"
+              text="原帖"
+              label="打开原帖"
+              onPress={openSource}
+              testID="viewer-open-source"
+              class="h-8 px-2.5 border border-viewer-panel-border"
+            />
+          </If>
+        </View>
+      </If>
+      <If when={!drawer()}>
+        <View class="flex-row items-center gap-2 flex-wrap">
+          <Button
+            label={downloadLabel()}
+            icon="download"
+            variant="outline"
+            size="sm"
+            onPress={() => props.onDownloadCurrent()}
+            testID="viewer-more-download-current"
+          />
+          <If when={(v()?.items.length ?? 0) > 1}>
+            <Button
+              label="本地打包 ZIP"
+              icon="archive"
+              variant="outline"
+              size="sm"
+              onPress={downloadAlbum}
+              testID="download-album"
+            />
+          </If>
+          <If when={!!sourceUrl()}>
+            <Button
+              label="打开原帖"
+              icon="external-link"
+              variant="ghost"
+              size="sm"
+              onPress={openSource}
+              testID="viewer-more-open-source"
+            />
+            <Button
+              label="复制原帖链接"
+              icon="copy"
+              variant="ghost"
+              size="sm"
+              onPress={() => void copyText(sourceUrl(), "来源链接已复制")}
+              testID="viewer-copy-source"
+            />
+          </If>
+        </View>
+      </If>
+
+      <If when={drawer() && !!excerpt()}>
+        <Text class="text-[12px] text-viewer-panel-foreground/80" style={{ lineHeight: 19, numberOfLines: 2 }}>
+          {excerpt()}
+        </Text>
+      </If>
+
+      <If when={!!body() && body() !== excerpt()}>
+        <If when={drawer() && !expanded()}>
           <View selectable>
-            <Text class="text-[13px] text-foreground" style={{ lineHeight: 22 }}>
+            <Text class="text-[12px] text-viewer-panel-foreground/70" style={{ lineHeight: 19, numberOfLines: 4 }}>
               {body()}
             </Text>
           </View>
         </If>
-
-        <View class="gap-2">
-          <Text class="text-[12px] font-semibold text-muted-foreground" style={{ letterSpacing: 0.4 }}>
-            下载
-          </Text>
-          <View class="flex-row items-center gap-2 flex-wrap">
-            <Button
-              label={v()?.items[v()?.index ?? 0]?.kind === "video" ? "下载当前视频" : "下载原图"}
-              icon="download"
-              variant="outline"
-              size="sm"
-              onPress={() => props.onDownloadCurrent()}
-              testID="viewer-more-download-current"
-            />
-            <If when={(v()?.items.length ?? 0) > 1}>
-              <Button
-                label="下载图集 (ZIP)"
-                icon="archive"
-                variant="outline"
-                size="sm"
-                onPress={() => {
-                  const cur = v();
-                  const d = summary();
-                  if (cur && d) void queueAlbum(cur.pluginId, d, cur.items);
-                }}
-                testID="download-album"
-              />
-            </If>
-            <If when={!!sourceUrl()}>
-              <Button
-                label="复制来源链接"
-                icon="copy"
-                variant="ghost"
-                size="sm"
-                onPress={() => void copyText(sourceUrl(), "来源链接已复制")}
-                testID="viewer-copy-source"
-              />
-            </If>
-          </View>
-        </View>
-
-        <If when={downloads().length > 0}>
-          <View class="gap-1" testID="viewer-downloads">
-            <Text class="text-[12px] font-semibold text-muted-foreground" style={{ letterSpacing: 0.4 }}>
-              {`图集下载（${downloads().length}）`}
+        <If when={!drawer() || expanded()}>
+          <View selectable>
+            <Text
+              class={drawer() ? "text-[12px] text-viewer-panel-foreground/70" : "text-[13px] text-foreground"}
+              style={{ lineHeight: drawer() ? 19 : 22 }}
+            >
+              {body()}
             </Text>
+          </View>
+        </If>
+        <If when={drawer() && canExpandBody()}>
+          <View
+            class="flex-row items-center"
+            style={{ paddingTop: 2, paddingBottom: 2 }}
+            role="button"
+            focusable
+            accessibilityLabel={expanded() ? "收起正文" : "展开全文"}
+            testID="viewer-body-toggle"
+            onPress={() => props.onToggleBody?.()}
+          >
+            <Text class="text-[11px] font-medium text-viewer-panel-foreground/80">{expanded() ? "收起正文" : "展开全文"}</Text>
+          </View>
+        </If>
+      </If>
+
+      <If when={!!props.specText()}>
+        <Text class={cx(muted(), drawer() ? "text-[11px]" : "text-[11.5px]")} style={{ lineHeight: 18 }} testID="viewer-spec">
+          {props.specText()}
+        </Text>
+      </If>
+
+      <If when={downloads().length > 0}>
+        <View
+          class={cx("gap-1.5 border-t", divider())}
+          style={{ paddingTop: 12 }}
+          testID={drawer() ? "viewer-downloads-drawer" : "viewer-downloads"}
+        >
+          <Text class={cx(sectionLabel())} style={drawer() ? { letterSpacing: 1, fontFamily: token("font-mono") } : { letterSpacing: 0.4 }}>
+            {drawer() ? "附加下载" : `附加下载（${downloads().length}）`}
+          </Text>
+          <If when={drawer()}>
+            <Each of={downloads()} key={(opt, i) => `${i}-${opt.url}`}>
+              {(opt, i) => (
+                <View class="gap-1" style={{ paddingTop: 3, paddingBottom: 3 }}>
+                  <View class="flex-row items-center gap-2">
+                    <View class="flex-1 min-w-0 gap-0.5">
+                      <Text class="text-[12px] text-viewer-panel-foreground" style={{ numberOfLines: 1 }}>
+                        {opt().label}
+                      </Text>
+                      <Text class="text-[10px] text-viewer-panel-muted" style={{ numberOfLines: 1 }}>
+                        {[opt().filename, opt().size != null ? formatBytes(opt().size ?? 0) : null].filter(Boolean).join(" · ")}
+                      </Text>
+                    </View>
+                    <MediaButton
+                      icon={downloadOptionIcon(opt().kind)}
+                      label={`下载 ${opt().label}`}
+                      onPress={() => downloadOption(opt())}
+                      testID={`viewer-drawer-option-${i()}`}
+                      class="size-8"
+                    />
+                  </View>
+                  <If when={!!opt().password}>
+                    <View class="flex-row items-center gap-1">
+                      <Text class="flex-1 text-[10.5px] text-viewer-panel-muted" style={{ numberOfLines: 1 }}>
+                        {`解压密码：${opt().password ?? ""}`}
+                      </Text>
+                      <MediaButton
+                        icon="copy"
+                        label="复制解压密码"
+                        onPress={() => void copyText(opt().password ?? "", "解压密码已复制")}
+                        testID={`viewer-drawer-password-${i()}`}
+                        class="h-7 min-w-7 px-1"
+                      />
+                    </View>
+                  </If>
+                </View>
+              )}
+            </Each>
+          </If>
+          <If when={!drawer()}>
             <View class="border-t border-border">
               <Each of={downloads()} key={(opt, i) => `${i}-${opt.url}`}>
                 {(opt, i) => (
@@ -1092,11 +1361,7 @@ function ViewerMoreDialog(props: {
                         size="sm"
                         variant="ghost"
                         icon="download"
-                        onPress={() => {
-                          const cur = v();
-                          const s = summary();
-                          if (cur && s) void queueExternal(cur.pluginId, s, opt());
-                        }}
+                        onPress={() => downloadOption(opt())}
                         accessibilityLabel={`下载 ${opt().label}`}
                         testID={`download-option-${i()}`}
                       />
@@ -1121,28 +1386,55 @@ function ViewerMoreDialog(props: {
                 )}
               </Each>
             </View>
+          </If>
+        </View>
+      </If>
+
+      <If when={links().length > 0}>
+        <If when={drawer()}>
+          <View class={cx("gap-1.5 border-t", divider())} style={{ paddingTop: 12 }}>
+            <Text class={cx(sectionLabel())} style={{ letterSpacing: 1, fontFamily: token("font-mono") }}>
+              相关链接
+            </Text>
+            <Each of={links()} key={(x) => `${x.i}-${x.l.url}`}>
+              {(x) => (
+                <View
+                  class="flex-row items-center justify-between gap-2"
+                  style={{ paddingTop: 4, paddingBottom: 4 }}
+                  role="button"
+                  focusable
+                  accessibilityLabel={`打开链接 ${x().l.label}`}
+                  testID={`viewer-drawer-link-${x().i}`}
+                  onPress={() => void openExternal(x().l.url)}
+                >
+                  <Text class="flex-1 text-[12px] text-viewer-panel-foreground" style={{ numberOfLines: 1 }}>
+                    {x().l.label}
+                  </Text>
+                  <Icon name="external-link" size={11} tone={iconTone()} />
+                </View>
+              )}
+            </Each>
           </View>
         </If>
-
-        <If when={links().length > 0}>
+        <If when={!drawer()}>
           <View class="gap-1">
-            <Text class="text-[12px] font-semibold text-muted-foreground" style={{ letterSpacing: 0.4 }}>
+            <Text class={cx(sectionLabel())} style={{ letterSpacing: 0.4 }}>
               {`相关链接（${links().length}）`}
             </Text>
             <View class="border-t border-border">
-              <Each of={links()} key={(l, i) => `${i}-${l.url}`}>
-                {(l, i) => (
+              <Each of={links()} key={(x) => `${x.i}-${x.l.url}`}>
+                {(x) => (
                   <View
                     class="flex-row items-center gap-2.5 py-3 border-b border-border"
                     role="button"
                     focusable
-                    accessibilityLabel={`打开链接 ${l().label}`}
-                    testID={`viewer-link-${i()}`}
-                    onPress={() => void openExternal(l().url)}
+                    accessibilityLabel={`打开链接 ${x().l.label}`}
+                    testID={`viewer-link-${x().i}`}
+                    onPress={() => void openExternal(x().l.url)}
                   >
                     <Icon name="link" size={14} tone="muted" />
                     <Text class="flex-1 text-[13px] font-medium text-foreground" style={{ numberOfLines: 1 }}>
-                      {l().label}
+                      {x().l.label}
                     </Text>
                     <Icon name="external-link" size={13} tone="muted" />
                   </View>
@@ -1151,7 +1443,7 @@ function ViewerMoreDialog(props: {
             </View>
           </View>
         </If>
-      </View>
-    </Dialog>
+      </If>
+    </View>
   );
 }

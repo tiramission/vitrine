@@ -1,5 +1,6 @@
-// 设置页（流光 Luma）：严格对齐原型 —— 桌面 3 组极简表单（外观 / 下载与存储 / 关于），移动端 4 行列表。
-// 并发数、代理、数据目录、运行诊断与协议外链收进「高级设置」对话框；缓存上限、主题、检查更新分别用轻量对话框承载。
+// 设置页（流光 Luma）：680px 单列、安静行式、全部设置直接可见。
+// 不把任何设置藏进「高级设置」弹窗；取消静态/只读的伪设置行，缓存用量与上限合并，
+// 代理地址仅在自定义模式下出现，外链压成一行可换行的轻量链接。
 import type { JSX } from "nsh";
 import { effect, Scroll, signal, Text, View } from "nsh";
 import { FileDialog } from "nsh/desktop";
@@ -14,7 +15,6 @@ import {
   dataDirectory,
   loadCacheStats,
   loadDiagnostics,
-  navigate,
   openAppDataFolder,
   openDownloadFolder,
   openExternal,
@@ -22,18 +22,17 @@ import {
   settingsState,
 } from "../store";
 import type { CacheStats, Diagnostics, Settings } from "../types";
-import { PageTop } from "../components/PageTop";
 import { UpdatePanel } from "../components/UpdatePanel";
 import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
-import { Field, Input } from "../ui/Input";
+import { Input } from "../ui/Input";
 import { Select } from "../ui/Select";
 import { Segmented } from "../ui/Segmented";
 import { Icon } from "../ui/Icon";
 import { toast } from "../ui/Toast";
-import { cx, FOCUS_RING, RADIUS } from "../ui/tokens";
+import { cx, FOCUS_RING } from "../ui/tokens";
 import { motionClass } from "../ui/motion";
-import { isCompact, isPhone, isTouch, pick, safeBottom } from "../ui/responsive";
+import { isCompact, isPhone, isTouch, safeBottom } from "../ui/responsive";
 import { checkUpdate, getShellInfo, hasPendingUpdate, updateState } from "../update";
 
 const SPEC_URL = "https://github.com/tiramission/vitrine/blob/main/docs/plugin-spec.md";
@@ -58,10 +57,9 @@ const THEME_OPTIONS = [
 ];
 
 const THEME_LABEL: Record<string, string> = { system: "跟随系统", light: "浅色", dark: "深色" };
-const PROXY_MODE_LABEL: Record<string, string> = { system: "跟随系统代理", direct: "不使用代理", custom: "自定义代理" };
-const SECTION_LABEL = "text-[12px] font-semibold text-muted-foreground";
-const VALUE_LABEL = "text-[12.5px] text-muted-foreground";
+const SECTION_LABEL = "text-[11px] font-medium text-muted-foreground";
 const ROW_TITLE = "text-[13px] font-medium text-foreground";
+const ROW_DESC = "text-[11.5px] text-muted-foreground";
 
 function isValidProxyUrl(value: string): boolean {
   return /^(https?|socks5h?):\/\/[^\s/]+:\d{1,5}\/?$/i.test(value.trim());
@@ -72,18 +70,17 @@ function limitLabel(bytes: number): string {
   return `${Math.max(1, Math.round(bytes / MB))} MB`;
 }
 
-function SettingsSection(props: { title: string; children?: JSX.Element; last?: boolean }) {
+/** 设置分组：浅灰分组标题 + 顶部细分隔线，不画卡片、不铺底色。 */
+function SettingsGroup(props: { title: string; children?: JSX.Element; testID?: string }) {
   return (
-    <View class={cx("pb-4", !props.last && "border-b border-border")} style={{ paddingTop: 10 }}>
-      <Text class={SECTION_LABEL} style={{ letterSpacing: 0.7 }}>
-        {props.title}
-      </Text>
-      <View class="pt-1">{props.children}</View>
+    <View class="w-full gap-1.5" testID={props.testID}>
+      <Text class={SECTION_LABEL}>{props.title}</Text>
+      <View class="w-full border-t border-border">{props.children}</View>
     </View>
   );
 }
 
-/** 桌面设置行：左侧标题（可带说明），右侧当前值或控件；可点击行以整行作为触发区。 */
+/** 行式设置项：左侧标题和说明，右侧当前值或控件；移动端改为上下排布。 */
 function SettingRow(props: {
   title: string;
   description?: string;
@@ -93,17 +90,26 @@ function SettingRow(props: {
   children?: JSX.Element;
 }) {
   const body = (
-    <View class="flex-row items-center justify-between gap-6 py-3">
-      <View class="flex-1 gap-0.5 min-w-0">
+    <View
+      class={cx(
+        "flex-row items-center justify-between gap-4 py-3 border-b border-border",
+        isCompact() && "flex-col items-stretch gap-2.5",
+      )}
+      style={{ minHeight: isTouch() ? 50 : 44 }}
+    >
+      <View class="flex-1 min-w-0 gap-0.5">
         <Text class={ROW_TITLE}>{props.title}</Text>
         <If when={!!props.description}>
-          <Text class="text-[11.5px] text-muted-foreground" style={{ lineHeight: 17 }}>
+          <Text class={ROW_DESC} style={{ lineHeight: 17 }}>
             {props.description ?? ""}
           </Text>
         </If>
       </View>
       <If when={props.children}>
-        <View class="flex-row items-center gap-2 shrink-0" style={{ maxWidth: 360 }}>
+        <View
+          class={cx("flex-row items-center gap-2 shrink-0", isCompact() ? "w-full" : "justify-end")}
+          style={{ maxWidth: isCompact() ? undefined : 390 }}
+        >
           {props.children}
         </View>
       </If>
@@ -112,7 +118,7 @@ function SettingRow(props: {
   if (!props.onPress) return <View testID={props.testID}>{body}</View>;
   return (
     <View
-      class={cx("rounded-(--radius)", FOCUS_RING, motionClass("instant", "colors"), "hover:bg-accent/60 active:bg-accent")}
+      class={cx("rounded-(--radius)", FOCUS_RING, motionClass("instant", "colors"), "hover:bg-accent/50 active:bg-accent/70")}
       role="button"
       focusable
       accessibilityLabel={props.accessibilityLabel ?? props.title}
@@ -124,44 +130,24 @@ function SettingRow(props: {
   );
 }
 
-/** 移动端列表行：左侧标题 + 当前值说明，右侧动作文字；整行可点。 */
-function MobileRow(props: {
-  title: string;
-  subtitle?: string;
-  action: string;
-  onPress: () => void;
-  testID?: string;
-  accessibilityLabel?: string;
-  subtitleTestID?: string;
-}) {
+/** 轻量外链：文字 + 外链图标，无整行分隔线与箭头，多个链接自动换行。 */
+function LinkItem(props: { label: string; onPress: () => void; testID?: string }) {
   return (
     <View
       class={cx(
-        "flex-row items-center gap-3 py-3.5 border-t border-border",
+        "flex-row items-center gap-1 py-2 rounded-(--radius)",
         FOCUS_RING,
         motionClass("instant", "colors"),
-        "active:bg-accent/60",
+        "hover:bg-accent/50 active:bg-accent/70",
       )}
       role="button"
       focusable
-      accessibilityLabel={props.accessibilityLabel ?? `${props.title}：${props.action}`}
-      onPress={props.onPress}
+      accessibilityLabel={props.label}
       testID={props.testID}
+      onPress={props.onPress}
     >
-      <View class="flex-1 gap-0.5 min-w-0">
-        <Text class="text-[13px] font-semibold text-foreground">{props.title}</Text>
-        <If when={!!props.subtitle}>
-          <Text class="text-[11px] text-muted-foreground" style={{ numberOfLines: 1 }} testID={props.subtitleTestID}>
-            {props.subtitle ?? ""}
-          </Text>
-        </If>
-      </View>
-      <View class="flex-row items-center gap-1 shrink-0">
-        <Text class={VALUE_LABEL} style={{ numberOfLines: 1 }}>
-          {props.action}
-        </Text>
-        <Icon name="chevron-right" size={12} tone="muted" />
-      </View>
+      <Text class="text-[12.5px] font-medium text-foreground">{props.label}</Text>
+      <Icon name="external-link" size={12} tone="muted" />
     </View>
   );
 }
@@ -172,10 +158,6 @@ export function SettingsPage() {
   const statsError = signal<string | null>(null);
   const urlDraft = signal<string | null>(null);
   const shell = signal<ShellInfo | null>(null);
-  const advancedOpen = signal(false);
-  const themeOpen = signal(false);
-  const limitOpen = signal(false);
-  // 进入设置页时若已发现待安装更新，直接打开更新对话框（避免在设置页堆长文）。
   const updateOpen = signal(hasPendingUpdate());
 
   const settings = (): Settings => settingsState() ?? DEFAULT_SETTINGS;
@@ -242,13 +224,17 @@ export function SettingsPage() {
   function onProxyMode(mode: string) {
     const s = settings();
     const url = proxyUrlText().trim();
-    if (mode === "custom" && !isValidProxyUrl(url)) {
-      toast.error("启用自定义代理前，请先填写有效的代理地址（http:// 或 socks5://）");
+    // 切到「自定义」时即使地址还没填也先展示地址输入框，避免把入口藏在无法打开的弹窗
+    // 或永远不可编辑的状态后面；保存按钮仍要求有效地址。
+    if (mode === "custom") {
+      void patch({ proxyMode: "custom", proxyUrl: isValidProxyUrl(url) ? url : s.proxyUrl }).then((ok) => {
+        if (ok) urlDraft.set(isValidProxyUrl(url) ? null : url);
+      });
       return;
     }
     void patch(
-      { proxyMode: mode, proxyUrl: mode === "custom" ? url : s.proxyUrl },
-      mode === "custom" ? "已启用自定义代理" : mode === "direct" ? "已切换为不使用代理" : "已切换为跟随系统代理",
+      { proxyMode: mode, proxyUrl: s.proxyUrl },
+      mode === "direct" ? "已切换为不使用代理" : "已切换为跟随系统代理",
     ).then((ok) => {
       if (ok) urlDraft.set(null);
     });
@@ -265,8 +251,7 @@ export function SettingsPage() {
   }
 
   async function onTheme(mode: string) {
-    const ok = await patch({ theme: mode }, `主题已切换为「${THEME_LABEL[mode] ?? mode}」`);
-    if (ok) themeOpen.set(false);
+    await patch({ theme: mode }, `主题已切换为「${THEME_LABEL[mode] ?? mode}」`);
   }
 
   function openUpdateDialog(manual: boolean) {
@@ -308,7 +293,7 @@ export function SettingsPage() {
     { value: String(4 * GB), title: "4 GB" },
     { value: String(8 * GB), title: "8 GB" },
   ];
-  const concurrencyItems = [1, 2, 3, 4].map((n) => ({ value: String(n), title: `${n} 个` }));
+  const concurrencyOptions = [1, 2, 3, 4].map((n) => ({ value: String(n), label: `${n}` }));
 
   const cacheUsageText = () => {
     const st = stats();
@@ -316,197 +301,218 @@ export function SettingsPage() {
     return `已用 ${formatBytes(st.totalBytes)} / ${limitLabel(st.limitBytes)}`;
   };
 
+  const gutter = () => (isCompact() ? (isPhone() ? 18 : 20) : 24);
+
   return (
     <View class="absolute inset-0 z-20 flex flex-col bg-background" testID="settings-page">
-      <PageTop title="设置" subtitle={isCompact() ? undefined : "所有更改立即生效，并保存到本地数据目录。"} />
       <Scroll class="flex-1" contentClass="items-center" testID="settings-scroll">
         <View
           class="flex-col w-full"
           style={{
             maxWidth: isCompact() ? undefined : 680,
             alignSelf: "center",
-            paddingLeft: isCompact() ? (isPhone() ? 18 : 20) : 24,
-            paddingRight: isCompact() ? (isPhone() ? 18 : 20) : 24,
-            paddingTop: isCompact() ? 2 : 4,
-            paddingBottom: isCompact() ? 84 + safeBottom() : 32,
+            paddingLeft: gutter(),
+            paddingRight: gutter(),
+            paddingTop: isCompact() ? 10 : 26,
+            paddingBottom: isCompact() ? 88 + safeBottom() : 40,
+            gap: isCompact() ? 18 : 24,
           }}
         >
-          <If when={isCompact()}>
-            <View class="flex-col" testID="settings-mobile-list">
-              <MobileRow
-                title="外观"
-                subtitle="浅色、深色或跟随系统"
-                action={THEME_LABEL[settings().theme] ?? settings().theme}
-                onPress={() => themeOpen.set(true)}
-                accessibilityLabel="更改外观主题"
-                testID="settings-theme-row"
-              />
-              <MobileRow
-                title="下载位置"
-                subtitle={settings().downloadDir || "（尚未设置）"}
-                action={isTouch() ? "复制" : "更改"}
-                onPress={onDownloadLocation}
-                accessibilityLabel={isTouch() ? "复制下载目录路径" : "更改下载保存位置"}
-                testID={isTouch() ? "settings-copy-dir" : "settings-choose-dir"}
-              />
-              <MobileRow
-                title="缓存"
-                subtitle={cacheUsageText()}
-                subtitleTestID="settings-cache-usage"
-                action="清理"
-                onPress={clearCache}
-                accessibilityLabel="清理媒体缓存"
-                testID="settings-clear-cache"
-              />
-              <MobileRow
-                title="关于 Vitrine"
-                subtitle={updateVersionText()}
-                subtitleTestID="settings-version"
-                action="检查更新"
-                onPress={() => openUpdateDialog(true)}
-                accessibilityLabel="检查更新"
-                testID="settings-check-update"
-              />
-              <View class="border-t border-border" />
-              <View class="flex-row items-center pt-4">
-                <Button
-                  label="高级设置"
-                  variant="ghost"
-                  size="sm"
-                  icon="sliders-horizontal"
-                  onPress={() => advancedOpen.set(true)}
-                  testID="settings-advanced"
-                />
-              </View>
-            </View>
-          </If>
+          <View class="gap-1 pb-1">
+            <Text class="text-[24px] font-bold text-foreground tracking-tight" style={{ letterSpacing: -0.5, lineHeight: 30 }}>
+              设置
+            </Text>
+            <Text class={ROW_DESC}>所有更改立即生效，并保存到本地数据目录。</Text>
+          </View>
 
-          <If when={!isCompact()}>
-            <View class="flex-col">
-              <SettingsSection title="外观">
-                <SettingRow title="主题" description="跟随系统，或固定浅色 / 深色">
-                  <Segmented
-                    value={settings().theme}
-                    options={THEME_OPTIONS}
-                    onChange={(v) => void onTheme(v)}
-                    accessibilityLabel="主题"
-                    testID="settings-theme"
+          <SettingsGroup title="外观" testID="settings-group-appearance">
+            <SettingRow title="主题">
+              <Segmented
+                value={settings().theme}
+                options={THEME_OPTIONS}
+                onChange={(v) => void onTheme(v)}
+                accessibilityLabel="主题"
+                class={isCompact() ? "w-full" : undefined}
+                testID="settings-theme"
+              />
+            </SettingRow>
+          </SettingsGroup>
+
+          <SettingsGroup title="下载与存储" testID="settings-group-downloads">
+            <View
+              class={cx("py-3 border-b border-border gap-1 rounded-(--radius)", FOCUS_RING, motionClass("instant", "colors"), "hover:bg-accent/50 active:bg-accent/70")}
+              role="button"
+              focusable
+              accessibilityLabel={isTouch() ? "复制下载目录路径" : "更改下载保存位置"}
+              testID={isTouch() ? "settings-copy-dir" : "settings-choose-dir"}
+              onPress={onDownloadLocation}
+            >
+              <View class="flex-row items-center justify-between gap-4">
+                <Text class={ROW_TITLE}>保存位置</Text>
+                <View class="flex-row items-center gap-1 shrink-0">
+                  <Text class={ROW_DESC}>{isTouch() ? "复制路径" : "更改"}</Text>
+                  <Icon name="chevron-right" size={13} tone="muted" />
+                </View>
+              </View>
+              <Text class={ROW_DESC}>原图、ZIP 与缓存都放在这里</Text>
+              <Text class={cx("text-[11px] text-muted-foreground font-mono")} style={{ numberOfLines: 1 }}>
+                {settings().downloadDir || "（尚未设置）"}
+              </Text>
+            </View>
+            <SettingRow title="同时下载数" description="1–4 个任务并行下载，修改后对新任务生效">
+              <Segmented
+                value={String(settings().downloadConcurrency)}
+                options={concurrencyOptions}
+                onChange={(v) => {
+                  if (v) void patch({ downloadConcurrency: Number(v) }, `同时下载数已设为 ${v}`);
+                }}
+                accessibilityLabel="同时下载数"
+                class={isCompact() ? "w-full" : undefined}
+                testID="settings-concurrency"
+              />
+            </SettingRow>
+            <SettingRow
+              title="缓存上限"
+              description={`${cacheUsageText()} · 超出后自动清理最早查看的图集`}
+              testID="settings-cache-row"
+            >
+              <Select
+                value={String(settings().cacheLimitBytes)}
+                items={cacheLimitItems}
+                onChange={(v) => {
+                  if (v) void patch({ cacheLimitBytes: Number(v) }, "缓存上限已更新");
+                }}
+                accessibilityLabel="缓存上限"
+                class={isCompact() ? "flex-1" : "w-28"}
+                testID="settings-cache-limit"
+              />
+              <Button label="清理" variant="ghost" size="sm" onPress={clearCache} testID="settings-clear-cache" />
+            </SettingRow>
+          </SettingsGroup>
+
+          <SettingsGroup title="网络" testID="settings-group-network">
+            <SettingRow title="代理模式">
+              <Segmented
+                value={settings().proxyMode}
+                options={[
+                  { value: "system", label: "跟随系统" },
+                  { value: "direct", label: "不使用" },
+                  { value: "custom", label: "自定义" },
+                ]}
+                onChange={onProxyMode}
+                accessibilityLabel="代理模式"
+                class={isCompact() ? "w-full" : undefined}
+                testID="settings-proxy-mode"
+              />
+            </SettingRow>
+            <If when={settings().proxyMode === "custom"}>
+              <View class="py-3 border-b border-border gap-2">
+                <Text class={ROW_TITLE}>代理地址</Text>
+                <View class="flex-row items-center gap-2">
+                  <View class="flex-1 min-w-0">
+                    <Input
+                      value={proxyUrlText()}
+                      onChange={(v) => urlDraft.set(v)}
+                      onSubmit={() => void saveProxyUrl()}
+                      placeholder="http://127.0.0.1:7890"
+                      accessibilityLabel="代理地址"
+                      invalid={!!proxyError()}
+                      testID="settings-proxy-url"
+                    />
+                  </View>
+                  <Button
+                    label="保存"
+                    size="sm"
+                    variant="outline"
+                    disabled={!proxyDirty() || !!proxyError() || proxyUrlText().trim().length === 0}
+                    onPress={() => void saveProxyUrl()}
+                    testID="settings-proxy-save"
                   />
-                </SettingRow>
-                <SettingRow title="图片圆角" description="浏览页作品缩略图的圆润程度">
-                  <Text class={cx(VALUE_LABEL, "font-mono")} style={{ fontVariant: ["tabular-nums"] }}>
-                    14 px
+                  <If when={proxyDirty()}>
+                    <Button label="还原" size="sm" variant="ghost" onPress={() => urlDraft.set(null)} />
+                  </If>
+                </View>
+                <If when={!!proxyError()}>
+                  <Text class="text-[11px] text-destructive" style={{ lineHeight: 16 }}>
+                    {proxyError() ?? ""}
                   </Text>
-                </SettingRow>
-              </SettingsSection>
+                </If>
+                <Text class="text-[11px] text-muted-foreground" style={{ lineHeight: 16 }}>
+                  {proxyUrlText().trim().length === 0
+                    ? "填写有效地址后保存，例如 http://127.0.0.1:7890 或 socks5://127.0.0.1:1080。"
+                    : "插件请求只会发往其清单声明的域名；代理不会绕过域名白名单。"}
+                </Text>
+              </View>
+            </If>
+          </SettingsGroup>
 
-              <SettingsSection title="下载与存储">
-                <SettingRow
-                  title="保存位置"
-                  description="原图、ZIP 与缓存都放在这里"
-                  onPress={onDownloadLocation}
-                  accessibilityLabel="更改下载保存位置"
-                  testID="settings-choose-dir"
-                >
-                  <Text class={cx(VALUE_LABEL, "font-mono")} style={{ numberOfLines: 1 }}>
-                    {settings().downloadDir || "（尚未设置）"}
-                  </Text>
-                </SettingRow>
-                <SettingRow
-                  title="缓存上限"
-                  description="超出后自动清理最早查看的图集"
-                  onPress={() => limitOpen.set(true)}
-                  accessibilityLabel="修改缓存上限"
-                  testID="settings-cache-limit"
-                >
-                  <Text class={cx(VALUE_LABEL, "font-mono")} style={{ fontVariant: ["tabular-nums"] }}>
-                    {limitLabel(settings().cacheLimitBytes)}
-                  </Text>
-                </SettingRow>
-              </SettingsSection>
-
-              <SettingsSection title="关于" last>
-                <SettingRow title="Vitrine" description="本地优先的 WASM 插件画廊">
-                  <Text class={cx(VALUE_LABEL, "font-mono")} style={{ numberOfLines: 1 }} testID="settings-version">
-                    {updateVersionText()}
-                  </Text>
-                </SettingRow>
-              </SettingsSection>
-              <View class="flex-row items-center -mt-2 mb-3">
+          <SettingsGroup title="数据与诊断" testID="settings-group-data">
+            <View class="py-3 border-b border-border gap-2">
+              <Text class={ROW_TITLE}>数据目录</Text>
+              <View selectable>
+                <Text class={cx(ROW_DESC, "font-mono")} style={{ numberOfLines: 2, lineHeight: 17 }}>
+                  {dataDirectory()}
+                </Text>
+              </View>
+              <View class="flex-row items-center gap-1 flex-wrap -ml-2">
+                <If when={!isTouch()}>
+                  <Button label="打开数据目录" variant="ghost" size="sm" icon="folder-open" onPress={() => void openAppDataFolder()} testID="settings-open-data" />
+                </If>
                 <Button
-                  label={updateActionLabel()}
+                  label="复制路径"
                   variant="ghost"
                   size="sm"
-                  onPress={() => openUpdateDialog(true)}
-                  testID="settings-check-update"
+                  icon="copy"
+                  onPress={() => void copyText(dataDirectory(), "数据目录已复制")}
+                  testID="settings-copy-data"
                 />
+                <If when={!isTouch()}>
+                  <Button label="打开下载目录" variant="ghost" size="sm" icon="folder" onPress={() => void openDownloadFolder()} testID="settings-open-dir" />
+                </If>
               </View>
             </View>
-            <View class="flex-row items-center pt-4">
+            <SettingRow
+              title="运行诊断"
+              description={(() => {
+                const d = diagnostics();
+                return d ? `插件实例：${d.instances} · 宿主状态正常` : "正在读取诊断信息…";
+              })()}
+              testID="settings-diagnostics"
+            >
               <Button
-                label="高级设置"
+                label="刷新"
                 variant="ghost"
                 size="sm"
-                icon="sliders-horizontal"
-                onPress={() => advancedOpen.set(true)}
-                testID="settings-advanced"
+                icon="refresh-cw"
+                onPress={() => {
+                  void loadDiag(true).then(() => toast.info("诊断信息已刷新"));
+                }}
+                testID="settings-refresh-diag"
               />
+            </SettingRow>
+          </SettingsGroup>
+
+          <SettingsGroup title="关于" testID="settings-group-about">
+            <SettingRow title="Vitrine" description="本地优先的 WASM 插件画廊" testID="settings-about-row">
+              <View class="flex-row items-center gap-2">
+                <Text class={cx("text-[12px] text-muted-foreground font-mono")} style={{ numberOfLines: 1 }} testID="settings-version">
+                  {updateVersionText()}
+                </Text>
+                <Button label={updateActionLabel()} variant="outline" size="sm" onPress={() => openUpdateDialog(true)} testID="settings-check-update" />
+              </View>
+            </SettingRow>
+          </SettingsGroup>
+
+          <SettingsGroup title="开源与协议" testID="settings-group-links">
+            <View class="flex-row flex-wrap items-center gap-x-5 gap-y-0.5 py-1">
+              <LinkItem label="产品官网" onPress={() => void openExternal(WEBSITE_URL)} testID="settings-website" />
+              <LinkItem label="GitHub 仓库" onPress={() => void openExternal(appRepoUrlLabel())} testID="settings-repo" />
+              <LinkItem label="插件规范" onPress={() => void openExternal(SPEC_URL)} testID="settings-spec" />
+              <LinkItem label="隐私说明" onPress={() => void openExternal(PRIVACY_URL)} testID="settings-privacy" />
             </View>
-          </If>
+          </SettingsGroup>
         </View>
       </Scroll>
-
-      <If when={themeOpen()}>
-        <Dialog
-          open={themeOpen()}
-          onOpenChange={(open) => themeOpen.set(open)}
-          title="外观"
-          description="主题更改立即生效，并保存到本地数据目录。"
-          testID="theme-dialog"
-        >
-          <View class="gap-1">
-            <Each of={THEME_OPTIONS} key={(o) => o.value}>
-              {(opt) => (
-                <Button
-                  label={opt().label}
-                  variant={settings().theme === opt().value ? "secondary" : "ghost"}
-                  class="w-full"
-                  onPress={() => void onTheme(opt().value)}
-                  testID={`settings-theme-option-${opt().value}`}
-                />
-              )}
-            </Each>
-          </View>
-        </Dialog>
-      </If>
-
-      <If when={limitOpen()}>
-        <Dialog
-          open={limitOpen()}
-          onOpenChange={(open) => limitOpen.set(open)}
-          title="缓存上限"
-          description="超过上限时，宿主自动淘汰最久未使用的媒体缓存。"
-          testID="cache-limit-dialog"
-        >
-          <View class="gap-1">
-            <Each of={cacheLimitItems} key={(it) => it.value}>
-              {(it) => (
-                <Button
-                  label={settings().cacheLimitBytes === Number(it().value) ? `${it().title} · 当前` : it().title}
-                  variant={settings().cacheLimitBytes === Number(it().value) ? "secondary" : "ghost"}
-                  class="w-full"
-                  onPress={() => {
-                    void patch({ cacheLimitBytes: Number(it().value) }, "缓存上限已更新").then((ok) => {
-                      if (ok) limitOpen.set(false);
-                    });
-                  }}
-                  testID={`settings-cache-limit-${it().value}`}
-                />
-              )}
-            </Each>
-          </View>
-        </Dialog>
-      </If>
 
       <If when={updateOpen()}>
         <Dialog
@@ -516,256 +522,10 @@ export function SettingsPage() {
           description="从 GitHub Releases 获取签名更新，并自动校验。"
           widthClass="w-[520px]"
           testID="update-dialog"
-          footer={
-            <Button label="关闭" variant="outline" size="sm" onPress={() => updateOpen.set(false)} testID="update-dialog-close" />
-          }
+          footer={<Button label="关闭" variant="outline" size="sm" onPress={() => updateOpen.set(false)} testID="update-dialog-close" />}
         >
           <Scroll style={{ maxHeight: 540 }} testID="update-dialog-scroll">
             <UpdatePanel />
-          </Scroll>
-        </Dialog>
-      </If>
-
-      <If when={advancedOpen()}>
-        <Dialog
-          open={advancedOpen()}
-          onOpenChange={(open) => advancedOpen.set(open)}
-          title="高级设置"
-          description="下载并发、网络代理、数据目录、运行诊断与协议文档。"
-          widthClass="w-[540px]"
-          testID="settings-advanced-dialog"
-          footer={
-            <Button
-              label="完成"
-              variant="outline"
-              size="sm"
-              onPress={() => advancedOpen.set(false)}
-              testID="settings-advanced-close"
-            />
-          }
-        >
-          <Scroll style={{ maxHeight: 540 }} testID="settings-advanced-scroll">
-          <View class="gap-4 pt-1">
-            <View class="gap-2">
-              <Text class={SECTION_LABEL} style={{ letterSpacing: 0.4 }}>
-                下载
-              </Text>
-              <View class="flex-row items-center justify-between gap-3">
-                <View class="flex-1 gap-0.5">
-                  <Text class={ROW_TITLE}>同时下载数</Text>
-                  <Text class="text-[11.5px] text-muted-foreground">1–4 个任务并行下载，修改后对新任务生效。</Text>
-                </View>
-                <Select
-                  value={String(settings().downloadConcurrency)}
-                  items={concurrencyItems}
-                  onChange={(v) => {
-                    if (v) void patch({ downloadConcurrency: Number(v) }, `同时下载数已设为 ${v}`);
-                  }}
-                  accessibilityLabel="同时下载数"
-                  class={isCompact() ? "w-36" : "w-28"}
-                  testID="settings-concurrency"
-                />
-              </View>
-              <If when={!isCompact()}>
-                <View class="flex-row items-center justify-between gap-3 py-1">
-                  <View class="flex-1 gap-0.5">
-                    <Text class={ROW_TITLE}>媒体缓存</Text>
-                    <Text class="text-[11.5px] text-muted-foreground" testID="settings-cache-usage">
-                      {cacheUsageText()}
-                    </Text>
-                  </View>
-                  <Button label="清理" variant="outline" size="sm" onPress={clearCache} testID="settings-clear-cache" />
-                </View>
-              </If>
-              <If when={isCompact()}>
-                <View class="flex-row items-center justify-between gap-3">
-                  <View class="flex-1 gap-0.5">
-                    <Text class={ROW_TITLE}>缓存上限</Text>
-                    <Text class="text-[11.5px] text-muted-foreground">{cacheUsageText()}</Text>
-                  </View>
-                  <Select
-                    value={String(settings().cacheLimitBytes)}
-                    items={cacheLimitItems}
-                    onChange={(v) => {
-                      if (v) void patch({ cacheLimitBytes: Number(v) }, "缓存上限已更新");
-                    }}
-                    accessibilityLabel="缓存上限"
-                    class="w-32"
-                    testID="settings-cache-limit"
-                  />
-                </View>
-              </If>
-            </View>
-
-            <View class="gap-2 pt-3 border-t border-border">
-              <Text class={SECTION_LABEL} style={{ letterSpacing: 0.4 }}>
-                网络
-              </Text>
-              <View class="gap-1.5">
-                <Text class={ROW_TITLE}>代理模式</Text>
-                <Segmented
-                  value={settings().proxyMode}
-                  options={[
-                    { value: "system", label: "跟随系统" },
-                    { value: "direct", label: "不使用" },
-                    { value: "custom", label: "自定义" },
-                  ]}
-                  onChange={onProxyMode}
-                  accessibilityLabel="代理模式"
-                  class={isCompact() ? "w-full" : undefined}
-                  testID="settings-proxy-mode"
-                />
-              </View>
-              <Field
-                label="代理地址"
-                description="仅在「自定义」模式下使用，例如 http://127.0.0.1:7890 或 socks5://127.0.0.1:1080。"
-                error={proxyError()}
-              >
-                <Input
-                  value={proxyUrlText()}
-                  onChange={(v) => urlDraft.set(v)}
-                  onSubmit={() => void saveProxyUrl()}
-                  placeholder="http://127.0.0.1:7890"
-                  accessibilityLabel="代理地址"
-                  invalid={!!proxyError()}
-                  testID="settings-proxy-url"
-                />
-              </Field>
-              <View class="flex-row items-center gap-2 flex-wrap">
-                <Button
-                  label="保存代理地址"
-                  size="sm"
-                  variant="ghost"
-                  icon="save"
-                  disabled={!proxyDirty() || !!proxyError() || proxyUrlText().trim().length === 0}
-                  onPress={() => void saveProxyUrl()}
-                  testID="settings-proxy-save"
-                />
-                <If when={proxyDirty()}>
-                  <Button label="还原" size="sm" variant="ghost" icon="undo-2" onPress={() => urlDraft.set(null)} />
-                </If>
-                <Text class={cx("text-muted-foreground", pick("text-[11px]", "text-xs"))}>
-                  {`当前生效：${PROXY_MODE_LABEL[settings().proxyMode] ?? settings().proxyMode}`}
-                </Text>
-              </View>
-              <Text class="text-[11.5px] text-muted-foreground" style={{ lineHeight: 17 }}>
-                插件请求只会发往其清单声明的域名；代理不会绕过域名白名单。
-              </Text>
-            </View>
-
-            <View class="gap-2 pt-3 border-t border-border">
-              <Text class={SECTION_LABEL} style={{ letterSpacing: 0.4 }}>
-                数据与诊断
-              </Text>
-              <View class="gap-0.5">
-                <Text class={ROW_TITLE}>数据目录</Text>
-                <View selectable>
-                  <Text class="text-[11.5px] text-muted-foreground" style={{ numberOfLines: 2, lineHeight: 17 }}>
-                    {dataDirectory()}
-                  </Text>
-                </View>
-              </View>
-              <View class="flex-row items-center gap-2 flex-wrap">
-                <If when={!isTouch()}>
-                  <Button
-                    label="打开数据目录"
-                    variant="ghost"
-                    size="sm"
-                    icon="folder-open"
-                    onPress={() => void openAppDataFolder()}
-                    testID="settings-open-data"
-                  />
-                </If>
-                <Button
-                  label={isTouch() ? "复制数据目录路径" : "复制数据目录"}
-                  variant="ghost"
-                  size="sm"
-                  icon="copy"
-                  onPress={() => void copyText(dataDirectory(), "数据目录已复制")}
-                  testID="settings-copy-data"
-                />
-                <If when={!isTouch()}>
-                  <Button
-                    label="打开下载目录"
-                    variant="ghost"
-                    size="sm"
-                    icon="folder"
-                    onPress={() => void openDownloadFolder()}
-                    testID="settings-open-dir"
-                  />
-                </If>
-              </View>
-              {() => {
-                const d = diagnostics();
-                return (
-                  <View class="gap-1 pt-1">
-                    <Text class={cx("text-muted-foreground", pick("text-[11px]", "text-xs"))}>
-                      {d ? `运行中的插件实例：${d.instances} · 宿主状态正常` : "正在读取诊断信息…"}
-                    </Text>
-                    <View class="flex-row items-center gap-2">
-                      <Button
-                        label="刷新诊断"
-                        variant="ghost"
-                        size="sm"
-                        icon="refresh-cw"
-                        onPress={() => {
-                          void loadDiag(true).then(() => toast.info("诊断信息已刷新"));
-                        }}
-                      />
-                    </View>
-                  </View>
-                );
-              }}
-            </View>
-
-            <View class="gap-2 pt-3 border-t border-border">
-              <Text class={SECTION_LABEL} style={{ letterSpacing: 0.4 }}>
-                开源与协议
-              </Text>
-              <View class="flex-row items-center gap-1 flex-wrap">
-                <Button
-                  label="产品官网"
-                  variant="ghost"
-                  size="sm"
-                  icon="globe"
-                  onPress={() => void openExternal(WEBSITE_URL)}
-                  testID="settings-website"
-                />
-                <Button
-                  label="GitHub 仓库"
-                  variant="ghost"
-                  size="sm"
-                  icon="external-link"
-                  onPress={() => void openExternal(appRepoUrlLabel())}
-                  testID="settings-repo"
-                />
-                <Button
-                  label="插件规范文档"
-                  variant="ghost"
-                  size="sm"
-                  icon="file-text"
-                  onPress={() => void openExternal(SPEC_URL)}
-                  testID="settings-spec"
-                />
-                <Button
-                  label="WIT 协议"
-                  variant="ghost"
-                  size="sm"
-                  icon="code"
-                  onPress={() => navigate({ name: "wit" })}
-                  testID="settings-wit"
-                />
-                <Button
-                  label="隐私说明"
-                  variant="ghost"
-                  size="sm"
-                  icon="shield-check"
-                  onPress={() => void openExternal(PRIVACY_URL)}
-                  testID="settings-privacy"
-                />
-              </View>
-            </View>
-          </View>
           </Scroll>
         </Dialog>
       </If>

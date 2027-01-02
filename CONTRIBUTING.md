@@ -26,9 +26,8 @@
 
 | 工具 | 版本 | 用途 |
 | --- | --- | --- |
-| [NSH](https://github.com/native-shell/nsh) | **0.12.0**（`nsh --version`） | 构建、类型检查、无头测试与打包 |
+| NSH | **0.12.0**（`nsh --version`） | 构建、类型检查、无头测试与打包 |
 | Rust | stable（含 `rustfmt`、`clippy`） | `ext/vitrine-native` 宿主扩展 |
-| Node.js | 18+ | `scripts/sync-wit.mjs` 同步 WIT；仅用到内置模块 |
 | Python 3 | 3.10+ | 重新生成 fixture 插件与示例站点时使用 |
 
 平台说明：
@@ -41,8 +40,7 @@
 # 在仓库根目录
 nsh check                         # cargo check + TSX 类型检查
 nsh build                         # 打包 App.tsx 与资源到 .nsh/out
-nsh test                          # cargo test（39 单测 + 3 e2e）+ 33 条 TSX 无头测试 = 75 项
-nsh test --filter WIT             # 只跑 WIT 相关用例
+nsh test                          # cargo test（39 单测 + 3 e2e）+ TSX 无头测试（当前 76 项）
 nsh run                           # 在 Windows 原生宿主中运行
 nsh package --target windows      # 产出 .nsh/out/Vitrine/ 与安装包（耗时较长）
 ```
@@ -66,13 +64,12 @@ App.tsx / App.test.tsx      TSX 入口与无头界面测试（nsh/test）
 src/
   api.ts store.ts types.ts  宿主 API 适配、会话状态与协议类型
   update.ts format.ts       应用内更新状态机与格式化
-  wit-source.ts             由 wit/site-plugin.wit 自动生成的 WIT 原文与统计（勿手改）
   ui/                       设计令牌、响应式与控件层（Button / Input / Feedback / ...）
   components/               导航、筛选、远程图片、视频播放器、解锁与更新面板
-  pages/                    浏览、详情、查看器、下载、来源、设置、WIT、组件总览
+  pages/                    浏览、查看器（作品详情抽屉 / 对话框）、下载、来源、设置、组件总览
 theme/vitrine.json          浅色 / 深色主题令牌（唯一颜色来源）
-wit/site-plugin.wit         站点插件 WIT 契约（唯一协议来源）
-scripts/sync-wit.mjs        将 wit/site-plugin.wit 同步为 src/wit-source.ts
+wit/site-plugin.wit         站点插件 WIT 契约（仓库根副本，供规范与外部工具读取）
+ext/vitrine-native/wit/site-plugin.wit  Rust 宿主 bindgen 使用的契约副本（须与仓库根一致）
 scripts/build_fixtures.py   构建 examples/dist/*.wasm 示例插件与坏插件
 scripts/gen_fixture_site.py 生成 examples/fixture-site 示例站点
 ext/vitrine-native/         Rust nshm：插件宿主、HTTP、缓存、下载、KV、设置
@@ -88,24 +85,19 @@ screenshots/                真机浅 / 深色验收截图
 
 ## 4. 协议（WIT）变更流程
 
-`wit/site-plugin.wit` 是宿主与插件之间的唯一契约。任何协议改动都必须遵循：
+`wit/site-plugin.wit` 是宿主与插件之间的唯一协议契约。应用不再提供独立的 WIT 协议阅读页（原 WIT 页面与同步脚本已在 Issue #39 移除），协议文档仍随仓库维护：
 
-1. 直接修改 `wit/site-plugin.wit`；不要手动改 `src/wit-source.ts`。
-2. 运行同步脚本，重新生成 TS 侧内嵌原文与行数：
-   ```powershell
-   node scripts/sync-wit.mjs
-   node scripts/sync-wit.mjs --check   # CI 会运行，必须输出 wit source ok
-   ```
-3. 同步更新 Rust 侧宿主接口（`ext/vitrine-native/src/wasm_host.rs` 等）与 `src/types.ts`、`src/api.ts`。
-4. 运行 `nsh check` 生成 / 更新 `.nsh/types/` 声明。
-5. 更新 `docs/plugin-spec.md` 与 `examples/fixture-plugin`，确保 fixture 插件与 Rust e2e 仍然通过。
-6. 在 `App.test.tsx` 中补充或更新 WIT 页面与复制协议的测试；WIT 页、`wit-source.ts` 统计与源码必须保持一致。
+1. 同时修改仓库根的 `wit/site-plugin.wit` 与 `ext/vitrine-native/wit/site-plugin.wit`，两份文件必须逐字节一致；CI 的 `Check WIT contract copies` 步骤会校验。
+2. 同步更新 Rust 侧宿主接口（`ext/vitrine-native/src/wasm_host.rs`、`model.rs` 等）与 `src/types.ts`、`src/api.ts`。
+3. 运行 `nsh check` 生成 / 更新 `.nsh/types/` 声明。
+4. 更新 `docs/plugin-spec.md` 与 `examples/fixture-plugin`，重新构建 `examples/dist` 示例插件，确保 fixture 插件与 Rust e2e 仍然通过。
+5. 在 `App.test.tsx` 中补充或更新协议相关行为断言；不要恢复独立的 WIT 页面或生成源码文件。
 
 兼容性原则：
 
 - 新增字段优先使用 `option<T>` 或带默认语义的方式，避免破坏 v1 已发布插件；
-- 删除或改变字段语义必须提升协议版本并在 `CHANGELOG.md` 与 `docs/plugin-spec.md` 中记录迁移方式；
-- WIT 源文件保持 UTF-8、LF 换行；WIT 页行号依赖源码实际行数（当前 340 行）。
+- 删除或改变字段语义必须提升协议版本并在 `CHANGELOG.md` 与 `docs/plugin-spec.md` 中记录迁移方式；如需不兼容重构，须在同一 PR 说明迁移方案并同步全部示例插件。
+- WIT 契约文件保持 UTF-8、LF 换行；本地改动后可用 `(Get-FileHash wit/site-plugin.wit).Hash` 与 `(Get-FileHash ext/vitrine-native/wit/site-plugin.wit).Hash` 对比两份副本。
 
 ---
 
@@ -116,8 +108,9 @@ screenshots/                真机浅 / 深色验收截图
 - **先令牌，后控件**：颜色只写在 `theme/vitrine.json` 的语义令牌里，页面与组件使用语义类名或 `token()`；禁止在组件里散落 raw hex。
 - **只用 `src/ui/` 控件与布局原语**，图标只用 `src/ui/Icon`（Lucide SVG）；不要在页面里手写 SVG 图标或原生弹窗。
 - **响应式集中在 `src/ui/responsive.ts`**：`isCompact()`、`isPhone()`、`isWideDesktop()`、`viewportWidth()`（已扣除桌面 68px 导轨宽度）、`safeInsets()`；不要在各页面自行拼断点。
-- **流光 Luma 视觉语言**：界面退到边缘，作品为主角；冷白画布 + 石墨前景 + 电光蓝 `highlight` 只用于强调 / 选中 / 链接；桌面使用 68px 图标导轨 + 48px 顶栏，移动端使用 5 栏底部 Dock；浏览页为全出血瀑布流，详情保持文章式阅读，查看器是暗房 + 底部缩略图条 + 可收起暗色信息抽屉。
-- **不要恢复已淘汰的噪音**：胶囊标签（`RADIUS.pill` 已移除）、Bento 统计磁贴、渐变装饰、嵌套白卡、重复边框与无意义的阴影。
+- **流光 Luma 视觉语言**：界面退到边缘，作品为主角；冷白画布 + 石墨前景 + 电光蓝 `highlight` 只用于强调 / 选中 / 链接；桌面使用 68px 图标导轨 + 58px 顶栏，移动端与窄窗使用 4 栏底部 Dock（浏览 / 来源 / 下载 / 设置）；浏览页为全出血瀑布流，作品卡直达全屏查看器（无独立详情长页），桌面信息抽屉默认收起、宽 328px，移动端底部极简信息条 + 作品详情对话框。
+- **设置页原则**：680px 单列安静行式，所有设置直接可见、不藏进「高级设置」弹窗；不保留只读伪设置行；代理地址仅在自定义模式展开；外链压成可换行的轻量链接组。
+- **不要恢复已淘汰的噪音**：胶囊标签（`RADIUS.pill` 已移除）、Bento 统计磁贴、渐变装饰、嵌套白卡、重复边框与无意义的阴影、查看器里的大号亮色按钮、WIT 协议页。
 - **动效**：复用 `src/ui/motion.ts` 的持续时间 / 缓动令牌与 `motionClass()` / `createMotion()`，必须尊重系统「减少动态效果」；新增关键动效请同步写入 `DESIGN.md` 的动效清单。
 - **可访问性**：可交互的自定义视图需要 `role="button"` / `focusable` / `accessibilityLabel`，保留既有 `testID`；触控目标 44–52dp；不要只依赖颜色表达状态。
 - **改主题或布局后必须真的运行应用验收**：用真实后端 + `examples/fixture-site` 插件在浅 / 深色、桌面 1360×900 与紧凑 390×844 下截图逐组检查；仅靠无头测试不足以发现字体发虚、遮挡、溢出或滚动异常。
@@ -126,7 +119,7 @@ screenshots/                真机浅 / 深色验收截图
 
 1. 在 `App.test.tsx` 增加覆盖桌面与移动端（390×844 + 安全区）的行为断言，并复用 `tests/mock-host.ts`；
 2. 保持既有 `testID` 与测试约定，如确需重命名请同步修改测试与文档；
-3. 若有新截图，放到 `screenshots/luma/` 并在 `DESIGN.md` 验证记录中列出（官网使用的截图同步到 `website/assets/screenshots/luma/`）。
+3. 若有新截图，放到 `screenshots/` 对应验收目录（如当前未发布的 Issue #39 重建截图在 `screenshots/rebuild/`；正式发布前再同步到 `screenshots/luma/` 与官网）并在 `DESIGN.md` 验证记录中列出。
 
 ---
 
@@ -134,8 +127,8 @@ screenshots/                真机浅 / 深色验收截图
 
 - **TypeScript / TSX**：2 空格缩进、双引号、分号；组件函数只执行一次，使用 `signal` / 派生函数表达响应式，不要用 React hooks 思维写条件分支；每个 `View` / 组件标签必须正确闭合；注释使用中文并说明「为什么」而不只是复述代码。
 - **Rust**：`cargo fmt` 与 `cargo clippy -D warnings` 必须通过；遵循 `ext/vitrine-native/src` 现有模块划分，不在宿主里绕过插件权限模型。
-- **提交信息**：使用简明祈使句，推荐 `feat:` / `fix:` / `docs:` / `refactor:` / `chore:` 前缀，例如 `feat: add WIT protocol page with desktop and mobile copy actions`；一次提交聚焦一个主题。
-- **不要提交生成物与临时文件**：`.nsh/`、`target/`、`dist/`、临时截图脚本或无头调试日志不应进入提交；`nsh.json`、`nsh.lock`、`src/wit-source.ts` 属于受版本控制的文件，按流程更新。
+- **提交信息**：使用简明祈使句，推荐 `feat:` / `fix:` / `docs:` / `refactor:` / `chore:` 前缀，例如 `fix(viewer): polish details drawer actions and copy (#39)`；一次提交聚焦一个主题。
+- **不要提交生成物与临时文件**：`.nsh/`、`target/`、`dist/`、临时截图脚本或无头调试日志不应进入提交；`nsh.json`、`nsh.lock`、`wit/site-plugin.wit` 与 `ext/vitrine-native/wit/site-plugin.wit` 属于受版本控制的文件，按流程更新。
 
 ---
 
@@ -166,7 +159,7 @@ git switch -c fix/34-luma-design-fidelity   # 或 feat/35-xxx、docs/36-xxx、ch
 
 - 分支上小步提交，提交信息说明「为什么」并引用 Issue（如 `fix(viewer): align Luma drawer and thumbs (#34)`）。
 - 开发期间保持与 `main` 同步（`git fetch origin` 后 rebase 或 merge，按仓库习惯；不要在未同步的旧基线上直接开 PR）。
-- 推送前必须本地通过质量门禁：`node scripts/sync-wit.mjs --check`、`nsh check`、`nsh build`、`nsh test`；涉及 Rust 时追加 `cargo fmt --check` 与 `cargo clippy --all-targets -- -D warnings`。
+- 推送前必须本地通过质量门禁：`nsh check`、`nsh build`、`nsh test`；涉及 Rust 时追加 `cargo fmt --check` 与 `cargo clippy --all-targets -- -D warnings`；修改 WIT 时确认两份契约副本哈希一致。
 - 临时截图 / 调试脚本与本地数据目录（如 `shoot-luma.test.tsx`、`.nsh/`）在提交前清理，不进入版本库；`nsh.json` 等临时改动要还原。
 
 ### 7.3 提 Pull Request
@@ -182,12 +175,12 @@ Closes #N
 - 关键实现与取舍（为什么这样对齐原型 / 为什么不做某项）
 
 ## 验证
-- [ ] `node scripts/sync-wit.mjs --check`
 - [ ] `nsh check`
 - [ ] `nsh build`
 - [ ] `nsh test`（总数 / 新增或更新项）
 - [ ] 涉及 Rust：`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`
 - [ ] 真实宿主截图验收（桌面浅 / 深、紧凑；如无法验证 Android 真机请注明）
+- [ ] 涉及 WIT：两份契约副本一致，`docs/plugin-spec.md` 与示例插件已同步
 - [ ] 文档与官网同步（README / DESIGN / CHANGELOG / website）
 
 ## 截图 / 证据

@@ -74,7 +74,6 @@ export type Route =
   | { name: "downloads" }
   | { name: "plugins" }
   | { name: "settings" }
-  | { name: "wit" }
   | { name: "gallery" };
 
 const routeSig = signal<Route>({ name: "browse" });
@@ -588,13 +587,22 @@ export interface ViewerState {
 
 const viewerSig = signal<ViewerState | null>(null);
 export const viewerState = () => viewerSig();
+/** 视频全屏状态：由查看器驱动，系统返回键先退出全屏再关闭查看器。 */
+const viewerFullscreenSig = signal(false);
+export const viewerFullscreen = () => viewerFullscreenSig();
+
+export function setViewerFullscreen(on: boolean) {
+  if (viewerFullscreenSig() !== on) viewerFullscreenSig.set(on);
+}
 
 export function openViewer(pluginId: string, postId: string, title: string, items: MediaItem[], index: number, meta?: ViewerMeta) {
   if (items.length === 0) return;
+  setViewerFullscreen(false);
   viewerSig.set({ pluginId, postId, title, items, index: Math.max(0, Math.min(items.length - 1, index)), meta });
 }
 
 export function closeViewer() {
+  setViewerFullscreen(false);
   if (viewerSig() !== null) viewerSig.set(null);
 }
 

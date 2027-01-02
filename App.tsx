@@ -1,7 +1,7 @@
 // Vitrine 应用入口（流光 Luma）：
 // 桌面宽窗：左侧极窄图标 rail + 右侧单个自绘 TitleBar 顶部工具条；内容区全宽展开。
-// 紧凑布局：保留 TitleBar 品牌上下文，底部 5 栏半透明感导航（浏览 / 来源 / 下载 / WIT / 设置）。
-// 浏览页常驻底层，下载 / 插件 / 设置 / WIT / 组件总览为覆盖层；灯箱、解锁框、打开提示、toast 挂在根容器下。
+// 紧凑布局：保留 TitleBar 品牌上下文，底部 4 栏半透明感导航（浏览 / 来源 / 下载 / 设置）。
+// 浏览页常驻底层，下载 / 插件 / 设置 / 组件总览为覆盖层；灯箱、解锁框、打开提示、toast 挂在根容器下。
 // 图集点击直接进入全屏查看器（原型没有独立详情页）。
 import { effect, mount, Text, View } from "nsh";
 import { BackHandler } from "nsh/mobile";
@@ -12,7 +12,6 @@ import { BrowsePage } from "./src/pages/BrowsePage";
 import { DownloadsPage } from "./src/pages/DownloadsPage";
 import { PluginsPage } from "./src/pages/PluginsPage";
 import { SettingsPage } from "./src/pages/SettingsPage";
-import { WitPage } from "./src/pages/WitPage";
 import { GalleryPage } from "./src/pages/GalleryPage";
 import { ViewerOverlay } from "./src/pages/ViewerOverlay";
 import { UnlockDialog } from "./src/components/UnlockDialog";
@@ -29,7 +28,9 @@ import {
   navigate,
   postOpenState,
   route,
+  setViewerFullscreen,
   unlockState,
+  viewerFullscreen,
   viewerState,
 } from "./src/store";
 import { errorText } from "./src/format";
@@ -63,7 +64,6 @@ function MainBody() {
             if (r.name === "downloads") return <DownloadsPage />;
             if (r.name === "plugins") return <PluginsPage />;
             if (r.name === "settings") return <SettingsPage />;
-            if (r.name === "wit") return <WitPage />;
             if (r.name === "gallery") return <GalleryPage />;
             return null;
           }}
@@ -84,6 +84,10 @@ function App() {
   // Android 系统返回键：先收覆盖层（灯箱、解锁框、筛选弹层），再退页面，最后交还系统退出应用。
   if (!isDesktop()) {
     BackHandler.on("press", () => {
+      if (viewerFullscreen()) {
+        setViewerFullscreen(false);
+        return true;
+      }
       if (viewerState() !== null) {
         closeViewer();
         return true;

@@ -62,8 +62,12 @@ jobs:
       - name: Rust clippy
         run: cargo clippy --manifest-path ext/vitrine-native/Cargo.toml --all-targets -- -D warnings
 
-      - name: Check WIT source sync
-        run: node scripts/sync-wit.mjs --check
+      - name: Check WIT contract copies
+        shell: pwsh
+        run: |
+          $a = (Get-FileHash wit/site-plugin.wit).Hash
+          $b = (Get-FileHash ext/vitrine-native/wit/site-plugin.wit).Hash
+          if ($a -ne $b) { throw "wit/site-plugin.wit and ext/vitrine-native/wit/site-plugin.wit differ" }
 
       - name: nsh check
         run: nsh check

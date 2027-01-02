@@ -1,6 +1,6 @@
 // 全局导航（流光 Luma）：
 // 桌面宽窗：极窄左侧图标 rail + 右侧自绘 TitleBar 顶部工具条（拖拽 / 双击 / 系统窗口按钮避让由 TitleBar 负责）；
-// 紧凑布局（手机 / 窄窗）：保留 TitleBar 品牌上下文，底部为半透明感 5 栏导航（浏览 / 来源 / 下载 / WIT / 设置）。
+// 紧凑布局（手机 / 窄窗）：保留 TitleBar 品牌上下文，底部为半透明感 4 栏导航（浏览 / 来源 / 下载 / 设置）。
 import { Text, View } from "nsh";
 import { TitleBar } from "nsh/base";
 import {
@@ -92,7 +92,7 @@ function RailItem(props: {
   );
 }
 
-/** 桌面宽窗左侧极窄图标 rail：浏览 / 来源 / 下载 / WIT / 设置 + 底部添加来源。 */
+/** 桌面宽窗左侧极窄图标 rail：浏览 / 来源 / 下载 / 设置 + 底部添加来源。 */
 export function DesktopRail() {
   const r = () => route().name;
   return (
@@ -115,7 +115,6 @@ export function DesktopRail() {
           onPress={() => navigate({ name: "downloads" })}
           testID="nav-downloads"
         />
-        <RailItem icon="code" label="WIT" active={r() === "wit"} onPress={() => navigate({ name: "wit" })} testID="nav-wit" />
         <RailItem
           icon="settings"
           label="设置"
@@ -276,7 +275,7 @@ function DockItem(props: {
   );
 }
 
-/** 紧凑布局（手机 / 窄窗）底部半透明感导航：浏览 / 来源 / 下载 / WIT / 设置。 */
+/** 紧凑布局（手机 / 窄窗）底部半透明感导航：浏览 / 来源 / 下载 / 设置。 */
 export function MobileDock() {
   const r = () => route().name;
   return (
@@ -296,7 +295,6 @@ export function MobileDock() {
           onPress={() => navigate({ name: "downloads" })}
           testID="nav-downloads"
         />
-        <DockItem icon="code" label="WIT" active={r() === "wit"} onPress={() => navigate({ name: "wit" })} testID="nav-wit" />
         <DockItem
           icon="settings"
           label="设置"
