@@ -3,26 +3,31 @@
 // 双击在触点处放大/还原、放大后单指拖动平移、未放大时左右滑动切换、邻图预取与尺寸记忆避免切图白屏。
 import { createAnimatedValue, effect, Image, keymap, Scroll, signal, Text, token, untracked, View, windowSize } from "nsh";
 import type { AnimatedValue } from "nsh";
-import { clamp, errorText, formatDuration } from "../format";
+import { clamp, errorText, formatBytes, formatDuration } from "../format";
 import {
   activeSite,
+  categoryStateFor,
   closeViewer,
+  copyText,
   ensureMedia,
   mediaEpoch,
   mediaKey,
   mediaStates,
   openExternal,
+  queueAlbum,
+  queueExternal,
   queueSingle,
   retryMedia,
   viewerJump,
   viewerMove,
   viewerState,
 } from "../store";
-import type { MediaItem } from "../types";
+import type { DownloadOption, MediaItem, PostDetail } from "../types";
 import { VideoPlayer } from "../components/VideoPlayer";
 import { RemoteImage } from "../components/RemoteImage";
 import { Icon, type IconName } from "../ui/Icon";
 import { Button } from "../ui/Button";
+import { Dialog } from "../ui/Dialog";
 import { Spinner } from "../ui/Feedback";
 import { cx, RADIUS } from "../ui/tokens";
 import { motionClass } from "../ui/motion";
@@ -221,8 +226,8 @@ export function ViewerOverlay() {
   const panY = signal(0);
   const swipeX = signal(0);
   const imageFailed = signal(false);
-  /** 桌面默认展开右侧暗色信息抽屉；移动端始终展示底部暗色信息 sheet（对齐 Luma 原型）。 */
-  const infoOpen = signal(!isCompact());
+  /** 「更多」对话框：收纳完整正文、图集下载与相关链接，保持主查看器安静。 */
+  const moreOpen = signal(false);
   /** 原生双指捏合的实时倍率：Android 在 UI 线程直接驱动它，松手时再提交到 zoom 状态。 */
   const pinchScale = createAnimatedValue(1);
 
@@ -320,7 +325,7 @@ export function ViewerOverlay() {
       };
     }
     return {
-      side: 104 + (infoOpen() ? INFO_PANEL_WIDTH : 0),
+      side: 104 + INFO_PANEL_WIDTH,
       top: 54,
       bottom: 24 + THUMB_STRIP_HEIGHT,
     };
@@ -444,12 +449,22 @@ export function ViewerOverlay() {
   const headerPadX = () => (isCompact() ? 12 : 16) + Math.max(0, ins().left);
   const headerPadRight = () => (isCompact() ? 12 : 16) + Math.max(0, ins().right);
 
-  const description = () => {
-    const cap = current()?.caption ?? "";
-    const meta = viewerState()?.meta;
-    const text = cap || meta?.excerpt || meta?.content || "";
-    return text.trim();
+  const postDetail = () => viewerState()?.meta?.detail ?? null;
+  const summary = () => postDetail()?.summary ?? null;
+  const downloads = () => postDetail()?.downloads ?? [];
+  const links = () => postDetail()?.links ?? [];
+  const excerptText = () => {
+    const postExcerpt = (postDetail()?.summary.excerpt || viewerState()?.meta?.excerpt || "").trim();
+    return postExcerpt || (current()?.caption ?? "").trim();
   };
+  const bodyText = () => (postDetail()?.content || viewerState()?.meta?.content || "").trim();
+  const categoryNames = () => {
+    const d = postDetail();
+    if (!d || d.summary.categoryIds.length === 0) return [];
+    const cats = categoryStateFor(pluginId()).items;
+    return d.summary.categoryIds.map((id) => cats.find((c) => c.id === id)?.name ?? id).filter(Boolean);
+  };
+  const downloadLabel = () => (current()?.kind === "video" ? "下载视频" : "下载原图");
   const kindName = () => (current()?.kind === "video" ? "视频" : "图片");
   const sourceName = () => activeSite()?.name ?? "";
   const dimsText = () => {
@@ -491,27 +506,27 @@ export function ViewerOverlay() {
 
         <If when={!isCompact()}>
           <MediaButton
-            icon="info"
-            label={infoOpen() ? "隐藏作品信息" : "显示作品信息"}
-            onPress={() => infoOpen.set(!infoOpen())}
-            testID="viewer-info-toggle"
-            class={cx("size-9", infoOpen() && "bg-on-media/12")}
+            icon="download"
+            label="下载当前媒体"
+            onPress={() => downloadCurrent()}
+            testID="viewer-download"
+            class="size-9"
           />
-        </If>
-        <If when={!!viewerState()?.meta?.sourceUrl}>
-          <MediaButton
-            icon="external-link"
-            label="打开原帖"
-            onPress={() => void openExternal(viewerState()?.meta?.sourceUrl ?? "")}
-            testID="viewer-open-top"
-            class={isCompact() ? "size-10" : "size-9"}
-          />
+          <If when={!!viewerState()?.meta?.sourceUrl}>
+            <MediaButton
+              icon="external-link"
+              label="打开原帖"
+              onPress={() => void openExternal(viewerState()?.meta?.sourceUrl ?? "")}
+              testID="viewer-open-top"
+              class="size-9"
+            />
+          </If>
         </If>
         <MediaButton
-          icon="download"
-          label="下载当前媒体"
-          onPress={() => downloadCurrent()}
-          testID="viewer-download"
+          icon="ellipsis"
+          label="更多操作与下载"
+          onPress={() => moreOpen.set(true)}
+          testID="viewer-more"
           class={isCompact() ? "size-10" : "size-9"}
         />
       </View>
@@ -805,15 +820,15 @@ export function ViewerOverlay() {
           </If>
         </View>
 
-        {/* 桌面右侧 312px 暗色信息抽屉 */}
-        <If when={!isCompact() && infoOpen()}>
+        {/* 桌面右侧 312px 暗色信息抽屉（对齐 Luma 原型：常驻、无底色开关） */}
+        <If when={!isCompact()}>
           <View
-            class="shrink-0 border-l border-viewer-panel-border bg-viewer-panel"
+            class="flex-col shrink-0 border-l border-viewer-panel-border bg-viewer-panel"
             style={{ width: INFO_PANEL_WIDTH }}
             testID="viewer-info"
           >
             <Scroll class="flex-1">
-              <View class="gap-4" style={{ padding: 22 }}>
+              <View class="gap-3.5" style={{ paddingLeft: 22, paddingRight: 22, paddingTop: 22, paddingBottom: 18 }}>
                 <View class="gap-1.5">
                   <Text
                     class="text-[10px] font-medium text-viewer-panel-muted"
@@ -821,7 +836,11 @@ export function ViewerOverlay() {
                   >
                     {`${kindName()}${viewerState()?.meta?.date ? ` · ${viewerState()?.meta?.date}` : ""}`}
                   </Text>
-                  <Text class="text-[21px] font-bold text-viewer-panel-foreground" style={{ lineHeight: 27, letterSpacing: -0.4 }}>
+                  <Text
+                    class="text-[21px] font-bold text-viewer-panel-foreground"
+                    style={{ lineHeight: 27, letterSpacing: -0.4 }}
+                    testID="viewer-title"
+                  >
                     {viewerState()?.title ?? ""}
                   </Text>
                   <Text class="text-[11.5px] text-viewer-panel-muted" style={{ numberOfLines: 1 }}>
@@ -829,60 +848,84 @@ export function ViewerOverlay() {
                   </Text>
                 </View>
 
-                <Text class="text-[12.5px] text-viewer-panel-foreground/80" style={{ lineHeight: 20, numberOfLines: 6 }}>
-                  {description() || "暂无说明"}
-                </Text>
+                <If when={!!excerptText()}>
+                  <Text class="text-[12.5px] text-viewer-panel-foreground/80" style={{ lineHeight: 20, numberOfLines: 6 }}>
+                    {excerptText()}
+                  </Text>
+                </If>
+                <If when={!!bodyText() && bodyText() !== excerptText()}>
+                  <View selectable>
+                    <Text class="text-[12.5px] text-viewer-panel-foreground/75" style={{ lineHeight: 20, numberOfLines: 8 }}>
+                      {bodyText()}
+                    </Text>
+                  </View>
+                </If>
 
-                <View class="border-t border-b border-viewer-panel-border">
-                  <View class="flex-row items-center justify-between gap-3 py-2 border-t border-viewer-panel-border" style={{ marginTop: -1 }}>
-                    <Text class="text-[11px] text-viewer-panel-muted">类型</Text>
+                <If when={categoryNames().length > 0}>
+                  <View class="flex-row flex-wrap" style={{ gap: 6 }}>
+                    <Each of={categoryNames()} key={(name) => name}>
+                      {(name) => (
+                        <View
+                          class="bg-on-media/10"
+                          style={{ borderRadius: 5, paddingLeft: 7, paddingRight: 7, paddingTop: 3, paddingBottom: 3 }}
+                        >
+                          <Text class="text-[10.5px] text-viewer-panel-foreground/85">{name()}</Text>
+                        </View>
+                      )}
+                    </Each>
+                  </View>
+                </If>
+
+                <View class="border-t border-viewer-panel-border" style={{ paddingTop: 12, gap: 9 }}>
+                  <View class="flex-row items-center justify-between gap-3">
+                    <Text class="text-[11.5px] text-viewer-panel-muted">类型</Text>
                     <Text class="text-[11.5px] text-viewer-panel-foreground">{`${kindName()} · ${index() + 1} / ${items().length}`}</Text>
                   </View>
                   <If when={!!dimsText()}>
-                    <View class="flex-row items-center justify-between gap-3 py-2 border-t border-viewer-panel-border">
-                      <Text class="text-[11px] text-viewer-panel-muted">{current()?.kind === "video" ? "时长" : "尺寸"}</Text>
+                    <View class="flex-row items-center justify-between gap-3">
+                      <Text class="text-[11.5px] text-viewer-panel-muted">{current()?.kind === "video" ? "时长" : "像素"}</Text>
                       <Text class="text-[11.5px] text-viewer-panel-foreground" style={{ fontVariant: ["tabular-nums"] }}>{dimsText()}</Text>
                     </View>
                   </If>
                   <If when={!!sourceName()}>
-                    <View class="flex-row items-center justify-between gap-3 py-2 border-t border-viewer-panel-border">
-                      <Text class="text-[11px] text-viewer-panel-muted">来源</Text>
+                    <View class="flex-row items-center justify-between gap-3">
+                      <Text class="text-[11.5px] text-viewer-panel-muted">来源</Text>
                       <Text class="text-[11.5px] text-viewer-panel-foreground" style={{ numberOfLines: 1 }}>{sourceName()}</Text>
                     </View>
                   </If>
                 </View>
-
-                <View class="gap-2">
-                  <Button
-                    label="下载当前媒体"
-                    icon="download"
-                    variant="plate"
-                    size="md"
-                    class="w-full"
-                    onPress={() => downloadCurrent()}
-                    testID="viewer-download-info"
-                  />
-                  <If when={!!viewerState()?.meta?.sourceUrl}>
-                    <MediaButton
-                      icon="external-link"
-                      text="打开原帖"
-                      label="打开原帖"
-                      onPress={() => void openExternal(viewerState()?.meta?.sourceUrl ?? "")}
-                      testID="viewer-open-source"
-                      class="w-full h-8"
-                    />
-                  </If>
-                </View>
-
-                <Text class="text-[10.5px] text-viewer-panel-muted" style={{ lineHeight: 17 }}>
-                  ← / → 切换 · Esc 关闭 · Ctrl+0 适应窗口
-                </Text>
               </View>
             </Scroll>
+
+            {/* 底部主操作区：始终可见，主按钮 + 原帖链接，与原型一致 */}
+            <View
+              class="shrink-0 gap-2 border-t border-viewer-panel-border"
+              style={{ paddingLeft: 22, paddingRight: 22, paddingTop: 12, paddingBottom: 20 }}
+            >
+              <Button
+                label={downloadLabel()}
+                icon="download"
+                variant="plate"
+                size="md"
+                class="w-full"
+                onPress={() => downloadCurrent()}
+                testID="viewer-download-info"
+              />
+              <If when={!!viewerState()?.meta?.sourceUrl}>
+                <MediaButton
+                  icon="external-link"
+                  text="打开原帖"
+                  label="打开原帖"
+                  onPress={() => void openExternal(viewerState()?.meta?.sourceUrl ?? "")}
+                  testID="viewer-open-source"
+                  class="w-full h-9"
+                />
+              </If>
+            </View>
           </View>
         </If>
 
-        {/* 移动端底部常驻暗色信息 sheet（对齐 Luma 原型，不再默认收起） */}
+        {/* 移动端底部常驻暗色信息 sheet（对齐 Luma 原型：标题、摘要与主操作） */}
         <If when={isCompact()}>
           <View
             class="shrink-0 border-t border-viewer-panel-border bg-viewer-panel"
@@ -894,23 +937,23 @@ export function ViewerOverlay() {
             }}
             testID="viewer-info"
           >
-            <View class="gap-2">
+            <View class="gap-2.5">
               <View class="gap-0.5">
                 <Text class="text-[19px] font-bold text-viewer-panel-foreground" style={{ numberOfLines: 1, letterSpacing: -0.3 }}>
                   {viewerState()?.title ?? ""}
                 </Text>
                 <Text class="text-[10.5px] text-viewer-panel-muted" style={{ numberOfLines: 1 }}>
-                  {[`${index() + 1} / ${items().length}`, kindName(), sourceName()].filter(Boolean).join(" · ")}
+                  {[sourceName(), viewerState()?.meta?.date, `${index() + 1} / ${items().length}`].filter(Boolean).join(" · ")}
                 </Text>
               </View>
-              <If when={!!description()}>
+              <If when={!!excerptText()}>
                 <Text class="text-[12px] text-viewer-panel-foreground/80" style={{ lineHeight: 18, numberOfLines: 2 }}>
-                  {description()}
+                  {excerptText()}
                 </Text>
               </If>
               <View class="flex-row items-center gap-2 pt-0.5">
                 <Button
-                  label="下载当前媒体"
+                  label={downloadLabel()}
                   icon="download"
                   variant="plate"
                   size="sm"
@@ -933,8 +976,182 @@ export function ViewerOverlay() {
           </View>
         </If>
       </View>
+      <ViewerMoreDialog
+        open={moreOpen}
+        onOpenChange={(open) => moreOpen.set(open)}
+        onDownloadCurrent={downloadCurrent}
+      />
     </View>
   );
 }
 
+function downloadOptionIcon(kind: string): IconName {
+  if (kind === "archive") return "archive";
+  if (kind === "video") return "film";
+  if (kind === "image") return "images";
+  return "link";
+}
 
+function ViewerMoreDialog(props: {
+  open: () => boolean;
+  onOpenChange: (open: boolean) => void;
+  onDownloadCurrent: () => void;
+}) {
+  const v = () => viewerState();
+  const detail = () => v()?.meta?.detail ?? null;
+  const summary = () => detail()?.summary ?? null;
+  const downloads = () => detail()?.downloads ?? [];
+  const links = () => detail()?.links ?? [];
+  const body = () => (detail()?.content || v()?.meta?.content || "").trim();
+  const sourceUrl = () => v()?.meta?.sourceUrl ?? detail()?.summary.sourceUrl ?? "";
+
+  return (
+    <Dialog
+      open={props.open()}
+      onOpenChange={props.onOpenChange}
+      title={v()?.title ?? "更多"}
+      description={summary()?.excerpt ?? undefined}
+      widthClass="w-[500px]"
+      testID="viewer-more-dialog"
+      footer={
+        <Button label="关闭" variant="outline" size="sm" onPress={() => props.onOpenChange(false)} testID="viewer-more-close" />
+      }
+    >
+      <View class="gap-4">
+        <If when={!!body() && body() !== (summary()?.excerpt ?? "").trim()}>
+          <View selectable>
+            <Text class="text-[13px] text-foreground" style={{ lineHeight: 22 }}>
+              {body()}
+            </Text>
+          </View>
+        </If>
+
+        <View class="gap-2">
+          <Text class="text-[12px] font-semibold text-muted-foreground" style={{ letterSpacing: 0.4 }}>
+            下载
+          </Text>
+          <View class="flex-row items-center gap-2 flex-wrap">
+            <Button
+              label={v()?.items[v()?.index ?? 0]?.kind === "video" ? "下载当前视频" : "下载原图"}
+              icon="download"
+              variant="outline"
+              size="sm"
+              onPress={() => props.onDownloadCurrent()}
+              testID="viewer-more-download-current"
+            />
+            <If when={(v()?.items.length ?? 0) > 1}>
+              <Button
+                label="下载图集 (ZIP)"
+                icon="archive"
+                variant="outline"
+                size="sm"
+                onPress={() => {
+                  const cur = v();
+                  const d = summary();
+                  if (cur && d) void queueAlbum(cur.pluginId, d, cur.items);
+                }}
+                testID="download-album"
+              />
+            </If>
+            <If when={!!sourceUrl()}>
+              <Button
+                label="复制来源链接"
+                icon="copy"
+                variant="ghost"
+                size="sm"
+                onPress={() => void copyText(sourceUrl(), "来源链接已复制")}
+                testID="viewer-copy-source"
+              />
+            </If>
+          </View>
+        </View>
+
+        <If when={downloads().length > 0}>
+          <View class="gap-1" testID="viewer-downloads">
+            <Text class="text-[12px] font-semibold text-muted-foreground" style={{ letterSpacing: 0.4 }}>
+              {`图集下载（${downloads().length}）`}
+            </Text>
+            <View class="border-t border-border">
+              <Each of={downloads()} key={(opt, i) => `${i}-${opt.url}`}>
+                {(opt, i) => (
+                  <View class="gap-2 py-3 border-b border-border">
+                    <View class="flex-row items-start gap-2.5">
+                      <View class="items-center justify-center bg-secondary shrink-0" style={{ width: 32, height: 32, borderRadius: 9 }}>
+                        <Icon name={downloadOptionIcon(opt().kind)} size={15} tone="muted" />
+                      </View>
+                      <View class="flex-1 gap-0.5 min-w-0">
+                        <Text class="text-[13px] font-medium text-foreground" style={{ numberOfLines: 1 }}>
+                          {opt().label}
+                        </Text>
+                        <Text class="text-[10.5px] text-muted-foreground" style={{ numberOfLines: 2, lineHeight: 16 }}>
+                          {[opt().filename, opt().size != null ? formatBytes(opt().size ?? 0) : null, opt().url].filter(Boolean).join(" · ")}
+                        </Text>
+                      </View>
+                      <Button
+                        label="下载"
+                        size="sm"
+                        variant="ghost"
+                        icon="download"
+                        onPress={() => {
+                          const cur = v();
+                          const s = summary();
+                          if (cur && s) void queueExternal(cur.pluginId, s, opt());
+                        }}
+                        accessibilityLabel={`下载 ${opt().label}`}
+                        testID={`download-option-${i()}`}
+                      />
+                    </View>
+                    <If when={!!opt().password}>
+                      <View class="flex-row items-center gap-1.5 pl-10">
+                        <Icon name="key-round" size={12} tone="warning" />
+                        <Text class="flex-1 text-[12px] font-medium text-foreground" style={{ lineHeight: 18 }}>
+                          {`解压密码：${opt().password ?? ""}`}
+                        </Text>
+                        <Button
+                          label="复制"
+                          size="sm"
+                          variant="ghost"
+                          icon="copy"
+                          onPress={() => void copyText(opt().password ?? "", "解压密码已复制")}
+                          testID={`download-option-password-${i()}`}
+                        />
+                      </View>
+                    </If>
+                  </View>
+                )}
+              </Each>
+            </View>
+          </View>
+        </If>
+
+        <If when={links().length > 0}>
+          <View class="gap-1">
+            <Text class="text-[12px] font-semibold text-muted-foreground" style={{ letterSpacing: 0.4 }}>
+              {`相关链接（${links().length}）`}
+            </Text>
+            <View class="border-t border-border">
+              <Each of={links()} key={(l, i) => `${i}-${l.url}`}>
+                {(l, i) => (
+                  <View
+                    class="flex-row items-center gap-2.5 py-3 border-b border-border"
+                    role="button"
+                    focusable
+                    accessibilityLabel={`打开链接 ${l().label}`}
+                    testID={`viewer-link-${i()}`}
+                    onPress={() => void openExternal(l().url)}
+                  >
+                    <Icon name="link" size={14} tone="muted" />
+                    <Text class="flex-1 text-[13px] font-medium text-foreground" style={{ numberOfLines: 1 }}>
+                      {l().label}
+                    </Text>
+                    <Icon name="external-link" size={13} tone="muted" />
+                  </View>
+                )}
+              </Each>
+            </View>
+          </View>
+        </If>
+      </View>
+    </Dialog>
+  );
+}
