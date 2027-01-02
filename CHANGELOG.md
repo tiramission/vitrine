@@ -6,6 +6,7 @@
 
 ### 修复
 
+- **移动端设置页状态栏避让与控件密度（Issue #46）**：`SettingsPage` 内容列顶部内边距叠加 `safeInsets().top`，左右叠加 `safeInsets().left/right`，Android 状态栏不再压住「设置」标题；紧凑端标题收紧为 21px / 26 行高；`SettingRow` 紧凑端由上下堆叠改回左标题说明 + 右控件的水平行（仅「关于」等宽内容用 `stackOnCompact` 堆叠），分段控件不再 `w-full` 铺满整行；缓存上限 `Select` 在紧凑端固定 `w-24`。`Button` / `IconButton` / `Segmented` / `Select` / `Input` / `SearchInput` 触控高度与字号整体收敛（按钮 36–44dp、输入与下拉 40dp、分段 36dp / 13px、输入 15px），`Select` 只在调用方未传 `class` 时使用默认 `min-w-36`。`App.test.tsx` 新增 Android 390×844 + 安全区 32/24 设置页用例，断言标题位于安全区下方、控件高度与宽度收敛且交互正常。
 - **桌面窗口控制按钮全局自绘（Issue #43）**：`nsh.json` 开启 `window.titleBar.controls = "app"`，新增 `src/components/WindowControls.tsx`（Lucide `minus` / `square` / `x` + `desktop={{ windowControl }}`，含 hover、关闭悬停红色反馈与 `accessibilityLabel`），挂载到桌面宽窗 / 窄窗 `TopNav` 与查看器顶栏（`viewer-window-*`，暗房 `tone="media"`，紧凑 30×30）；移除查看器 `headerPadRight = 100` 原生 caption 避让 hack，查看器顶栏增加 `windowDrag` 可拖动 / 双击最大化。修复暗色查看器右上自绘图标与系统最小化 / 最大化 / 关闭重叠、窄窗缺少窗口按钮的问题。`App.test.tsx` 新增桌面顶栏、查看器、窄窗控件断言与 Android 不渲染断言。
 - **桌面视频播放与回退策略（Issue #45）**：`src/media-path.ts` 新增 `initialPlaybackMode` / `nextPlaybackFallback` 纯函数，播放器记录 `attemptedModes` 防止循环。HLS / DASH（`.m3u8` / `.mpd`）在所有平台都直接远端播放，不再把流媒体清单交给宿主缓存而必现「不支持该操作」错误；桌面普通 HTTP(S) 视频优先本地缓存，缓存失败或本地文件播放失败时自动回退远端直连一次；Android 普通 HTTP(S) 保持 `remote → content → file`，本地路径保持 `content → file`；流媒体远端失败直接进入错误层并提供重试 / 浏览器打开。`VideoPlayer` 新增缓存错误自动回退 effect，更新 HLS / DASH 错误说明。`App.test.tsx` 新增播放源策略纯函数断言与流媒体不缓存、桌面缓存失败自动回退远端的界面测试。
 

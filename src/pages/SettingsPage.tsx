@@ -32,7 +32,7 @@ import { Icon } from "../ui/Icon";
 import { toast } from "../ui/Toast";
 import { cx, FOCUS_RING } from "../ui/tokens";
 import { motionClass } from "../ui/motion";
-import { isCompact, isPhone, isTouch, safeBottom } from "../ui/responsive";
+import { isCompact, isPhone, isTouch, safeBottom, safeInsets } from "../ui/responsive";
 import { checkUpdate, getShellInfo, hasPendingUpdate, updateState } from "../update";
 
 const SPEC_URL = "https://github.com/tiramission/vitrine/blob/main/docs/plugin-spec.md";
@@ -80,22 +80,26 @@ function SettingsGroup(props: { title: string; children?: JSX.Element; testID?: 
   );
 }
 
-/** 行式设置项：左侧标题和说明，右侧当前值或控件；移动端改为上下排布。 */
+/** 行式设置项：左侧标题和说明，右侧当前值或控件；紧凑端保持左右排布，仅特别宽的行纵向堆叠。 */
 function SettingRow(props: {
   title: string;
   description?: string;
   onPress?: () => void;
   accessibilityLabel?: string;
   testID?: string;
+  /** 紧凑布局下改为上下排布（例如右侧内容较宽、需要整行展示的设置项）。 */
+  stackOnCompact?: boolean;
   children?: JSX.Element;
 }) {
+  const stacked = () => isCompact() && props.stackOnCompact;
   const body = (
     <View
       class={cx(
-        "flex-row items-center justify-between gap-4 py-3 border-b border-border",
-        isCompact() && "flex-col items-stretch gap-2.5",
+        "flex-row items-center justify-between border-b border-border",
+        isCompact() ? "gap-3 py-2.5" : "gap-4 py-3",
+        stacked() && "flex-col items-stretch gap-2",
       )}
-      style={{ minHeight: isTouch() ? 50 : 44 }}
+      style={{ minHeight: isTouch() ? 48 : 44 }}
     >
       <View class="flex-1 min-w-0 gap-0.5">
         <Text class={ROW_TITLE}>{props.title}</Text>
@@ -107,8 +111,8 @@ function SettingRow(props: {
       </View>
       <If when={props.children}>
         <View
-          class={cx("flex-row items-center gap-2 shrink-0", isCompact() ? "w-full" : "justify-end")}
-          style={{ maxWidth: isCompact() ? undefined : 390 }}
+          class={cx("flex-row items-center gap-2", stacked() ? "w-full" : "shrink-0 justify-end")}
+          style={stacked() ? undefined : { maxWidth: isCompact() ? undefined : 390 }}
         >
           {props.children}
         </View>
@@ -302,6 +306,7 @@ export function SettingsPage() {
   };
 
   const gutter = () => (isCompact() ? (isPhone() ? 18 : 20) : 24);
+  const insets = () => safeInsets();
 
   return (
     <View class="absolute inset-0 z-20 flex flex-col bg-background" testID="settings-page">
@@ -311,28 +316,34 @@ export function SettingsPage() {
           style={{
             maxWidth: isCompact() ? undefined : 680,
             alignSelf: "center",
-            paddingLeft: gutter(),
-            paddingRight: gutter(),
-            paddingTop: isCompact() ? 10 : 26,
+            paddingLeft: gutter() + insets().left,
+            paddingRight: gutter() + insets().right,
+            paddingTop: insets().top + (isCompact() ? 10 : 26),
             paddingBottom: isCompact() ? 88 + safeBottom() : 40,
-            gap: isCompact() ? 18 : 24,
+            gap: isCompact() ? 16 : 24,
           }}
         >
           <View class="gap-1 pb-1">
-            <Text class="text-[24px] font-bold text-foreground tracking-tight" style={{ letterSpacing: -0.5, lineHeight: 30 }}>
+            <Text
+              class={cx(
+                "font-bold text-foreground tracking-tight",
+                isCompact() ? "text-[21px]" : "text-[24px]",
+              )}
+              style={{ letterSpacing: -0.5, lineHeight: isCompact() ? 26 : 30 }}
+              testID="settings-title"
+            >
               设置
             </Text>
             <Text class={ROW_DESC}>所有更改立即生效，并保存到本地数据目录。</Text>
           </View>
 
           <SettingsGroup title="外观" testID="settings-group-appearance">
-            <SettingRow title="主题">
+            <SettingRow title="主题" testID="settings-theme-row">
               <Segmented
                 value={settings().theme}
                 options={THEME_OPTIONS}
                 onChange={(v) => void onTheme(v)}
                 accessibilityLabel="主题"
-                class={isCompact() ? "w-full" : undefined}
                 testID="settings-theme"
               />
             </SettingRow>
@@ -359,7 +370,7 @@ export function SettingsPage() {
                 {settings().downloadDir || "（尚未设置）"}
               </Text>
             </View>
-            <SettingRow title="同时下载数" description="1–4 个任务并行下载，修改后对新任务生效">
+            <SettingRow title="同时下载数" description="1–4 个任务并行下载，修改后对新任务生效" testID="settings-concurrency-row">
               <Segmented
                 value={String(settings().downloadConcurrency)}
                 options={concurrencyOptions}
@@ -367,7 +378,6 @@ export function SettingsPage() {
                   if (v) void patch({ downloadConcurrency: Number(v) }, `同时下载数已设为 ${v}`);
                 }}
                 accessibilityLabel="同时下载数"
-                class={isCompact() ? "w-full" : undefined}
                 testID="settings-concurrency"
               />
             </SettingRow>
@@ -383,7 +393,7 @@ export function SettingsPage() {
                   if (v) void patch({ cacheLimitBytes: Number(v) }, "缓存上限已更新");
                 }}
                 accessibilityLabel="缓存上限"
-                class={isCompact() ? "flex-1" : "w-28"}
+                class={isCompact() ? "w-24" : "w-28"}
                 testID="settings-cache-limit"
               />
               <Button label="清理" variant="ghost" size="sm" onPress={clearCache} testID="settings-clear-cache" />
@@ -391,7 +401,7 @@ export function SettingsPage() {
           </SettingsGroup>
 
           <SettingsGroup title="网络" testID="settings-group-network">
-            <SettingRow title="代理模式">
+            <SettingRow title="代理模式" testID="settings-proxy-row">
               <Segmented
                 value={settings().proxyMode}
                 options={[
@@ -401,7 +411,6 @@ export function SettingsPage() {
                 ]}
                 onChange={onProxyMode}
                 accessibilityLabel="代理模式"
-                class={isCompact() ? "w-full" : undefined}
                 testID="settings-proxy-mode"
               />
             </SettingRow>
@@ -493,7 +502,7 @@ export function SettingsPage() {
           </SettingsGroup>
 
           <SettingsGroup title="关于" testID="settings-group-about">
-            <SettingRow title="Vitrine" description="本地优先的 WASM 插件画廊" testID="settings-about-row">
+            <SettingRow title="Vitrine" description="本地优先的 WASM 插件画廊" testID="settings-about-row" stackOnCompact>
               <View class="flex-row items-center gap-2">
                 <Text class={cx("text-[12px] text-muted-foreground font-mono")} style={{ numberOfLines: 1 }} testID="settings-version">
                   {updateVersionText()}

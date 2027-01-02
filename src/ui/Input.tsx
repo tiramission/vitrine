@@ -43,14 +43,14 @@ export function Input(props: {
       testID={props.testID}
       class={cx(
         "bg-card px-3.5 placeholder:text-muted-foreground",
-        pick("text-sm", "text-[16px]"),
+        pick("text-sm", "text-[15px]"),
         RADIUS.control,
         "border",
         props.invalid ? "border-destructive" : "border-input focus-visible:border-primary",
         FOCUS_RING,
         motionClass("instant", "colors"),
         "text-foreground",
-        props.multiline ? "min-h-24 py-2" : pick("h-9 py-1", "h-12 py-2"),
+        props.multiline ? "min-h-24 py-2" : pick("h-9 py-1", "h-10 py-2"),
         props.disabled ? "opacity-60" : "",
         props.class,
       )}
@@ -92,7 +92,7 @@ export function SearchInput(props: {
   return (
     <View class={cx("flex-row items-center relative", props.class)}>
       <View class="absolute left-3 z-10" style={{ pointerEvents: "none" }}>
-        <Icon name="search" size={isTouch() ? 18 : 15} tone="muted" />
+        <Icon name="search" size={isTouch() ? 16 : 15} tone="muted" />
       </View>
       <BaseInput
         value={props.value}
@@ -105,8 +105,8 @@ export function SearchInput(props: {
         class={cx(
           "flex-1 pl-9 pr-9 placeholder:text-muted-foreground",
           props.filled ? "bg-accent border-transparent focus-visible:border-foreground" : "bg-card border border-border focus-visible:border-foreground",
-          pick("h-8", "h-11"),
-          pick("text-[13px]", "text-[16px]"),
+          pick("h-8", "h-10"),
+          pick("text-[13px]", "text-[15px]"),
           "text-foreground",
           RADIUS.control,
           FOCUS_RING,

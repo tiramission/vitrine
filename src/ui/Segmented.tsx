@@ -39,21 +39,21 @@ export function Segmented(props: {
               testID={props.testID ? `${props.testID}-${opt().value}` : undefined}
               class={cx(
                 "grow flex-row items-center justify-center gap-1.5 rounded-[7px] hover:bg-card/60 aria-pressed:bg-card",
-                pick("h-7 px-2.5", "h-11 px-3"),
+                pick("h-7 px-2.5", "h-9 px-2.5"),
                 motionClass("instant", "colors"),
               )}
             >
               <If when={opt().icon}>
                 <Icon
                   name={opt().icon as IconName}
-                  size={isTouch() ? 16 : 14}
+                  size={isTouch() ? 15 : 14}
                   tone={pressed() ? "foreground" : "muted"}
                 />
               </If>
               <Text
                 class={cx(
                   "group-aria-pressed:font-semibold",
-                  pick("text-xs", "text-[14px]"),
+                  pick("text-xs", "text-[13px]"),
                   pressed() ? "text-foreground font-semibold" : "text-muted-foreground",
                 )}
               >
