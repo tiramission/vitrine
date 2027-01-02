@@ -937,7 +937,7 @@ export function makeHost(options?: HostOptions): MockHost {
   };
 
   // vitrine-native Updater 测试替身：setup.exe / MSIX 安装方式的自更新流程。
-  native["Updater.installInfo"] = () => json(state.installInfo);
+  native["Updater.installInfo"] = async () => json(state.installInfo);
   native["Updater.check"] = async () => {
     state.customUpdateCheckCalls += 1;
     if (state.failCustomUpdateCheck) {
@@ -968,7 +968,7 @@ export function makeHost(options?: HostOptions): MockHost {
     };
     return json(state.customUpdateProgress);
   };
-  native["Updater.progress"] = () => json(state.customUpdateProgress);
+  native["Updater.progress"] = async () => json(state.customUpdateProgress);
   native["Updater.install"] = async () => {
     state.customUpdateInstallCalls += 1;
     if (state.failCustomUpdateInstall) {

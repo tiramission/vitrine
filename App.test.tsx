@@ -1360,11 +1360,15 @@ test("应用内更新（#38）：MSIX 缺失更新包回退发布页，部署失
   await app.wait(30);
 
   host.state.customUpdateResult = {
-    ...host.state.customUpdateResult,
+    version: "0.8.0",
+    notes: "- MSIX 更新",
+    shell: true,
     url: "https://github.com/tiramission/vitrine/releases/download/v0.8.0/Vitrine-0.8.0-windows-x86_64.msix",
     canInstall: true,
+    strategy: "下载 MSIX 包，通过 Windows 应用包管理器就地升级并重启",
     assetName: "Vitrine-0.8.0-windows-x86_64.msix",
     assetSize: 200,
+    fallbackUrl: "https://github.com/tiramission/vitrine/releases/latest",
     reason: null,
   };
   await app.press("id:update-check");

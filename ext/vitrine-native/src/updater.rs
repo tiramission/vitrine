@@ -192,13 +192,13 @@ pub fn install_info_for(platform: &str, mode: InstallMode) -> InstallInfo {
 pub fn current_install_info() -> InstallInfo {
     #[cfg(target_os = "android")]
     {
-        return install_info_for("android", InstallMode::AndroidApk);
+        install_info_for("android", InstallMode::AndroidApk)
     }
     #[cfg(target_os = "windows")]
     {
         let probe = current_windows_probe();
         let mode = detect_install_mode(&probe);
-        return install_info_for("windows", mode);
+        install_info_for("windows", mode)
     }
     #[cfg(not(any(target_os = "windows", target_os = "android")))]
     {
@@ -520,7 +520,7 @@ fn asset_filename(asset: &ReleaseAsset, version: &str, mode: InstallMode) -> Str
         return name.to_string();
     }
     if let Ok(parsed) = url::Url::parse(&asset.url)
-        && let Some(segment) = parsed.path_segments().and_then(|s| s.last())
+        && let Some(segment) = parsed.path_segments().and_then(|mut s| s.next_back())
         && is_safe_asset_filename(segment)
     {
         return segment.to_string();
