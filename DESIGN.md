@@ -1,6 +1,6 @@
 # Vitrine 设计系统（DESIGN）
 
-> 方案 **流光 Luma**（v0.6.0 起，v0.6.1 对齐原型，替代 v0.5.x「纸墨 Atelier」）。本文件是界面实现的唯一设计依据：主题令牌、控件层约定、导航与信息架构、各页规范、动效清单与验收记录都在这里；更早版本（Atelier、Prism、暖白画廊）的设计记录见 Git 历史与 `CHANGELOG.md`。
+> 方案 **流光 Luma**（v0.6.0 起，v0.6.2 按原型收敛设置页与直达查看器，替代 v0.5.x「纸墨 Atelier」）。本文件是界面实现的唯一设计依据：主题令牌、控件层约定、导航与信息架构、各页规范、动效清单与验收记录都在这里；更早版本（Atelier、Prism、暖白画廊）的设计记录见 Git 历史与 `CHANGELOG.md`。
 
 ## 1. 设计主张
 
@@ -58,7 +58,7 @@
 - **桌面顶栏 `TopNav`**：单个 58px sh/base TitleBar`（`app-title-bar`，半透明 `bg-card/80` + 底边框）：左侧来源切换 `top-source`（状态圆点 + 来源名 + chevron；点击若不在浏览页先回浏览再打开筛选/来源弹层），右侧 252×34 `SearchInput filled`（placeholder「搜索作品、艺术家…」，`browse-search`）、更新提示 `sidebar-update`、34px 下载 `top-download` 与设置 `top-settings` 图标；**不再放 Vitrine 品牌、路由上下文或黑色添加来源按钮**，品牌只在 rail 出现一次。
 - **桌面窄窗（非紧凑但 width < 960）**：隐藏左侧导轨与 `top-nav`，仅保留 40px 空白 `app-title-bar` 承担拖拽与系统窗口按钮避让，不出现两层顶栏或顶栏文案。
 - **移动端（`isCompact`）**：桌面宿主仅保留 40px 空白拖拽条；`CompactHeader` 为 22px 文字品牌 + 搜索框 + 刷新等动作；底部 `MobileDock`（高 64 + 安全区，`bg-card/86` 半透明 + blur、顶部细边框）为 5 栏导航：浏览 / 来源 / 下载 / WIT / 设置，保留计数与既有 testID。
-- **路由**：`browse / detail / downloads / plugins / settings / gallery / wit`；浏览页常驻底层，其余页面为全屏覆盖层。打开筛选弹层、查看器、详情时隐藏紧凑 Dock。系统返回键顺序：`查看器 → 解锁框 → 筛选弹层 → 详情 → 组件总览 → 其他页面（含 WIT） → 浏览页`。
+- **路由**：`browse / downloads / plugins / settings / gallery / wit`（**v0.6.2 移除 `detail`**）；浏览页常驻底层，其余页面为全屏覆盖层。打开筛选弹层、查看器时隐藏紧凑 Dock。系统返回键顺序：`查看器 → 解锁框 → 打开图集提示（post-open）→ 筛选弹层 → 组件总览 → 其他页面（含 WIT） → 浏览页`。
 - **空画廊**：无已启用来源时，浏览页显示中性空态（安装插件 / 查看插件规范）；停用最后一个来源立即回到该状态。
 
 ## 6. 页面规范
@@ -77,21 +77,21 @@
 - 非空流程：行列表 → 48px 虚线「添加来源」行（`install-plugin`）→ 居中「查看插件规范」ghost。空态使用 `EmptyState plain`（无白卡外壳）并保留安装入口 `install-plugin`。
 - 保留安装预览（`install-dialog`）、确认与真实进度、检查失败、日志复制 / 清空与空态引导；所有宽度计算使用 `viewportWidth()` 避免桌面导轨导致溢出。
 
-### 6.3 详情页（DetailPage，v0.6.1 编辑式单列）
-- 无独立子顶栏：680px 单列内容顶部一行放返回（桌面 ghost `返回` / 紧凑 IconButton，`detail-back`）与打开原帖图标按钮（`detail-open-source`）；全部页面零卡片外壳、零 Badge 胶囊。
-- 编辑式层级：等宽 kicker `图集详情 · 日期` → 标题 22–24px 粗体 → 摘要 → 分类纯文字行（`detail-cat-${id}`）→ **下载区前置（`detail-downloads`）** → 文本操作行（`打开原帖` / `复制来源链接`）→ 正文纯文本（`selectable`）→ 媒体区（`媒体（n）` 标题 + `download-album` ZIP 汇总行）→ 相关链接（`detail-link-${i}`）。
-- 下载项 `DownloadRow`：分隔线行，36×36 灰底图标块 + 标题 / 等宽体积与地址 + 右侧 ghost `下载`（`download-option-${i}`，桌面与紧凑同一行右侧）；解压密码为无底色警告色文字行 + 复制按钮；无下载项的说明 / 错误 / 密码态均直接文本，不套卡片。
-- 媒体块：无外框无 Badge 图片标签；图片圆角 8、桌面固定高度 320、紧凑按原始比例限 200–420（`media-${i}`、`media-open-${i}`、`media-download-${i}`）；视频用 `VideoPlayer`（`video-${i}`）；媒体说明 + 内嵌查看大图 / ghost 下载；打开图片调用 `openViewer(..., meta)` 携带日期、摘要、正文与 `sourceUrl` 供查看器抽屉展示。密码帖未解锁显示无卡片解锁态（`detail-unlock`）；加载 Skeleton、失败错误态可返回。
+### 6.3 图集直达查看器与打开提示（v0.6.2 移除详情页）
+- **架构变更**：独立 `DetailPage` 与 `detail` 路由已删除；作品卡点击（`post-${id}`）直接拉取帖子详情并在有媒体时打开全屏查看器，密码帖在 `UnlockDialog` 解锁成功后同样直达查看器；取消解锁留在浏览页。
+- **`PostOpenNotice`**：拉取详情 / 锁定时显示轻量浮层 `post-open-loading`（`bg-background/75` + spinner「正在打开图集…」）；无媒体或加载失败显示 `post-open-dialog`，空媒体标题「没有可展示的媒体」并显示「该帖子没有可展示的媒体。」，加载失败标题「详情加载失败」并显示错误原因；可重试 `post-open-retry`（非空媒体错误）或 `post-open-close` 返回列表。
+- **正文与下载项归属**：完整正文、附加下载项（直链 / 网盘解析 `download-option-${i}` 与解压密码复制 `download-option-password-${i}`）、整帖 ZIP 汇总 `download-album`、复制来源链接与相关链接 `viewer-link-${i}` 统一收进查看器「更多」对话框；当前媒体下载保留为查看器主按钮 `viewer-download-info`。
 
-### 6.4 查看器（ViewerOverlay / VideoPlayer，v0.6.1 对齐 Luma 原型）
-- **暗房根**：`bg-viewer` 全窗口，顶栏 desktop 54px / compact 48px（避让状态栏）：左侧 `viewer-close` + `viewer-counter`；右侧（桌面）`viewer-info-toggle`（默认展开，激活时轻底）、`viewer-open-top`（有原帖时）、`viewer-download`；（紧凑）`viewer-open-top` 与 `viewer-download`，无信息开关。`MediaButton` 为透明隐形式图标按钮，无边框。
-- **桌面右侧信息抽屉**：宽 **312px**、`bg-viewer-panel`（`#131316`）+ 左细边框，padding 22，`Scroll` 可滚：等宽 kicker（类型 · 日期）、21px 粗体标题（lineHeight 27）、来源 · 序号、正文/摘要（5–6 行截断）、分隔线元信息行（类型 / 尺寸或时长 / 来源）、白底黑字主按钮 `plate`「下载当前媒体」（`viewer-download-info`）、ghost「打开原帖」（`viewer-open-source`，有 `sourceUrl` 时）与 10.5px 快捷键提示。点 `viewer-info-toggle` 可收起 / 展开；`chrome().side` 随抽屉变化（104 / 416）。
-- **桌面舞台内缩略图与缩放**：舞台下方仅 58px 行（`viewer-thumbs`），无独立 72px 全宽底条；44×34 圆角 6 缩略图居中排布（`viewer-thumb-${i}`，非当前项 opacity 0.45，当前项 2px 白边），点击 `viewerJump(index)` 跳转并预热邻图；右侧同行为克制的无底色缩放控件（`viewer-zoom-out` / `viewer-zoom-label` / `viewer-zoom-in` / `viewer-fit` / `viewer-actual`，仅图片显示）。
-- **移动端底部常驻信息 sheet**：始终显示（不再默认收起、需点按钮展开），`bg-viewer-panel` 顶边框，左右 16 + 安全区，padding 13/12 + 底部安全区：19px 标题、`序号 · 类型 · 来源` 元信息、正文/摘要 2 行截断、操作行 = `plate`「下载当前媒体」`flex-1` + 有原帖时的 ghost「原帖」（`viewer-open-source`）；无圆角卡片堆叠。`testID` 同为 `viewer-info`。
+### 6.4 查看器（ViewerOverlay / VideoPlayer，v0.6.2 常驻信息面板 + 更多对话框）
+- **暗房根**：`bg-viewer` 全窗口，顶栏 desktop 54px / compact 48px（避让状态栏）：左侧 `viewer-close` + `viewer-counter`；桌面右侧 `viewer-download`（下载当前）、`viewer-open-top`（原帖，有原帖时）、`viewer-more`（更多）；紧凑右侧仅 `viewer-more`。`MediaButton` 为透明隐形式图标按钮，无边框，**无信息开关 `viewer-info-toggle`**。
+- **桌面常驻信息面板**：宽 **312px**、`bg-viewer-panel`（`#131316`）+ 左细边框，padding 22，`Scroll` 可滚：等宽 kicker（类型 · 日期）、21px 粗体标题（lineHeight 27）、来源 · 序号、摘要（优先帖子 summary.excerpt，回落当前媒体 caption）+ 可选正文（最多 8 行）、分类标签 chips、分隔线元信息行（类型 / 像素或时长 / 来源）；底部固定操作区为白底黑字主按钮 `plate`「下载原图 / 下载视频」（`viewer-download-info`）+ ghost「打开原帖」（`viewer-open-source`）。`chrome().side` 固定为 `104 + 312`。
+- **更多对话框 `viewer-more-dialog`**：`viewer-more-close` 关闭；承载完整正文、`viewer-more-download-current`、`download-album`（图集 >1 时）、`viewer-copy-source`、图集下载列表（`viewer-downloads`，每项 `download-option-${i}` 与解压密码复制 `download-option-password-${i}`）与相关链接 `viewer-link-${i}`；正文 `selectable`，下载项沿用分隔线行。
+- **桌面舞台内缩略图与缩放**：舞台下方 58px 行（`viewer-thumbs`），44×34 圆角 6 缩略图居中排布（`viewer-thumb-${i}`，非当前项 opacity 0.45，当前项 2px 白边），点击 `viewerJump(index)` 跳转并预热邻图；右侧同行为无量底缩放控件（`viewer-zoom-out` / `viewer-zoom-label` / `viewer-zoom-in` / `viewer-fit` / `viewer-actual`，仅图片显示）。
+- **移动端底部常驻信息 sheet**：始终显示，`bg-viewer-panel` 顶边框，左右 16 + 安全区，padding 13/12 + 底部安全区：19px 标题、`来源 · 日期 · 序号` 元信息、摘要 2 行截断、操作行 = `plate`「下载当前媒体」`flex-1` + 有原帖时的 ghost「原帖」；正文全文与全部下载项通过顶部 `viewer-more` 打开。`testID` 同为 `viewer-info`。
 - **移动端缩放条**：图片时悬浮在舞台底部 8px（`viewer-zoom-bar`，高 36、`bg-viewer-panel/85`、10px 圆角、细边框），提供缩小 / 百分比 / 放大 / 适应 / 1:1，功能与 `testID` 不变，视觉融入暗房。
-- **图片舞台 `ViewerImageStage`**：`<Image>` 只在有效路径分支中创建一次，加载尺寸与缩放 / 平移仅更新样式绑定（`fadeDuration={0}`），避免大图闪烁；支持双指捏合 1–4×、双击放大、放大后拖动、左右滑动切图；`fitZoom()` 基于 `chrome()`（桌面 top 54 / bottom 24+58 / side 104+抽屉）与 inset 36 计算，紧凑 inset 16。保留 `viewer-image` / `viewer-prev` / `viewer-next` / `viewer-zoom-*` / `viewer-fit` / `viewer-actual`。
+- **图片舞台 `ViewerImageStage`**：`<Image>` 只在有效路径分支中创建一次，加载尺寸与缩放 / 平移仅更新样式绑定（`fadeDuration={0}`），避免大图闪烁；支持双指捏合 1–4×、双击放大、放大后拖动、左右滑动切图；`fitZoom()` 基于 `chrome()`（桌面 top 54 / bottom 24+58 / side 104+312）与 inset 36 计算，紧凑 inset 16。保留 `viewer-image` / `viewer-prev` / `viewer-next` / `viewer-zoom-*` / `viewer-fit` / `viewer-actual`。
 - **视频 `VideoPlayer`**：
-  - 暗色舞台 + 准备 / 播放提示 / 缓冲 / 错误浮层；暗色播放条、方形圆角次按钮、主播放圆钮、等宽时间与进度 / 音量滑块；保留 15 秒无进度超时兜底与 `video-*` testID；视频模式隐藏图片缩放控件。
+  - 暗色舞台 + 准备 / 播放提示 / 缓冲 / 错误浮层；暗色播放条、方形圆角次按钮、主播放圆钮、等宽时间与进度 / 音量滑块；保留 15 秒无进度超时兜底与 `${testID}-*` testID（查看器内为 `viewer-video-play/seek/mute/volume`）；视频模式隐藏图片缩放控件。
   - **播放策略**：`prefersRemotePlayback(os, url)` 仅在 Android 的 `http(s)` 视频上优先远端直连（`sourceMode="remote"`，交给 NSH 原生 `<Video>` 处理重定向 / HLS），失败自动切 `content`，再失败 Android 回退 `file`；其他平台保持本地缓存优先。错误层提供重试与浏览器打开；HLS / DASH 额外提示；`videoErrorText` 映射可读错误原因。
 
 ### 6.5 下载中心（DownloadsPage，v0.6.1 无卡片任务行）
@@ -99,10 +99,16 @@
 - 任务行 `task-${id}` 为分隔线行（无外卡片 / 无嵌套底色）：52×40 灰底缩略块、13px 标题 + 右上状态文字、11px 元信息、3px 细进度条（`Progress thin`）+ 字节 / 百分比；解压密码、错误、暂停说明、文件路径均为无底色行；操作集中为紧凑 ghost 按钮（`h-7 px-2`）。保留暂停 / 继续 / 取消 / 重试 / 删除文件 / 打开文件夹 / 复制路径 / 移除记录 / 清理已结束记录与 `testID`。
 - 空态 / 筛选空态使用 `EmptyState plain`（无白底白卡外壳）；**滚动稳定性**：`downloads-scroll` 只在空态 / 列表态切换时挂载，内容在 `Scroll` 内响应式更新，500ms 轮询不重建 `Scroll`；紧凑底部预留 76 + 安全区。
 
-### 6.6 设置页（SettingsPage，v0.6.1 无卡片分组）
-- **单列安静分组**：680px 居中（`maxWidth 728` 含 24px 内边距），自上而下为下载、网络、外观、媒体缓存、数据与诊断、关于与更新；紧凑底部预留 82 + 安全区；**已移除「界面预览 / 组件总览」调试行**（路由 `gallery` 不代表产品入口）。
-- 每节 `Section` 无卡片底、仅 13px 灰色图标 + 12px 小标题 + 底部分隔线（`pb-5 border-b`）；`Row` 紧凑布局也保持横向（必要时 `stack`）；`PathBox` 为无边框无底色 mono 路径行；主题 `Segmented`（`settings-theme-*`）紧凑时纵向铺满；网络提示为无框图标 + 小字；`settings-version` 单行 `v0.6.1 · build 13 · NSH 0.12.0`；外链与「WIT 协议」入口（`settings-wit`）均为 ghost 文本链接。
-- 代理校验、并发 1–4、缓存上限与清理、诊断刷新、外链与 toast 保持原行为；`UpdateNotes` 使用 sh/base TextView` 渲染 Markdown。
+### 6.6 设置页（SettingsPage，v0.6.2 极简三组 + 高级设置对话框）
+- **桌面（>760px）**：`PageTop` 标题「设置」+ 副标题精确为「所有更改立即生效，并保存到本地数据目录。」，内容列 `maxWidth 680`，仅三组无卡片表单：
+  - **外观**：主题 `Segmented`（`settings-theme` → `settings-theme-light/dark/system`，说明「跟随系统，或固定浅色 / 深色」）；图片圆角只读值 `14 px`（说明「浏览页作品缩略图的圆润程度」）。
+  - **下载与存储**：保存位置整行点击选择目录（`settings-choose-dir`，说明「原图、ZIP 与缓存都放在这里」）；缓存上限整行打开选择对话框（`settings-cache-limit` → `cache-limit-dialog` / `settings-cache-limit-${bytes}`，说明「超出后自动清理最早查看的图集」）。
+  - **关于**：Vitrine 行（说明「本地优先的 WASM 插件画廊」+ `settings-version` 单行 `v0.6.2 · NSH 0.12.0`）；下方克制的 ghost「检查更新」按钮 `settings-check-update`（发现待安装更新时显示状态文案并打开更新对话框）。
+  - 页面底部仅保留单个 ghost「高级设置」按钮 `settings-advanced`，主页面不再出现代理 / 并发 / 缓存清理 / 诊断 / 协议外链噪音。
+- **移动端（紧凑）**：四行极简列表 `settings-mobile-list`——外观（`settings-theme-row` 打开 `theme-dialog`，选项 `settings-theme-option-*`，subtitle「浅色、深色或跟随系统」+ 当前值）、下载位置（触控 `settings-copy-dir` 复制路径 / 非触控 `settings-choose-dir` 更改，显示路径）、缓存（外行 `settings-clear-cache`，subtitle `settings-cache-usage`「已用 X / 上限」，右「清理」）、关于 Vitrine（`settings-check-update`，subtitle `settings-version`，右「检查更新」）；底部同样只有 ghost「高级设置」。
+- **高级设置对话框 `settings-advanced-dialog`**：`Scroll testID="settings-advanced-scroll"`、`settings-advanced-close`；收纳下载并发 `settings-concurrency`（1–4）、桌面媒体缓存统计 `settings-cache-usage` 与 `settings-clear-cache`、代理模式 `settings-proxy-mode-*` / 地址校验 `settings-proxy-url` / `settings-proxy-save` / 当前生效提示、数据目录 `settings-open-data` / `settings-copy-data` / `settings-open-dir`（触控隐藏桌面打开动作）、诊断文本与刷新、以及产品官网 / GitHub 仓库 / 插件规范 / WIT 协议 / 隐私说明外链（`settings-website/repo/spec/wit/privacy`）。
+- **更新对话框 `update-dialog`**：`Scroll testID="update-dialog-scroll"` 包 `UpdatePanel`，`update-dialog-close`；进入设置页时若 `hasPendingUpdate()` 为真则初始即打开；手动点击 `settings-check-update` 触发 `checkUpdate(true)` 并打开。更新说明继续用 `nsh/base TextView` 渲染 Markdown；`UpdatePanel` 内部 testID 与下载 / 安装 / 退出时安装 / 错误重试行为保持。
+- 代理校验、并发、缓存上限与清理、诊断刷新、外链复制与 toast 行为保持；`theme-dialog` / `cache-limit-dialog` 选项成功后关闭。
 
 ### 6.7 WIT 协议页（WitPage，v0.6.0 新增，v0.6.1 收敛为单一复制入口）
 - 路由 `wit`，标题「WIT 协议」，副标题「站点插件接口定义 · vitrine:site@1.0.0 · 宿主与插件共享的唯一契约」；内容来自 `src/wit-source.ts`（由 `scripts/sync-wit.mjs` 从 `wit/site-plugin.wit` 生成，340 行 / 14 records / 6 enums / 17 函数）。
@@ -147,17 +153,18 @@
 - [x] 查看器桌面 312px 暗色信息抽屉 + 舞台内 44×34 缩略图行 + 白底 `plate` 主按钮；移动端底部常驻暗色信息 sheet 与舞台内轻量缩放条；原有缩放 / 切图 / 视频 / 返回键交互不回归。
 - [x] WIT 页仅保留顶部 `wit-copy-top` 复制入口（桌面 / 移动均首屏可达）；代码窗底部无突兀按钮；复制内容严格等于 `WIT_SOURCE`；移动端代码可横向滚动查看长行。
 - [x] 空 / 加载 / 错误 / 空结果 / 加载更多失败 / 加载到底状态齐备；`features.*` 控制对应 UI 显隐。
-- [x] 紧凑布局筛选弹层不被 Dock 遮挡；详情下载按钮全宽；设置页单列不溢出；下载中心滚动位置稳定。
+- [x] 紧凑布局筛选弹层不被 Dock 遮挡；图集点击直达查看器；设置页三组 / 四行不溢出且高级设置对话框可滚；下载中心滚动位置稳定。
 - [ ] Android 真机 / 模拟器实机验证（当前不可用，见 §10）。
 
 ## 10. 验证记录与未决
 
-- **自动化**：sh check` 通过；sh build` 通过；ode scripts/sync-wit.mjs --check` 通过（340 行）；sh test` 全量通过（**75 项**：39 项 Rust 单测 + 3 项 Rust e2e + 33 条 TSX 测试）。新增 / 更新覆盖：Luma 58px 顶栏结构（无 Vitrine 品牌、来源切换、搜索 / 下载 / 设置图标、点击来源回浏览并展开筛选）、设置页无界面预览入口、查看器抽屉宽 312、缩略图行高 ≤58、WIT 仅顶部复制入口且移动端首屏可达、版本 `v0.6.1` / `build 13` 断言，既有浏览 / 详情 / 下载 / 插件 / 设置 / 更新 / 移动端测试全部保持通过。
-- **截图验收**：`screenshots/luma/` 与 `website/assets/screenshots/luma/` 共 23 张真实截图（真实 Windows 宿主渲染 + 真实 `vitrine-native` 后端 + 真实 `fixture-site` 插件，本地 HTTP 站点）：桌面 1360×900 逻辑窗口（物理 2040×1350 @1.5× DPI）浅 / 深色 13 张——浏览浅 / 深、WIT 浅 / 深、查看器、详情、来源、筛选 / 来源弹层、设置浅 / 深与下半、下载中心；紧凑 390×844 逻辑窗口（物理 585×1266 @1.5× DPI）浅色 10 张——浏览、筛选、详情与下半、查看器（常驻底部信息 sheet）、WIT（仅顶部复制）、来源、下载、设置与下半。已逐组人工检查：无卡片 680 列、查看器暗房 312 抽屉与舞台缩略图、移动常驻信息 sheet、WIT 仅顶部复制入口；紧凑布局采集时临时调整 sh.json` 窗口尺寸并已还原。
+- **自动化**：`nsh check` 通过；`nsh build` 通过；`node scripts/sync-wit.mjs --check` 通过（340 行）；`nsh test` 全量通过（**75 项**：39 项 Rust 单测 + 3 项 Rust e2e + 33 条 TSX 测试）。v0.6.2 新增 / 更新覆盖：设置页极简三组与高级设置对话框（`settings-choose-dir` / `settings-theme-*` / `settings-cache-limit` / `settings-advanced-*` / `settings-cache-usage` / `settings-clear-cache` / 外链）、桌面与移动端主题与缓存上限对话框、图集直达查看器（无 `detail-page` / `media-open` / `viewer-info-toggle`）、密码帖解锁后直达、视频帖直达、无媒体与加载失败 `post-open-dialog`、查看器「更多」正文 / 下载 / 解压密码 / 链接、移动端四行设置与窄窗动作差异；版本 `v0.6.2` / `build 14` 断言；既有浏览 / 下载 / 插件 / 更新 / WIT / 移动端测试保持通过。
+- **截图验收**：`screenshots/luma/` 与 `website/assets/screenshots/luma/` 共 20 张真实截图（真实 Windows 宿主渲染 + 真实 `vitrine-native` 后端 + 真实 `fixture-site` 插件，本地 HTTP 站点）：桌面 1360×900 逻辑窗口（物理 2040×1350 @1.5× DPI）浅 / 深色 13 张——浏览浅 / 深、WIT 浅 / 深、查看器、查看器更多、来源、筛选 / 来源弹层、设置浅 / 深与高级设置、下载中心；紧凑 390×844 逻辑窗口（物理 585×1266 @1.5× DPI）浅色 7 张——浏览、筛选、查看器（常驻底部信息 sheet）、WIT（仅顶部复制）、来源、下载、设置（四行极简）。已逐组人工检查并对照原型：设置页极简三组（含图片圆角 14 px）与移动四行、设置页无详情残留、查看器暗房 312 常驻信息面板与舞台缩略图、更多对话框正文 / 下载 / 解压密码 / 链接、移动常驻信息 sheet；已删除详情页与设置下半旧截图；紧凑布局采集时临时调整 `nsh.json` 窗口尺寸并已还原。
 - **未决 / 限制**：本机无 Android 设备或模拟器，Android 紧凑布局与视频播放链路仅通过 Windows 宿主紧凑渲染、纯函数单测与宿主实现检查验证；「Android HTTP(S) 远端直连优先」会绕过宿主代理与部分 Referer，仅在失败时回退宿主缓存，真实机型兼容性待安装 APK 后复验。`ubuntu-latest` Android 打包 workflow 需在推送后由 GitHub Actions 实测。
 
 ## 11. 版本记录
 
+- **v0.6.2 设置页极简与图集直达查看器（Issue #36）**：按已确认 Luma 原型收敛设置页并取消独立详情页——桌面设置页三组（外观：主题 / 图片圆角；下载与存储：保存位置 / 缓存上限；关于：Vitrine 版本行 + 检查更新 + 高级设置入口），移动端四行列表；代理 / 并发 / 缓存清理 / 诊断 / 数据 / 协议外链收进「高级设置」对话框；点击图集或解锁成功后直接打开查看器，无媒体/加载失败用 `PostOpenNotice` 轻量对话框；查看器桌面 312px 常驻信息面板（移除开关）与移动底部信息 sheet 保留，完整正文 / 图集 ZIP / 附加下载项 / 解压密码 / 相关链接收进「更多」对话框；升版本至 v0.6.2 / build 14（75 项测试，20 张真实截图重采）。
 - **v0.6.1 对齐流光 Luma 原型（Issue #34）**：以已确认的 Luma 原型为准复核并重做除浏览 / WIT 主体外的全部页面与壳层 —— 桌面 68px 导轨 + 58px 顶栏（来源 + 搜索 + 下载 / 设置图标，移除重复品牌与黑色添加来源）；来源 / 下载 / 设置 / 详情统一 680px 单列分隔线行式布局、零卡片外壳；设置移除界面预览调试行；详情改编辑式单列并可携带 meta 打开查看器；查看器改 312px 暗色抽屉 + 舞台内 44×34 缩略图 + 白底 `plate` 按钮 + 移动底部常驻信息 sheet；WIT 删除代码窗底部突兀的电光蓝复制按钮，仅保留顶部入口；升版本至 v0.6.1 / build 13（75 项测试，23 张真实截图重采）。
 - **v0.6.0 流光 Luma（Issue #32）**：整体替换 v0.5.1 纸墨 Atelier —— 冷白 / 石墨 / 电光蓝主题令牌并新增 `code-*` 与 `viewer-panel-*` 令牌；桌面 68px 图标导轨 + 48px 顶栏、移动端 5 栏 Dock；浏览页全出血瀑布流与 28px 标题；查看器暗房 + 底部缩略图条 + 桌面 / 移动暗色信息抽屉；来源、下载、设置（单列）、详情、组件总览同步 Luma 文案与宽度令牌（`viewportWidth()` 扣导轨）；新增 WIT 协议页（桌面索引 + 近黑代码窗 / 移动 4 统计 + 换行目录 + 横向滚动代码 + 自适应高度保证顶部与底部复制入口首屏可见）与 `scripts/sync-wit.mjs` 同步校验、CI 检查；补齐 `CONTRIBUTING.md` 并升版本至 v0.6.0 / build 12（测试 75 项；23 张 Luma 真实截图与官网同步）。
 - **v0.5.1 去胶囊化与顶栏融合（Issue #30）**：移除 `RADIUS.pill`，新增 `RADIUS.tag`；设置页紧凑扁平分组、版本单行、次要操作 ghost；更新面板去嵌套卡片；删除独立 `AppTitleBar`，以单个 48px sh/base TitleBar` 融合顶栏。
