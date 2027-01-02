@@ -1,4 +1,4 @@
-// 界面组件总览（纸墨 Atelier）：展示 src/ui 控件层的全部变体、尺寸与状态，供设计评审与回归检查。
+// 界面组件总览（流光 Luma）：展示 src/ui 控件层的全部变体、尺寸与状态，供设计评审与回归检查。
 import type { JSX } from "nsh";
 import { Scroll, signal, Text, token, View } from "nsh";
 import { PageTop } from "../components/PageTop";
@@ -48,7 +48,7 @@ export function GalleryPage() {
 
   return (
     <View class="absolute inset-0 z-20 flex flex-col bg-background" testID="gallery-page">
-      <PageTop title="界面组件总览" subtitle="纸墨 Atelier 设计系统：克制的小圆角、暖中性纸面与单一墨色前景（设计评审 / 回归用）。">
+      <PageTop title="界面组件总览" subtitle="流光 Luma 设计系统：冷白画布、电光蓝强调与高对比暗房（设计评审 / 回归用）。">
         <Button label="返回设置" variant="outline" size="sm" icon="arrow-left" onPress={() => navigate({ name: "settings" })} testID="gallery-back" />
       </PageTop>
       <Scroll class="flex-1" contentClass="items-center" testID="gallery-scroll">
@@ -61,12 +61,12 @@ export function GalleryPage() {
             paddingBottom: isCompact() ? 76 + safeBottom() : 28,
           }}
         >
-          <Demo title="纸墨色板 · Atelier Palette（当前主题）">
+          <Demo title="流光 Luma 色板 · Palette（当前主题）">
             <View class="flex-row flex-wrap gap-3">
-              <Swatch label="纸面 background" color={token("background")} />
-              <Swatch label="墨色 foreground" color={token("foreground")} />
+              <Swatch label="冷白 background" color={token("background")} />
+              <Swatch label="石墨 foreground" color={token("foreground")} />
               <Swatch label="主色 primary" color={token("primary")} />
-              <Swatch label="铜色 highlight" color={token("highlight")} />
+              <Swatch label="电光蓝 highlight" color={token("highlight")} />
               <Swatch label="次级 secondary" color={token("secondary")} />
             </View>
           </Demo>
@@ -76,7 +76,7 @@ export function GalleryPage() {
               <Button label="次要" variant="secondary" />
               <Button label="描边" variant="outline" />
               <Button label="幽灵" variant="ghost" />
-              <Button label="铜色" variant="brass" icon="archive" />
+              <Button label="电光蓝" variant="brass" icon="archive" />
               <Button label="白板" variant="plate" icon="check" />
               <Button label="危险" variant="danger" icon="trash-2" />
             </View>
@@ -155,7 +155,7 @@ export function GalleryPage() {
             <View class="flex-row items-center gap-2 flex-wrap">
               <Badge label="中性" />
               <Badge tone="primary" icon="check" label="主色" />
-              <Badge tone="highlight" icon="archive" label="铜色" />
+              <Badge tone="highlight" icon="archive" label="电光蓝" />
               <Badge tone="success" icon="circle-check" label="成功" />
               <Badge tone="warning" icon="lock" label="提醒" />
               <Badge tone="danger" icon="circle-alert" label="错误" />

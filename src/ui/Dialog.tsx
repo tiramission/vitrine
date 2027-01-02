@@ -1,4 +1,4 @@
-// 对话框（纸墨 Atelier）：包装 nsh/base Dialog，统一 18px 圆角弹层、半粗标题、说明与按钮区外观。
+// 对话框（流光 Luma）：包装 nsh/base Dialog，统一 16px 圆角弹层、半粗标题、说明与按钮区外观。
 // 紧凑布局（手机 / 窄窗）下对话框占满可用宽度，正文放进可滚动区域，底部按钮可换行。
 import type { JSX } from "nsh";
 import { Scroll, Text, View, windowSize } from "nsh";

@@ -1,5 +1,5 @@
 // 设计令牌（TS 侧）：尺寸、圆角与语义类名。颜色全部来自 theme/vitrine.json（nsh.json "theme"）。
-// 方案 · 纸墨 Atelier：暖中性纸面、墨色单一前景、一个低饱和铜色强调；内容优先，装饰克制。
+// 方案 · 流光 Luma：冷白底、近黑前景、单一电光蓝强调；界面退到边缘，让作品成为主角。
 
 /** 本应用的主题色角色（token 名）。 */
 export type Tone =
@@ -46,7 +46,7 @@ export const TONE_TOKEN: Record<Tone, ColorToken> = {
   onMedia: "on-media",
 };
 
-/** 圆角令牌：控件 10px，卡片 14px，弹层 18px，小标签 4px（不使用胶囊形）。 */
+/** 圆角令牌：控件 10px，卡片 14px，弹层 16px，小标签 4px（不使用胶囊形）。 */
 export const RADIUS = {
   control: "rounded-(--radius)",
   card: "rounded-(--radius-card)",
@@ -61,11 +61,14 @@ export const FOCUS_RING =
 /** 网格卡片封面比例（宽 / 高）。 */
 export const COVER_ASPECT = 1.4;
 
-/** 桌面合并顶栏高度（点，同时作为自绘 TitleBar 高度）。 */
+/** 桌面顶部自绘 TitleBar 高度（点）。 */
 export const TOP_NAV_HEIGHT = 48;
 
-/** 移动端底部导航高度（点，不含安全区）。 */
-export const DOCK_HEIGHT = 56;
+/** 桌面宽窗左侧图标 rail 宽度（点）。 */
+export const RAIL_WIDTH = 68;
+
+/** 紧凑布局底部导航高度（点，不含安全区）。 */
+export const DOCK_HEIGHT = 62;
 
 /** 组合类名，忽略假值。 */
 export function cx(...parts: Array<string | false | null | undefined>): string {

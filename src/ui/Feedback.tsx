@@ -1,4 +1,4 @@
-// 反馈与容器控件（纸墨 Atelier）：Skeleton、Badge、Separator、Surface、EmptyState、ErrorState、Banner。
+// 反馈与容器控件（流光 Luma）：Skeleton、Badge、Separator、Surface、EmptyState、ErrorState、Banner。
 import type { JSX, ViewStyle } from "nsh";
 import { createMotion, Text, View } from "nsh";
 import { Icon, type IconName } from "./Icon";

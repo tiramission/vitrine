@@ -1,4 +1,4 @@
-// 帖子详情页（纸墨 Atelier，覆盖在主区之上）：干净的文章式阅读布局 —— 标题/摘要/分类/下载/媒体/链接。
+// 帖子详情页（流光 Luma，覆盖在主区之上）：干净的文章式阅读布局 —— 标题/摘要/分类/下载/媒体/链接。
 // 需要密码时提示输入，并支持解锁与重试。保留全部协议字段与原有测试标识。
 import { Scroll, Text, View } from "nsh";
 import { errorText, formatBytes, formatDuration } from "../format";

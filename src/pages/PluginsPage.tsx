@@ -1,4 +1,4 @@
-// 来源（插件管理，纸墨 Atelier）：安装 / 更新（先检查 .wasm 并展示权限摘要）、启用 / 停用、卸载、日志查看。
+// 来源（插件管理，流光 Luma）：安装 / 更新（先检查 .wasm 并展示权限摘要）、启用 / 停用、卸载、日志查看。
 // 单列克制的来源列表：每项只展示名称、状态、权限摘要与操作，添加入口为虚线边框的安静一行。
 import { effect, Scroll, signal, Text, View, windowSize } from "nsh";
 import { Picker } from "nsh";
@@ -30,7 +30,7 @@ import { Icon } from "../ui/Icon";
 import { cx, FOCUS_RING, RADIUS } from "../ui/tokens";
 import { motionClass } from "../ui/motion";
 import { toast } from "../ui/Toast";
-import { isCompact, isPhone, isTouch, pick, safeBottom } from "../ui/responsive";
+import { isCompact, isPhone, isTouch, pick, safeBottom, viewportWidth } from "../ui/responsive";
 
 const SPEC_URL = "https://github.com/tiramission/vitrine/blob/main/docs/plugin-spec.md";
 const STORAGE_QUOTA = "16 MiB";
@@ -40,8 +40,8 @@ const MAX_PLUGIN_BYTES = 32 * 1024 * 1024;
 let handledInstallRequest = 0;
 
 function contentWidth(): number {
-  if (isCompact()) return Math.max(260, windowSize().width - (isPhone() ? 32 : 40));
-  return Math.max(280, Math.min(880, windowSize().width - 48));
+  if (isCompact()) return Math.max(260, viewportWidth() - (isPhone() ? 32 : 40));
+  return Math.max(280, Math.min(880, viewportWidth() - 64));
 }
 
 /** 安装进行中的真实状态反馈：宿主校验并写入时展示转圈与不确定进度条，不额外等待。 */

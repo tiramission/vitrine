@@ -1,4 +1,4 @@
-// 下拉选择（纸墨 Atelier）：包装 nsh/base Select，统一小圆角触发器与弹层外观。
+// 下拉选择（流光 Luma）：包装 nsh/base Select，统一 10px 圆角触发器与弹层外观。
 import { Text, View } from "nsh";
 import { Select as BaseSelect, type SelectItem } from "nsh/base";
 import { Icon } from "./Icon";

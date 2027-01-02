@@ -1,4 +1,4 @@
-// 分段选择（纸墨 Atelier）：小圆角分段，包装 nsh/base ToggleGroup + Toggle。
+// 分段选择（流光 Luma）：10px 圆角分段，包装 nsh/base ToggleGroup + Toggle。
 import { Text } from "nsh";
 import { Toggle, ToggleGroup } from "nsh/base";
 import { Icon, type IconName } from "./Icon";

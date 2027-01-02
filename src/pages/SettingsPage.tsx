@@ -1,6 +1,6 @@
-// 设置页（纸墨 Atelier）：分组设置列表 —— 下载、网络代理、外观主题、媒体缓存、数据与诊断、关于。
+// 设置页（流光 Luma）：单列干净分组 —— 下载、网络代理、外观主题、媒体缓存、数据与诊断、关于。
 import type { JSX } from "nsh";
-import { effect, Scroll, signal, Text, View, windowSize } from "nsh";
+import { effect, Scroll, signal, Text, View } from "nsh";
 import { FileDialog } from "nsh/desktop";
 import type { ShellInfo } from "nsh/updater";
 import { parseError } from "../api";
@@ -31,7 +31,7 @@ import { Segmented } from "../ui/Segmented";
 import { AppIcon, Icon, type IconName } from "../ui/Icon";
 import { toast } from "../ui/Toast";
 import { cx } from "../ui/tokens";
-import { isCompact, isPhone, isTouch, pick, safeBottom } from "../ui/responsive";
+import { isCompact, isPhone, isTouch, pick, safeBottom, viewportWidth } from "../ui/responsive";
 import { getShellInfo } from "../update";
 
 const SPEC_URL = "https://github.com/tiramission/vitrine/blob/main/docs/plugin-spec.md";
@@ -208,18 +208,17 @@ export function SettingsPage() {
 
   const concurrencyItems = [1, 2, 3, 4].map((n) => ({ value: String(n), title: `${n} 个` }));
 
-  const pageWidth = () => (isCompact() ? Math.max(260, windowSize().width - (isPhone() ? 32 : 40)) : Math.max(720, Math.min(1040, windowSize().width - 48)));
-  const colWidth = () => (isCompact() ? pageWidth() : Math.floor((pageWidth() - 14) / 2));
+  const pageWidth = () => Math.max(260, Math.min(820, viewportWidth() - (isCompact() ? (isPhone() ? 32 : 40) : 56)));
 
   return (
     <View class="absolute inset-0 z-20 flex flex-col bg-background" testID="settings-page">
       <PageTop title="设置" subtitle="更改会立即生效并保存到本地数据目录。" />
       <Scroll class="flex-1" contentClass="items-center" testID="settings-scroll">
         <View
-          class={isCompact() ? "flex-col items-stretch gap-3" : "flex-row items-start gap-3.5"}
-          style={{ width: pageWidth(), paddingBottom: isCompact() ? 76 + safeBottom() : 28 }}
+          class="flex-col items-stretch gap-3"
+          style={{ width: pageWidth(), paddingBottom: isCompact() ? 82 + safeBottom() : 32 }}
         >
-          <View class="gap-3" style={{ width: colWidth() }}>
+          <View class="gap-3">
           {/* 下载 */}
           <Section icon="download" title="下载">
             <View class="gap-2">
@@ -397,7 +396,7 @@ export function SettingsPage() {
           </Section>
           </View>
 
-          <View class="gap-3" style={{ width: colWidth() }}>
+          <View class="gap-3">
           {/* 数据与诊断 */}
           <Section icon="cpu" title="数据与诊断">
             <View class="gap-2">
@@ -481,6 +480,7 @@ export function SettingsPage() {
               <Button label="产品官网" variant="ghost" size="sm" icon="globe" onPress={() => void openExternal(WEBSITE_URL)} testID="settings-website" />
               <Button label="GitHub 仓库" variant="ghost" size="sm" icon="external-link" onPress={() => void openExternal(appRepoUrlLabel())} testID="settings-repo" />
               <Button label="插件规范文档" variant="ghost" size="sm" icon="file-text" onPress={() => void openExternal(SPEC_URL)} testID="settings-spec" />
+              <Button label="WIT 协议" variant="ghost" size="sm" icon="code" onPress={() => navigate({ name: "wit" })} testID="settings-wit" />
               <Button label="隐私说明" variant="ghost" size="sm" icon="shield-check" onPress={() => void openExternal(PRIVACY_URL)} testID="settings-privacy" />
             </View>
           </Section>

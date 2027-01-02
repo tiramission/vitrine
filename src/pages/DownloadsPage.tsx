@@ -1,4 +1,4 @@
-// 下载中心（纸墨 Atelier）：干净的分段筛选 + 任务列表，无彩色统计磁贴。
+// 下载中心（流光 Luma）：干净的分段筛选 + 任务列表，无彩色统计磁贴。
 // 功能保持：全部 / 进行中 / 已完成 / 未完成、暂停/继续、重试、取消、删除文件与清理记录。
 import { effect, Scroll, signal, Text, untracked, View } from "nsh";
 import {
